@@ -1,0 +1,125 @@
+{
+  "slug": "test_salto_vivo_short",
+  "project_name": "Kinior_Test_Salto_Vivo",
+  "overwrite_capcut": true,
+  "description": "Short completo de prueba sobre la mecánica de salto acrobático del Vivo.",
+  "scene": "res://scenes/levels/Nivel 1 _ El Despertar Separado.tscn",
+  "aspect": "9:16",
+  "fps": 60,
+  "hide_ui": true,
+  "skip_intro": true,
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+8%",
+  "top_hook": {
+    "line1": "EL VIVO YA NO",
+    "line2": "CAE COMO LADRILLO",
+    "accent_color": "yellow",
+    "duration_sec": 3.5
+  },
+  "beats": [
+    {
+      "id": "gancho_salto",
+      "voice_text": "El Vivo saltaba como un bloque de cemento, así que le di acrobacias nuevas.",
+      "highlight_words": ["Vivo", "cemento", "acrobacias"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "transition": "Zoom recto",
+      "sfx": "pop",
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 72.0,
+        "yaw_end": 110.0,
+        "pitch_start": -10.0,
+        "pitch_end": -14.0,
+        "distance_start": 5.4,
+        "distance_end": 4.8,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.15, "duration": 3.4, "dir": [0.0, -1.0], "strength": 0.9 },
+        { "type": "jump", "t": 0.55, "duration": 0.18 },
+        { "type": "jump", "t": 1.65, "duration": 0.18 }
+      ]
+    },
+    {
+      "id": "doble_salto",
+      "voice_text": "Ahora encadena doble salto en el aire para cruzar cualquier abismo.",
+      "highlight_words": ["doble", "salto", "abismo"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "transition": "Cambio con zoom",
+      "sfx": "woosh",
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": -45.0,
+        "yaw_end": 35.0,
+        "pitch_start": -7.0,
+        "pitch_end": -17.0,
+        "distance_start": 5.8,
+        "distance_end": 5.2,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 3.2, "dir": [0.0, -1.0], "strength": 1.0 },
+        { "type": "jump", "t": 0.5, "duration": 0.16 },
+        { "type": "jump", "t": 0.92, "duration": 0.16 },
+        { "type": "jump", "t": 2.0, "duration": 0.16 }
+      ]
+    },
+    {
+      "id": "dive_aereo",
+      "voice_text": "Y si no llega a la plataforma, se lanza de cabeza hacia adelante.",
+      "highlight_words": ["plataforma", "cabeza"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "transition": "Sacudida y cambio",
+      "sfx": "swish",
+      "camera": {
+        "mode": "follow",
+        "yaw_start": -18.0,
+        "yaw_end": 26.0,
+        "pitch_start": -13.0,
+        "pitch_end": -16.0,
+        "distance_start": 5.6,
+        "distance_end": 5.0,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 3.0, "dir": [0.0, -1.0], "strength": 1.0 },
+        { "type": "jump", "t": 0.45, "duration": 0.16 },
+        { "type": "interact", "t": 0.85, "duration": 0.14 },
+        { "type": "jump", "t": 1.8, "duration": 0.16 }
+      ]
+    },
+    {
+      "id": "salto_bomba",
+      "voice_text": "Pero el verdadero peligro es el salto bomba, porque rebota el doble de alto.",
+      "highlight_words": ["peligro", "salto", "bomba", "rebota"],
+      "character": "vivo",
+      "reset_position": [-13.2, 1.05, 29.0],
+      "sfx": "pop",
+      "sfx_offset_sec": 1.45,
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 28.0,
+        "yaw_end": -28.0,
+        "pitch_start": -10.0,
+        "pitch_end": -18.0,
+        "distance_start": 6.4,
+        "distance_end": 6.8,
+        "v_offset": -0.22,
+        "auto_frame_vertical": true,
+        "safe_zone_guard": true,
+        "track_smooth_y": 8.0
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 0.45, "dir": [0.0, -1.0], "strength": 0.9 },
+        { "type": "jump", "t": 0.45, "duration": 0.15 },
+        { "type": "jump", "t": 0.78, "duration": 0.15 },
+        { "type": "interact", "t": 1.05, "duration": 0.14 },
+        { "type": "jump", "t": 1.62, "duration": 0.16 },
+        { "type": "move", "t": 1.85, "duration": 1.4, "dir": [0.0, -1.0], "strength": 0.75 }
+      ]
+    }
+  ]
+}

@@ -12,3 +12,5 @@ debug.log
 *.original_backup
 *.bak
 scratch/
+recordings/
+productions/

@@ -1,16 +1,22 @@
 """Custom MCP server for creating and editing CapCut Desktop (v191) projects."""
 
+import copy
+from fractions import Fraction
 import glob
 import hashlib
 import json
+import math
 import os
 import shutil
+import subprocess
+import tempfile
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from PIL import Image, ImageDraw, ImageFont
 
 mcp = MCPServer("capcut")
 
@@ -122,9 +128,28 @@ TRANSITION_TEMPLATES: dict[str, dict[str, Any]] = {
         "category_name": "",
         "path": "C:/Users/degkp/AppData/Local/CapCut/User Data/Cache/effect/6724226861666144779/4d5a316f2eae582e7d0604b47feb8c32",
     },
+    "Cambio con eco": {
+        "effect_id": "7622004647137512757",
+        "third_resource_id": "0",
+        "is_overlap": True,
+        "category_id": "123456",
+        "category_name": "Transiciones",
+        "path": "C:/Users/degkp/AppData/Local/CapCut/User Data/Cache/effect/7622004647137512757",
+    },
 }
 
 VIDEO_EFFECT_TEMPLATES: dict[str, dict[str, Any]] = {
+    "Movimiento impactante": {
+        "effect_id": "7628875788993056017",
+        "category_id": "1111",
+        "category_name": "Efectos de video",
+        "apply_target_type": 0,
+        "render_index": 11000,
+        "path": "C:/Users/degkp/AppData/Local/CapCut/User Data/Cache/effect/7628875788993056017",
+        "adjust_params": [
+            {"name": "effects_adjust_speed", "value": 0.33333333333333, "default_value": 0.33333333333333},
+        ],
+    },
     "Movimiento tembloroso": {
         "effect_id": "7630797650480188679",
         "category_id": "1111",
@@ -185,12 +210,35 @@ VIDEO_EFFECT_TEMPLATES: dict[str, dict[str, Any]] = {
     },
 }
 
+WINDOWS_USER_FONTS_DIR = Path(os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts"))
+FONT_BURBANK = str((WINDOWS_USER_FONTS_DIR / "Burbank Big Condensed Black.otf")).replace("\\", "/")
+FONT_EDOSZ = str((WINDOWS_USER_FONTS_DIR / "edosz.ttf")).replace("\\", "/")
+FONT_NUNITO = str((WINDOWS_USER_FONTS_DIR / "Nunito-Black.ttf")).replace("\\", "/")
+FONT_TITAN = str((WINDOWS_USER_FONTS_DIR / "TitanOne-Regular.ttf")).replace("\\", "/")
+FONT_LUCKIEST = str((WINDOWS_USER_FONTS_DIR / "LuckiestGuy.ttf")).replace("\\", "/")
+
 KINIOR_COLORS: dict[str, list[float]] = {
-    "yellow": [0.95686274766922, 0.7803921699523926, 0.05882352963089943],
-    "cyan": [0.11372549086809158, 0.5921568870544434, 1.0],
-    "red": [1.0, 0.25, 0.25],
-    "green": [0.2, 0.95, 0.4],
+    "red": [1.0, 0.27450981736183167, 0.27450981736183167],
+    "cyan": [0.21176470816135406, 0.7333333492279053, 1.0],
+    "yellow": [1.0, 0.8509804010391235, 0.27450981736183167],
+    "green": [0.5333333611488342, 1.0, 0.3490196168422699],
+    "purple": [0.772549033164978, 0.3490196168422699, 1.0],
+    "orange": [1.0, 0.4313725531101227, 0.27450981736183167],
     "white": [1.0, 1.0, 1.0],
+}
+
+LOCAL_SFX_LIBRARY: dict[str, str] = {
+    "woosh": "C:/Users/degkp/Downloads/woosh-sfx.mp3",
+    "swish": "C:/Users/degkp/Downloads/swish-woosh.mp3",
+    "pop": "C:/Users/degkp/Downloads/pop-1-angry-birds.mp3",
+    "alarm": "C:/Users/degkp/Downloads/danger-alarm-sound-effect-meme.mp3",
+    "tada": "C:/Users/degkp/Downloads/tada_1.mp3",
+    "bone_crack": "C:/Users/degkp/Downloads/bone-crack-meme.mp3",
+    "mario_die": "C:/Users/degkp/Downloads/mario-die-sound_ETBOqrX.mp3",
+    "cartoon_run": "C:/Users/degkp/Downloads/cartoon-running-sound-effect-online-audio-converter.mp3",
+    "ufo": "C:/Users/degkp/Downloads/ufoflying.mp3",
+    "rizz": "C:/Users/degkp/Downloads/romance-rizz.mp3",
+    "eh_eh": "C:/Users/degkp/Downloads/Audio/Efectos de Sonido/eh-eh-eh.mp3",
 }
 
 
@@ -305,7 +353,94 @@ def _load_draft(project_name: str) -> tuple[Path, dict[str, Any]]:
     return proj_dir, dc
 
 
-def _save_draft(proj_dir: Path, dc: dict[str, Any]) -> None:
+def _validate_draft_dict(dc: dict[str, Any]) -> dict[str, list[str]]:
+    """Validate draft structure in memory: unique IDs, material refs, positive durations, layer overlaps."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    layer_conflicts: list[str] = []
+    duplicate_ids: list[str] = []
+
+    all_mat_ids: set[str] = set()
+    for mtype, mlist in dc.get("materials", {}).items():
+        if isinstance(mlist, list):
+            for item in mlist:
+                if isinstance(item, dict) and "id" in item:
+                    mid = item["id"]
+                    if mid in all_mat_ids:
+                        duplicate_ids.append(f"material:{mtype}:{mid}")
+                    all_mat_ids.add(mid)
+
+    if duplicate_ids:
+        errors.append(f"Duplicate material IDs: {duplicate_ids[:5]}")
+
+    seg_ids: set[str] = set()
+    vid_mats = {v["id"]: v for v in dc.get("materials", {}).get("videos", [])}
+
+    for ti, tr in enumerate(dc.get("tracks", [])):
+        ttype = tr.get("type", "")
+        segs = tr.get("segments", [])
+        sorted_segs = sorted(segs, key=lambda s: s.get("target_timerange", {}).get("start", 0))
+        prev_end = -1
+        for si, seg in enumerate(segs):
+            sid = seg.get("id")
+            if sid in seg_ids:
+                duplicate_ids.append(f"segment:{sid}")
+                errors.append(f"Duplicate segment ID: {sid}")
+            if sid:
+                seg_ids.add(sid)
+
+            tt = seg.get("target_timerange", {})
+            dur = tt.get("duration", 0)
+            if dur <= 0:
+                errors.append(f"track[{ti}] ({ttype}) seg[{si}] non-positive duration={dur}")
+
+            if seg.get("material_id") not in all_mat_ids:
+                errors.append(f"track[{ti}] seg[{si}] dangling material_id {seg.get('material_id')}")
+            for ref in seg.get("extra_material_refs", []):
+                if ref not in all_mat_ids:
+                    errors.append(f"track[{ti}] seg[{si}] dangling extra_material_ref {ref}")
+
+            if ttype == "video" and ti == 0:
+                vmat = vid_mats.get(seg.get("material_id"))
+                if vmat and seg.get("source_timerange"):
+                    src = seg["source_timerange"]
+                    if src.get("start", 0) + src.get("duration", 0) > vmat.get("duration", 0) + 50_000:
+                        errors.append(f"video seg[{si}] source range exceeds material duration")
+
+        for si, seg in enumerate(sorted_segs):
+            tt = seg.get("target_timerange", {})
+            st = tt.get("start", 0)
+            en = st + tt.get("duration", 0)
+            if si > 0 and st < prev_end:
+                layer_conflicts.append(
+                    f"track[{ti}] ({ttype}) overlap at {st} < prev_end {prev_end}"
+                )
+            prev_end = max(prev_end, en)
+
+        if ttype == "video" and ti == 0 and sorted_segs:
+            cursor = 0
+            for si, seg in enumerate(sorted_segs):
+                tr_seg = seg.get("target_timerange", {})
+                if tr_seg.get("start") != cursor:
+                    warnings.append(f"video seg[{si}] start={tr_seg.get('start')} != expected {cursor}")
+                cursor = tr_seg.get("start", 0) + tr_seg.get("duration", 0)
+
+    if layer_conflicts:
+        warnings.extend(layer_conflicts)
+
+    return {
+        "errors": errors,
+        "warnings": warnings,
+        "layer_conflicts": layer_conflicts,
+        "duplicate_ids": duplicate_ids,
+    }
+
+
+def _save_draft(proj_dir: Path, dc: dict[str, Any], validate: bool = True) -> None:
+    if validate:
+        res = _validate_draft_dict(dc)
+        if res["errors"]:
+            raise ValueError(f"Draft validation failed before save: {'; '.join(res['errors'])}")
     _remove_lock_if_possible(proj_dir)
     main_tl_id = _get_main_timeline_id(proj_dir, dc)
     dc["id"] = main_tl_id
@@ -442,6 +577,78 @@ def _get_or_create_track(dc: dict[str, Any], track_type: str, slot: int = 0) -> 
         tracks.append(new_track)
         matching.append(new_track)
     return matching[slot]
+
+
+def _get_free_track_for_range(
+    dc: dict[str, Any],
+    track_type: str,
+    start_us: int,
+    dur_us: int,
+    min_slot: int = 0,
+    excluded_slots: set[int] | None = None,
+) -> tuple[dict[str, Any], int]:
+    """Find the lowest track slot >= min_slot with no time overlap in [start_us, start_us + dur_us)."""
+    end_us = start_us + dur_us
+    excluded = excluded_slots or set()
+    matching = [t for t in dc.get("tracks", []) if t.get("type") == track_type]
+    for slot_idx in range(min_slot, len(matching)):
+        if slot_idx in excluded:
+            continue
+        tr = matching[slot_idx]
+        overlaps = any(
+            not (
+                s["target_timerange"]["start"] + s["target_timerange"]["duration"] <= start_us
+                or s["target_timerange"]["start"] >= end_us
+            )
+            for s in tr.get("segments", [])
+        )
+        if not overlaps:
+            return tr, slot_idx
+
+    new_slot = max(min_slot, len(matching))
+    while new_slot in excluded:
+        new_slot += 1
+    return _get_or_create_track(dc, track_type, slot=new_slot), new_slot
+
+
+def _build_words_timing(text: str, duration_us: int) -> dict[str, list[Any]]:
+    """Generate CapCut word-by-word timing dictionary (ms) matching v191 schema."""
+    dur_ms = max(1, int(round(duration_us / 1000)))
+    clean = text.replace("\n", " ")
+    tokens: list[str] = []
+    cur = ""
+    for ch in clean:
+        if ch == " ":
+            if cur:
+                tokens.append(cur)
+                cur = ""
+            tokens.append(" ")
+        else:
+            cur += ch
+    if cur:
+        tokens.append(cur)
+
+    total_chars = sum(len(t) for t in tokens if t != " ")
+    if total_chars == 0:
+        return {"start_time": [], "end_time": [], "text": []}
+
+    starts: list[int] = []
+    ends: list[int] = []
+    cursor_ms = 0
+    non_space_seen = 0
+    for tok in tokens:
+        if tok == " ":
+            starts.append(cursor_ms)
+            ends.append(cursor_ms)
+        else:
+            non_space_seen += len(tok)
+            end_ms = int(round(dur_ms * non_space_seen / total_chars))
+            end_ms = max(cursor_ms + 1, min(dur_ms, end_ms))
+            starts.append(cursor_ms)
+            ends.append(end_ms)
+            cursor_ms = end_ms
+
+    return {"start_time": starts, "end_time": ends, "text": tokens}
 
 
 def _resolve_effect_path(default_path: str, resource_id: str) -> str:
@@ -1032,6 +1239,7 @@ def add_audio_clip(
     volume: float = 1.0,
     file_duration_sec: float = 60.0,
     track_slot: int = 0,
+    auto_free_track: bool = False,
 ) -> str:
     """Add an audio clip with complete CapCut v191 metadata and linked refs to an audio track."""
     proj_dir, dc = _load_draft(project_name)
@@ -1204,7 +1412,10 @@ def add_audio_clip(
         hdr_settings=None,
     )
 
-    track = _get_or_create_track(dc, "audio", slot=track_slot)
+    if auto_free_track:
+        track, _ = _get_free_track_for_range(dc, "audio", t_start_us, t_dur_us, min_slot=track_slot)
+    else:
+        track = _get_or_create_track(dc, "audio", slot=track_slot)
     track["segments"].append(seg)
     track["segments"].sort(key=lambda s: s["target_timerange"]["start"])
 
@@ -1213,26 +1424,56 @@ def add_audio_clip(
     return f"Added audio '{Path(file_path).name}' to '{project_name}' at {timeline_start_sec}s ({duration_sec}s)"
 
 
+def _make_text_style_entry(
+    start: int,
+    end: int,
+    color_rgb: list[float],
+    font_size: float,
+    stroke_width: float = 0.08,
+    font_path: str | None = None,
+    shadow: bool = True,
+) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "fill": {"content": {"render_type": "solid", "solid": {"color": color_rgb}}},
+        "strokes": [{
+            "content": {"render_type": "solid", "solid": {"color": [0.0, 0.0, 0.0]}},
+            "width": stroke_width,
+            "mode": 0,
+        }],
+        "size": font_size,
+        "bold_width": 0.008,
+        "useLetterColor": True,
+        "range": [start, end],
+    }
+    if font_path and os.path.exists(font_path):
+        entry["font"] = {"path": font_path, "id": ""}
+    if shadow:
+        entry["shadows"] = [{
+            "thickness_projection_angle": -45,
+            "thickness_projection_enable": False,
+            "diffuse": 0.0668739601969719,
+            "alpha": 0.36567163467407227,
+            "distance": 8.955224990844727,
+            "content": {"render_type": "solid", "solid": {"color": [0.0, 0.0, 0.0]}},
+            "angle": -45,
+            "thickness_projection_distance": 0,
+        }]
+    return entry
+
+
 def _build_text_styles(
     text: str,
     font_size: float,
     highlight_words: list[str] | None,
     highlight_rgb: list[float],
     stroke_width: float = 0.08,
+    font_path: str | None = None,
+    shadow: bool = True,
 ) -> list[dict[str, Any]]:
     def _style_entry(start: int, end: int, color_rgb: list[float]) -> dict[str, Any]:
-        return {
-            "fill": {"content": {"render_type": "solid", "solid": {"color": color_rgb}}},
-            "strokes": [{
-                "content": {"render_type": "solid", "solid": {"color": [0.0, 0.0, 0.0]}},
-                "width": stroke_width,
-                "mode": 0,
-            }],
-            "size": font_size,
-            "bold_width": 0.008,
-            "useLetterColor": True,
-            "range": [start, end],
-        }
+        return _make_text_style_entry(
+            start, end, color_rgb, font_size, stroke_width, font_path=font_path, shadow=shadow
+        )
 
     white = KINIOR_COLORS["white"]
     n = len(text)
@@ -1287,13 +1528,18 @@ def _add_styled_text_segment(
     highlight_color: str = "yellow",
     is_top_hook: bool = False,
     stroke_width: float = 0.08,
+    font_path: str | None = None,
+    shadow: bool = True,
+    custom_styles: list[dict[str, Any]] | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     proj_dir, dc = _load_draft(project_name)
     mat_id = _new_id()
     anim_id = _new_id()
 
     highlight_rgb = KINIOR_COLORS.get(highlight_color.lower(), KINIOR_COLORS["yellow"])
-    styles = _build_text_styles(text, font_size, highlight_words, highlight_rgb, stroke_width)
+    styles = custom_styles if custom_styles is not None else _build_text_styles(
+        text, font_size, highlight_words, highlight_rgb, stroke_width, font_path=font_path, shadow=shadow
+    )
     content_json = json.dumps({"text": text, "styles": styles}, ensure_ascii=False)
 
     texts = dc.setdefault("materials", {}).setdefault("texts", [])
@@ -1307,7 +1553,7 @@ def _add_styled_text_segment(
         "type": "text",
         "content": content_json,
         "base_content": "",
-        "words": {"start_time": [], "end_time": [], "text": []},
+        "words": _build_words_timing(text, target_duration_us),
         "current_words": {"start_time": [], "end_time": [], "text": []},
         "global_alpha": 1.0,
         "combo_info": {"text_templates": []},
@@ -1454,8 +1700,14 @@ def _add_styled_text_segment(
         "multi_language_current": "none",
     })
 
-    slot = 1 if is_top_hook else 0
-    track = _get_or_create_track(dc, "text", slot=slot)
+    if is_top_hook:
+        track, chosen_slot = _get_free_track_for_range(
+            dc, "text", target_start_us, target_duration_us, min_slot=1
+        )
+    else:
+        track, chosen_slot = _get_free_track_for_range(
+            dc, "text", target_start_us, target_duration_us, min_slot=0, excluded_slots={1}
+        )
     seg = _build_segment(
         material_id=mat_id,
         source_timerange=None,
@@ -1474,7 +1726,7 @@ def _add_styled_text_segment(
         },
         uniform_scale={"on": True, "value": 1.0},
         render_index=(14026 if is_top_hook else 14000) + len(track["segments"]),
-        track_render_index=2 if is_top_hook else 1,
+        track_render_index=(2 + chosen_slot) if is_top_hook else (1 + chosen_slot),
         enable_lut=False,
         enable_adjust=False,
         enable_hsl=False,
@@ -1520,14 +1772,18 @@ def add_kinior_subtitle(
     target_duration_us: int,
     highlight_words: list[str] | None = None,
     highlight_color: str = "yellow",
-    transform_y: float = -0.45,
+    transform_y: float = -0.56,
     font_size: float = 13.5,
     is_top_hook: bool = False,
+    font_path: str = FONT_NUNITO,
+    uppercase: bool = True,
+    shadow: bool = True,
 ) -> str:
     """Add a styled Kinior Labs subtitle or top hook title synced to exact microsecond timing."""
+    rendered_text = text.upper() if uppercase else text
     _add_styled_text_segment(
         project_name=project_name,
-        text=text,
+        text=rendered_text,
         target_start_us=target_start_us,
         target_duration_us=target_duration_us,
         font_size=font_size,
@@ -1536,10 +1792,51 @@ def add_kinior_subtitle(
         highlight_color=highlight_color,
         is_top_hook=is_top_hook,
         stroke_width=0.08,
+        font_path=font_path,
+        shadow=shadow,
     )
     kind = "top hook" if is_top_hook else "subtitle"
     return (
-        f"Added Kinior {kind} '{text}' to '{project_name}' "
+        f"Added Kinior {kind} '{rendered_text}' to '{project_name}' "
+        f"at {target_start_us / US:.3f}s ({target_duration_us / US:.3f}s)"
+    )
+
+
+@mcp.tool()
+def add_kinior_top_hook(
+    project_name: str,
+    line1: str,
+    line2: str,
+    target_start_us: int,
+    target_duration_us: int,
+    accent_color: str = "red",
+    transform_y: float = 0.5729,
+    font_size: float = 27.0,
+) -> str:
+    """Add the signature 2-line Kinior top hook (Burbank white + edosz accented) matching 1111(3).mp4."""
+    l1 = line1.strip().upper()
+    l2 = line2.strip().upper()
+    full_text = f"{l1}\n{l2}"
+    split_pos = len(l1)
+    accent_rgb = KINIOR_COLORS.get(accent_color.lower(), KINIOR_COLORS["red"])
+    styles = [
+        _make_text_style_entry(0, split_pos, KINIOR_COLORS["white"], font_size, 0.08, FONT_BURBANK, True),
+        _make_text_style_entry(split_pos, split_pos + 1, KINIOR_COLORS["white"], font_size * 0.9, 0.08, FONT_LUCKIEST, True),
+        _make_text_style_entry(split_pos + 1, len(full_text), accent_rgb, font_size, 0.08, FONT_EDOSZ, True),
+    ]
+    _add_styled_text_segment(
+        project_name=project_name,
+        text=full_text,
+        target_start_us=target_start_us,
+        target_duration_us=target_duration_us,
+        font_size=font_size,
+        transform_y=transform_y,
+        is_top_hook=True,
+        stroke_width=0.08,
+        custom_styles=styles,
+    )
+    return (
+        f"Added Kinior top hook '{l1} / {l2}' ({accent_color}) to '{project_name}' "
         f"at {target_start_us / US:.3f}s ({target_duration_us / US:.3f}s)"
     )
 
@@ -1700,11 +1997,13 @@ def add_video_effect(
         "sdk_extra": "",
     })
 
+    t_start_us = int(round(timeline_start_sec * US))
+    t_dur_us = int(round(duration_sec * US))
     seg = _build_segment(
         material_id=fx_id,
         source_timerange=None,
-        target_start_us=int(round(timeline_start_sec * US)),
-        target_duration_us=int(round(duration_sec * US)),
+        target_start_us=t_start_us,
+        target_duration_us=t_dur_us,
         extra_material_refs=[],
         speed=1.0,
         volume=1.0,
@@ -1719,7 +2018,7 @@ def add_video_effect(
         hdr_settings=None,
     )
 
-    track = _get_or_create_track(dc, "effect")
+    track, _ = _get_free_track_for_range(dc, "effect", t_start_us, t_dur_us, min_slot=0)
     track["segments"].append(seg)
     track["segments"].sort(key=lambda s: s["target_timerange"]["start"])
 
@@ -1758,7 +2057,1012 @@ def add_preset_sfx(
         volume=volume,
         file_duration_sec=max(duration_sec, 1.0),
         track_slot=1,
+        auto_free_track=True,
     )
+
+
+def _set_keyframe_points(
+    common_keyframes: list[dict[str, Any]],
+    prop_type: str,
+    points: list[tuple[int, float, str, float]],
+) -> None:
+    """Replace property_type in common_keyframes with timed points (time_offset_us, value, curve, ease)."""
+    common_keyframes[:] = [kf for kf in common_keyframes if kf.get("property_type") != prop_type]
+    kf_list: list[dict[str, Any]] = []
+    n = len(points)
+    for i, (t_us, val, curve, ease) in enumerate(points):
+        left_x = 0.0
+        right_x = 0.0
+        if curve == "FreeCurveInOut":
+            if i > 0:
+                left_x = -float(round((t_us - points[i - 1][0]) * ease))
+            if i < n - 1:
+                right_x = float(round((points[i + 1][0] - t_us) * ease))
+        kf_list.append({
+            "id": _new_id(),
+            "curveType": curve,
+            "time_offset": int(t_us),
+            "left_control": {"x": left_x, "y": 0.0},
+            "right_control": {"x": right_x, "y": 0.0},
+            "values": [float(val)],
+            "string_value": "",
+            "graphID": "",
+        })
+    common_keyframes.append({
+        "id": _new_id(),
+        "material_id": "",
+        "property_type": prop_type,
+        "keyframe_list": kf_list,
+    })
+
+
+def _ensure_clip_dict(seg: dict[str, Any], default_scale: float = 3.2) -> dict[str, Any]:
+    return seg.setdefault("clip", {
+        "scale": {"x": default_scale, "y": default_scale},
+        "rotation": 0.0,
+        "rotation3d": [],
+        "transform": {"x": 0.0, "y": 0.0},
+        "flip": {"vertical": False, "horizontal": False},
+        "alpha": 1.0,
+    })
+
+
+@mcp.tool()
+def set_custom_keyframes(
+    project_name: str,
+    segment_index: int,
+    property_type: str,
+    points: list[dict[str, Any]],
+) -> str:
+    """Set arbitrary source-timed keyframes on a Track 0 video segment.
+
+    Each point dict accepts {"progress": 0.0..1.0, "value": float, "curve": "Line"|"FreeCurveInOut", "ease": 0.42}
+    or explicit "time_offset_us".
+    """
+    if not points:
+        raise ValueError("points list cannot be empty")
+    proj_dir, dc = _load_draft(project_name)
+    segs = _get_or_create_track(dc, "video", slot=0).get("segments", [])
+    if segment_index < 0 or segment_index >= len(segs):
+        raise IndexError(f"segment_index {segment_index} out of range (0..{len(segs) - 1})")
+
+    seg = segs[segment_index]
+    src = seg.get("source_timerange") or {"start": 0, "duration": seg["target_timerange"]["duration"]}
+    t0 = int(src["start"])
+    src_dur = int(src["duration"])
+
+    resolved: list[tuple[int, float, str, float]] = []
+    for p in points:
+        if "time_offset_us" in p:
+            t_us = int(p["time_offset_us"])
+        else:
+            prog = max(0.0, min(1.0, float(p.get("progress", 0.0))))
+            t_us = t0 + int(round(prog * src_dur))
+        resolved.append((
+            t_us,
+            float(p["value"]),
+            str(p.get("curve", "FreeCurveInOut")),
+            float(p.get("ease", 0.42)),
+        ))
+    resolved.sort(key=lambda item: item[0])
+
+    clip = _ensure_clip_dict(seg)
+    v0 = resolved[0][1]
+    if property_type == "KFTypeScaleX":
+        clip["scale"] = {"x": v0, "y": v0}
+    elif property_type == "KFTypePositionX":
+        clip.setdefault("transform", {})["x"] = v0
+    elif property_type == "KFTypePositionY":
+        clip.setdefault("transform", {})["y"] = v0
+    elif property_type == "KFTypeRotation":
+        clip["rotation"] = v0
+
+    _set_keyframe_points(seg.setdefault("common_keyframes", []), property_type, resolved)
+    _save_draft(proj_dir, dc)
+    return f"Set {len(resolved)} keyframes for {property_type} on seg[{segment_index}] in '{project_name}'"
+
+
+@mcp.tool()
+def add_keyframe_animation(
+    project_name: str,
+    segment_index: int,
+    preset: str = "punch_zoom_drift",
+    start_scale: float = 3.2,
+    end_scale: float = 3.65,
+    start_x: float | None = None,
+    end_x: float | None = None,
+    start_y: float | None = None,
+    end_y: float | None = None,
+    bounce_overshoot: float = 0.25,
+    punch_ratio: float = 0.14,
+    pulse_count: int = 3,
+) -> str:
+    """Apply expressive pro keyframe curves (slow, fast, punch_zoom_drift, bounce, beat_pulse, pan, shake)."""
+    proj_dir, dc = _load_draft(project_name)
+    segs = _get_or_create_track(dc, "video", slot=0).get("segments", [])
+    if segment_index < 0 or segment_index >= len(segs):
+        raise IndexError(f"segment_index {segment_index} out of range (0..{len(segs) - 1})")
+
+    seg = segs[segment_index]
+    src = seg.get("source_timerange") or {"start": 0, "duration": seg["target_timerange"]["duration"]}
+    t0 = int(src["start"])
+    src_dur = int(src["duration"])
+    t1 = t0 + src_dur
+    pr = max(0.05, min(0.6, punch_ratio))
+    t_punch = t0 + int(round(src_dur * pr))
+
+    clip = _ensure_clip_dict(seg, start_scale)
+    common_kfs = seg.setdefault("common_keyframes", [])
+    base_x = float(start_x if start_x is not None else clip.get("transform", {}).get("x", 0.0))
+    base_y = float(start_y if start_y is not None else clip.get("transform", {}).get("y", 0.0))
+
+    if preset in ("slow_zoom_in", "slow_zoom_out"):
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+            (t0, start_scale, "FreeCurveInOut", 0.42),
+            (t1, end_scale, "FreeCurveInOut", 0.42),
+        ])
+    elif preset in ("fast_zoom_in", "fast_zoom_out"):
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+            (t0, start_scale, "FreeCurveInOut", 0.48),
+            (t_punch, end_scale, "FreeCurveInOut", 0.48),
+            (t1, end_scale, "Line", 0.0),
+        ])
+    elif preset == "punch_zoom_drift":
+        mid_scale = start_scale + (end_scale - start_scale) * 0.80
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+            (t0, start_scale, "FreeCurveInOut", 0.42),
+            (t_punch, mid_scale, "FreeCurveInOut", 0.42),
+            (t1, end_scale, "FreeCurveInOut", 0.42),
+        ])
+    elif preset in ("bounce_zoom_in", "bounce_zoom_out"):
+        direction = 1.0 if end_scale >= start_scale else -1.0
+        over = end_scale + direction * abs(bounce_overshoot)
+        under = end_scale - direction * abs(bounce_overshoot) * 0.25
+        t_a = t0 + int(round(src_dur * 0.16))
+        t_b = t0 + int(round(src_dur * 0.30))
+        t_c = t0 + int(round(src_dur * 0.45))
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+            (t0, start_scale, "FreeCurveInOut", 0.45),
+            (t_a, over, "FreeCurveInOut", 0.45),
+            (t_b, under, "FreeCurveInOut", 0.45),
+            (t_c, end_scale, "FreeCurveInOut", 0.42),
+            (t1, end_scale, "Line", 0.0),
+        ])
+    elif preset == "beat_pulse":
+        pulses = max(2, min(8, pulse_count))
+        pts: list[tuple[int, float, str, float]] = []
+        step_span = src_dur / pulses
+        for i in range(pulses):
+            ts = t0 + int(round(i * step_span))
+            tp = min(t1 - 1, ts + int(round(step_span * 0.22)))
+            frac0 = i / pulses
+            frac1 = (i + 1) / pulses
+            v0 = start_scale + (end_scale - start_scale) * frac0
+            v1 = start_scale + (end_scale - start_scale) * frac1
+            pts.append((ts, v0, "FreeCurveInOut", 0.45))
+            pts.append((tp, v1, "FreeCurveInOut", 0.45))
+        pts.append((t1, end_scale, "Line", 0.0))
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        _set_keyframe_points(common_kfs, "KFTypeScaleX", pts)
+    elif preset == "pan_smooth":
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        if abs(end_scale - start_scale) > 1e-4:
+            _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+                (t0, start_scale, "FreeCurveInOut", 0.42),
+                (t1, end_scale, "FreeCurveInOut", 0.42),
+            ])
+    elif preset == "shake_impact":
+        clip["scale"] = {"x": start_scale, "y": start_scale}
+        shake_us = min(src_dur, int(round(0.28 * seg.get("speed", 1.0) * US)))
+        offsets = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+        xs = [base_x, base_x + 0.05, base_x - 0.05, base_x + 0.03, base_x - 0.02, base_x]
+        ys = [base_y, base_y - 0.04, base_y + 0.04, base_y - 0.02, base_y + 0.02, base_y]
+        rots = [0.0, 2.2, -2.0, 1.4, -0.8, 0.0]
+        _set_keyframe_points(common_kfs, "KFTypePositionX", [
+            (t0 + int(round(o * shake_us)), val, "FreeCurveInOut", 0.35) for o, val in zip(offsets, xs)
+        ] + ([(t1, base_x, "Line", 0.0)] if shake_us < src_dur else []))
+        _set_keyframe_points(common_kfs, "KFTypePositionY", [
+            (t0 + int(round(o * shake_us)), val, "FreeCurveInOut", 0.35) for o, val in zip(offsets, ys)
+        ] + ([(t1, base_y, "Line", 0.0)] if shake_us < src_dur else []))
+        _set_keyframe_points(common_kfs, "KFTypeRotation", [
+            (t0 + int(round(o * shake_us)), val, "FreeCurveInOut", 0.35) for o, val in zip(offsets, rots)
+        ] + ([(t1, 0.0, "Line", 0.0)] if shake_us < src_dur else []))
+        if abs(end_scale - start_scale) > 1e-4:
+            _set_keyframe_points(common_kfs, "KFTypeScaleX", [
+                (t0, start_scale, "FreeCurveInOut", 0.42),
+                (t_punch, end_scale, "FreeCurveInOut", 0.42),
+                (t1, end_scale, "Line", 0.0),
+            ])
+    else:
+        available = "slow_zoom_in, slow_zoom_out, fast_zoom_in, fast_zoom_out, punch_zoom_drift, bounce_zoom_in, bounce_zoom_out, beat_pulse, pan_smooth, shake_impact"
+        raise ValueError(f"Unknown preset '{preset}'. Available: {available}")
+
+    if start_x is not None and end_x is not None and preset != "shake_impact":
+        clip.setdefault("transform", {})["x"] = float(start_x)
+        _set_keyframe_points(common_kfs, "KFTypePositionX", [
+            (t0, start_x, "FreeCurveInOut", 0.42),
+            (t1, end_x, "FreeCurveInOut", 0.42),
+        ])
+    if start_y is not None and end_y is not None and preset != "shake_impact":
+        clip.setdefault("transform", {})["y"] = float(start_y)
+        _set_keyframe_points(common_kfs, "KFTypePositionY", [
+            (t0, start_y, "FreeCurveInOut", 0.42),
+            (t1, end_y, "FreeCurveInOut", 0.42),
+        ])
+
+    _save_draft(proj_dir, dc)
+    return f"Applied keyframe preset '{preset}' ({start_scale}->{end_scale}) to seg[{segment_index}] in '{project_name}'"
+
+
+@mcp.tool()
+def add_sfx_from_library(
+    project_name: str,
+    sfx_name: str,
+    timeline_start_sec: float,
+    duration_sec: float = 0.6,
+    volume: float = 0.55,
+    track_slot: int = 1,
+) -> str:
+    """Insert a named local SFX from LOCAL_SFX_LIBRARY (woosh, swish, pop, alarm, tada, bone_crack, etc.)."""
+    sfx_path = LOCAL_SFX_LIBRARY.get(sfx_name.lower())
+    if sfx_path and os.path.exists(sfx_path):
+        info = probe_media(sfx_path)
+        file_dur = max(0.5, float(info.get("duration_sec", duration_sec)))
+        use_dur = min(duration_sec, file_dur)
+        return add_audio_clip(
+            project_name=project_name,
+            file_path=sfx_path,
+            source_start_sec=0.0,
+            duration_sec=use_dur,
+            timeline_start_sec=timeline_start_sec,
+            speed=1.0,
+            volume=volume,
+            file_duration_sec=file_dur,
+            track_slot=track_slot,
+            auto_free_track=True,
+        )
+    return add_preset_sfx(project_name, timeline_start_sec, duration_sec=duration_sec, volume=volume)
+
+
+@mcp.tool()
+def add_background_music(
+    project_name: str,
+    file_path: str,
+    timeline_start_sec: float = 0.0,
+    duration_sec: float = 30.0,
+    volume: float = 0.18,
+    fade_in_sec: float = 0.5,
+    fade_out_sec: float = 1.2,
+    track_slot: int = 2,
+) -> str:
+    """Add a background music track with CapCut audio_fades material linked to extra_material_refs."""
+    info = probe_media(file_path)
+    file_dur = max(duration_sec, float(info.get("duration_sec", duration_sec)))
+    add_audio_clip(
+        project_name=project_name,
+        file_path=file_path,
+        source_start_sec=0.0,
+        duration_sec=duration_sec,
+        timeline_start_sec=timeline_start_sec,
+        speed=1.0,
+        volume=volume,
+        file_duration_sec=file_dur,
+        track_slot=track_slot,
+    )
+    proj_dir, dc = _load_draft(project_name)
+    track = _get_or_create_track(dc, "audio", slot=track_slot)
+    t_start_us = int(round(timeline_start_sec * US))
+    seg = next((s for s in track["segments"] if s["target_timerange"]["start"] == t_start_us), None)
+    if seg is not None:
+        fade_id = _new_id()
+        dc.setdefault("materials", {}).setdefault("audio_fades", []).append({
+            "id": fade_id,
+            "type": "audio_fade",
+            "fade_type": 0,
+            "fade_in_duration": int(round(fade_in_sec * US)),
+            "fade_out_duration": int(round(fade_out_sec * US)),
+        })
+        seg.setdefault("extra_material_refs", []).append(fade_id)
+        _save_draft(proj_dir, dc)
+    return (
+        f"Added background music '{Path(file_path).name}' at {timeline_start_sec}s "
+        f"({duration_sec}s, vol={volume}, fade={fade_in_sec}s/{fade_out_sec}s)"
+    )
+
+
+@mcp.tool()
+def clear_track(project_name: str, track_type: str, slot: int = 0) -> str:
+    """Remove all segments from a given track type and slot."""
+    proj_dir, dc = _load_draft(project_name)
+    matching = [t for t in dc.get("tracks", []) if t.get("type") == track_type]
+    if slot < 0 or slot >= len(matching):
+        return f"Track {track_type}[{slot}] does not exist in '{project_name}'"
+    removed = len(matching[slot].get("segments", []))
+    matching[slot]["segments"] = []
+    _update_duration(dc)
+    _save_draft(proj_dir, dc)
+    return f"Cleared {removed} segments from {track_type}[{slot}] in '{project_name}'"
+
+
+@mcp.tool()
+def delete_segment(project_name: str, track_type: str, segment_index: int, slot: int = 0) -> str:
+    """Delete a single segment by index from a given track type and slot."""
+    proj_dir, dc = _load_draft(project_name)
+    matching = [t for t in dc.get("tracks", []) if t.get("type") == track_type]
+    if slot < 0 or slot >= len(matching):
+        raise IndexError(f"Track {track_type}[{slot}] does not exist in '{project_name}'")
+    segs = matching[slot].get("segments", [])
+    if segment_index < 0 or segment_index >= len(segs):
+        raise IndexError(f"segment_index {segment_index} out of range (0..{len(segs) - 1})")
+    segs.pop(segment_index)
+    _update_duration(dc)
+    _save_draft(proj_dir, dc)
+    return f"Deleted segment[{segment_index}] from {track_type}[{slot}] in '{project_name}'"
+
+
+@mcp.tool()
+def update_segment_transform(
+    project_name: str,
+    segment_index: int,
+    scale: float | None = None,
+    transform_x: float | None = None,
+    transform_y: float | None = None,
+    rotation: float | None = None,
+    speed: float | None = None,
+    volume: float | None = None,
+) -> str:
+    """Update transform, scale, rotation, speed, or volume on an existing Track 0 video segment."""
+    proj_dir, dc = _load_draft(project_name)
+    segs = _get_or_create_track(dc, "video", slot=0).get("segments", [])
+    if segment_index < 0 or segment_index >= len(segs):
+        raise IndexError(f"segment_index {segment_index} out of range (0..{len(segs) - 1})")
+    seg = segs[segment_index]
+    clip = _ensure_clip_dict(seg)
+
+    if scale is not None:
+        clip["scale"] = {"x": float(scale), "y": float(scale)}
+    if transform_x is not None:
+        clip.setdefault("transform", {})["x"] = float(transform_x)
+    if transform_y is not None:
+        clip.setdefault("transform", {})["y"] = float(transform_y)
+    if rotation is not None:
+        clip["rotation"] = float(rotation)
+    if volume is not None:
+        seg["volume"] = float(volume)
+        if volume > 0:
+            seg["last_nonzero_volume"] = float(volume)
+    if speed is not None and speed > 0:
+        old_speed = float(seg.get("speed", 1.0))
+        seg["speed"] = float(speed)
+        if seg.get("source_timerange"):
+            seg["source_timerange"]["duration"] = int(round(seg["target_timerange"]["duration"] * speed))
+        spd_ids = {s["id"]: s for s in dc.get("materials", {}).get("speeds", [])}
+        for ref in seg.get("extra_material_refs", []):
+            if ref in spd_ids:
+                spd_ids[ref]["speed"] = float(speed)
+                break
+        if old_speed != speed and seg.get("common_keyframes"):
+            src_start = seg["source_timerange"]["start"] if seg.get("source_timerange") else 0
+            new_end = src_start + (seg["source_timerange"]["duration"] if seg.get("source_timerange") else seg["target_timerange"]["duration"])
+            for kf in seg["common_keyframes"]:
+                if kf.get("keyframe_list"):
+                    kf["keyframe_list"][-1]["time_offset"] = new_end
+
+    _save_draft(proj_dir, dc)
+    return f"Updated transform/params on video seg[{segment_index}] in '{project_name}'"
+
+
+@mcp.tool()
+def delete_project(project_name: str) -> str:
+    """Delete a CapCut Desktop project folder and remove its entry from root_meta_info.json."""
+    proj_dir = CAPCUT_DRAFTS_DIR / project_name
+    fold_path = str(proj_dir).replace("\\", "/")
+    if proj_dir.exists():
+        shutil.rmtree(proj_dir, ignore_errors=True)
+    root_meta_path = CAPCUT_DRAFTS_DIR / "root_meta_info.json"
+    if root_meta_path.exists():
+        with open(root_meta_path, "r", encoding="utf-8") as f:
+            rm = json.load(f)
+        rm["all_draft_store"] = [
+            item for item in rm.get("all_draft_store", [])
+            if item.get("draft_name") != project_name and item.get("draft_fold_path") != fold_path
+        ]
+        with open(root_meta_path, "w", encoding="utf-8") as f:
+            json.dump(rm, f, ensure_ascii=False)
+    return f"Deleted CapCut project '{project_name}'"
+
+
+@mcp.tool()
+def validate_project(project_name: str) -> dict[str, Any]:
+    """Validate CapCut v191 timeline sync, video continuity, source ranges, IDs, and layer conflicts."""
+    proj_dir, dc = _load_draft(project_name)
+    mem = _validate_draft_dict(dc)
+    errors = list(mem["errors"])
+    warnings = list(mem["warnings"])
+
+    locked = (proj_dir / ".locked").exists()
+    if locked:
+        warnings.append(".locked file exists (CapCut may have the project open)")
+
+    root_dc_path = proj_dir / "draft_content.json"
+    main_tl_id = _get_main_timeline_id(proj_dir, dc)
+    tl_dc_path = proj_dir / "Timelines" / main_tl_id / "draft_content.json"
+    if not tl_dc_path.is_file():
+        errors.append(f"Missing timeline file: {tl_dc_path}")
+    elif root_dc_path.read_bytes() != tl_dc_path.read_bytes():
+        errors.append("Root draft_content.json differs from Timelines/<main_timeline_id>/draft_content.json")
+
+    return {
+        "project": project_name,
+        "valid": len(errors) == 0,
+        "locked": locked,
+        "main_timeline_id": main_tl_id,
+        "duration_sec": round(dc.get("duration", 0) / US, 3),
+        "errors": errors,
+        "warnings": warnings,
+        "layer_conflicts": mem["layer_conflicts"],
+        "duplicate_ids": mem["duplicate_ids"],
+    }
+
+
+@mcp.tool()
+def inspect_project(project_name: str) -> dict[str, Any]:
+    """Return a structured summary of tracks, video cuts, keyframes, transitions, and texts in a project."""
+    proj_dir, dc = _load_draft(project_name)
+    mats = dc.get("materials", {})
+    vid_mats = {v["id"]: v for v in mats.get("videos", [])}
+    txt_mats = {t["id"]: t for t in mats.get("texts", [])}
+    trans_mats = {t["id"]: t for t in mats.get("transitions", [])}
+
+    tracks_summary = []
+    for idx, tr in enumerate(dc.get("tracks", [])):
+        segs_info = []
+        for si, s in enumerate(tr.get("segments", [])):
+            tt = s.get("target_timerange", {})
+            entry: dict[str, Any] = {
+                "idx": si,
+                "start_s": round(tt.get("start", 0) / US, 3),
+                "dur_s": round(tt.get("duration", 0) / US, 3),
+            }
+            if tr.get("type") == "video":
+                vm = vid_mats.get(s.get("material_id"), {})
+                st = s.get("source_timerange") or {}
+                clip = s.get("clip") or {}
+                entry.update({
+                    "file": Path(vm.get("path", "")).name,
+                    "src_start_s": round(st.get("start", 0) / US, 3),
+                    "speed": s.get("speed", 1.0),
+                    "scale": clip.get("scale", {}).get("x", 1.0),
+                    "keyframes": [k.get("property_type") for k in s.get("common_keyframes", [])],
+                    "transitions": [trans_mats[r]["name"] for r in s.get("extra_material_refs", []) if r in trans_mats],
+                })
+            elif tr.get("type") == "text":
+                tm = txt_mats.get(s.get("material_id"), {})
+                try:
+                    txt_val = json.loads(tm.get("content", "{}")).get("text", "")
+                except Exception:
+                    txt_val = ""
+                entry["text"] = txt_val
+                entry["y"] = (s.get("clip") or {}).get("transform", {}).get("y", 0.0)
+            segs_info.append(entry)
+        tracks_summary.append({"track_idx": idx, "type": tr.get("type"), "count": len(segs_info), "segments": segs_info})
+
+    return {
+        "project": project_name,
+        "canvas": dc.get("canvas_config"),
+        "fps": dc.get("fps"),
+        "duration_sec": round(dc.get("duration", 0) / US, 3),
+        "locked": (proj_dir / ".locked").exists(),
+        "tracks": tracks_summary,
+    }
+
+
+@mcp.tool()
+def probe_media(file_path: str) -> dict[str, Any]:
+    """Probe duration, resolution, fps, and audio presence of a media file using ffprobe."""
+    abs_path = _norm_path(file_path)
+    out = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,width,height,r_frame_rate", "-of", "json", abs_path],
+        text=True,
+    )
+    info = json.loads(out)
+    vstream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), None)
+    astream = next((s for s in info.get("streams", []) if s.get("codec_type") == "audio"), None)
+    fps = 0.0
+    if vstream and vstream.get("r_frame_rate") and "/" in vstream["r_frame_rate"]:
+        num, den = vstream["r_frame_rate"].split("/")
+        if float(den) > 0:
+            fps = round(float(num) / float(den), 3)
+    return {
+        "path": abs_path,
+        "duration_sec": round(float(info["format"]["duration"]), 3),
+        "file_size_mb": round(int(info["format"].get("size", 0)) / (1024 * 1024), 2),
+        "width": int(vstream["width"]) if vstream else 0,
+        "height": int(vstream["height"]) if vstream else 0,
+        "fps": fps,
+        "has_audio": astream is not None,
+    }
+
+
+@mcp.tool()
+def extract_frame(file_path: str, timestamp_sec: float, output_path: str) -> str:
+    """Extract a single frame at timestamp_sec from a video file using ffmpeg."""
+    abs_in = _norm_path(file_path)
+    out_p = Path(output_path)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-ss", f"{max(0.0, timestamp_sec):.3f}", "-i", abs_in, "-frames:v", "1", "-q:v", "2", str(out_p)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return str(out_p)
+
+
+@mcp.tool()
+def extract_contact_sheet(
+    file_path: str,
+    start_sec: float = 0.0,
+    end_sec: float = 0.0,
+    cols: int = 4,
+    rows: int = 4,
+    output_path: str = "",
+) -> str:
+    """Extract a labeled contact sheet grid across [start_sec, end_sec] so the agent can inspect footage."""
+    meta = probe_media(file_path)
+    dur = float(meta["duration_sec"])
+    s0 = max(0.0, start_sec)
+    s1 = dur if end_sec <= s0 else min(dur, end_sec)
+    count = max(1, cols * rows)
+    cell_w, cell_h = 320, 180
+    sheet = Image.new("RGB", (cols * cell_w, rows * cell_h), (12, 12, 16))
+    draw = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype(FONT_NUNITO, 18) if os.path.exists(FONT_NUNITO) else ImageFont.load_default()
+    except Exception:
+        font = ImageFont.load_default()
+
+    with tempfile.TemporaryDirectory() as tmpd:
+        for idx in range(count):
+            t = s0 + (s1 - s0) * (idx + 0.5) / count
+            frame_p = Path(tmpd) / f"f_{idx}.jpg"
+            extract_frame(file_path, t, str(frame_p))
+            if frame_p.exists():
+                im = Image.open(frame_p).convert("RGB").resize((cell_w, cell_h), Image.Resampling.LANCZOS)
+                r, c = divmod(idx, cols)
+                x0, y0 = c * cell_w, r * cell_h
+                sheet.paste(im, (x0, y0))
+                draw.rectangle([x0 + 4, y0 + 4, x0 + 82, y0 + 28], fill=(0, 0, 0))
+                draw.text((x0 + 8, y0 + 6), f"{t:.1f}s", fill=(255, 220, 60), font=font)
+
+    out_p = Path(output_path) if output_path else Path(tempfile.gettempdir()) / f"sheet_{Path(file_path).stem}.jpg"
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_p, quality=90)
+    return str(out_p)
+
+
+def _eval_keyframes_at(seg: dict[str, Any], src_t_us: int) -> tuple[float, float, float, float]:
+    clip = seg.get("clip") or {}
+    scale = float(clip.get("scale", {}).get("x", 1.0))
+    tx = float(clip.get("transform", {}).get("x", 0.0))
+    ty = float(clip.get("transform", {}).get("y", 0.0))
+    rot = float(clip.get("rotation", 0.0))
+
+    def _interp(kf_list: list[dict[str, Any]], default_val: float) -> float:
+        if not kf_list:
+            return default_val
+        pts = sorted(kf_list, key=lambda p: p["time_offset"])
+        if src_t_us <= pts[0]["time_offset"]:
+            return float(pts[0]["values"][0])
+        if src_t_us >= pts[-1]["time_offset"]:
+            return float(pts[-1]["values"][0])
+        for a, b in zip(pts, pts[1:]):
+            t_a, t_b = a["time_offset"], b["time_offset"]
+            if t_a <= src_t_us <= t_b:
+                if t_b == t_a:
+                    return float(b["values"][0])
+                u = (src_t_us - t_a) / (t_b - t_a)
+                if a.get("curveType") == "FreeCurveInOut":
+                    u = u * u * (3.0 - 2.0 * u)
+                v_a, v_b = float(a["values"][0]), float(b["values"][0])
+                return v_a + (v_b - v_a) * u
+        return default_val
+
+    for kf in seg.get("common_keyframes", []):
+        pt = kf.get("property_type")
+        kfl = kf.get("keyframe_list", [])
+        if pt == "KFTypeScaleX":
+            scale = _interp(kfl, scale)
+        elif pt == "KFTypePositionX":
+            tx = _interp(kfl, tx)
+        elif pt == "KFTypePositionY":
+            ty = _interp(kfl, ty)
+        elif pt == "KFTypeRotation":
+            rot = _interp(kfl, rot)
+    return scale, tx, ty, rot
+
+
+def _draw_styled_text_on_canvas(
+    canvas: Image.Image,
+    tm: dict[str, Any],
+    seg: dict[str, Any],
+    width: int,
+    height: int,
+) -> None:
+    try:
+        cdata = json.loads(tm.get("content", "{}"))
+    except Exception:
+        return
+    text = cdata.get("text", "")
+    if not text:
+        return
+    styles = cdata.get("styles") or []
+    clip = seg.get("clip") or {}
+    tx = float(clip.get("transform", {}).get("x", 0.0))
+    ty = float(clip.get("transform", {}).get("y", 0.0))
+    draw = ImageDraw.Draw(canvas)
+    scale_factor = width / 1080.0
+
+    # Build per-character (color, font_path, size)
+    char_styles: list[tuple[tuple[int, int, int], str, float]] = [
+        ((255, 255, 255), FONT_NUNITO, 13.5) for _ in text
+    ]
+    for st in styles:
+        r0, r1 = st.get("range", [0, len(text)])
+        col_f = st.get("fill", {}).get("content", {}).get("solid", {}).get("color", [1.0, 1.0, 1.0])
+        rgb = tuple(max(0, min(255, int(round(c * 255)))) for c in col_f[:3])
+        fpath = st.get("font", {}).get("path", "") or FONT_NUNITO
+        fsize = float(st.get("size", 13.5))
+        for idx in range(max(0, r0), min(len(text), r1)):
+            char_styles[idx] = (rgb, fpath, fsize)
+
+    def _load_font(fp: str, capcut_size: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        px = max(14, int(round(capcut_size * 4.2 * scale_factor)))
+        for cand in (fp, FONT_NUNITO, FONT_BURBANK):
+            if cand and os.path.exists(cand):
+                try:
+                    return ImageFont.truetype(cand, px)
+                except Exception:
+                    pass
+        return ImageFont.load_default()
+
+    # Split into explicit lines and wrap lines wider than 82% of canvas width
+    max_line_w = width * 0.84
+    lines_chars: list[list[tuple[str, tuple[int, int, int], str, float]]] = []
+    pos = 0
+    for raw_line in text.split("\n"):
+        words = raw_line.split(" ")
+        cur_line: list[tuple[str, tuple[int, int, int], str, float]] = []
+        for wi, word in enumerate(words):
+            chunk_items = []
+            for ch in word:
+                c_rgb, c_fp, c_sz = char_styles[min(pos, len(char_styles) - 1)]
+                chunk_items.append((ch, c_rgb, c_fp, c_sz))
+                pos += 1
+            if wi < len(words) - 1:
+                c_rgb, c_fp, c_sz = char_styles[min(pos, len(char_styles) - 1)]
+                chunk_items.append((" ", c_rgb, c_fp, c_sz))
+                pos += 1
+            test_str = "".join(x[0] for x in cur_line + chunk_items)
+            rep_fp = (chunk_items[0][2] if chunk_items else FONT_NUNITO)
+            rep_sz = (chunk_items[0][3] if chunk_items else 13.5)
+            fnt = _load_font(rep_fp, rep_sz)
+            bbox = draw.textbbox((0, 0), test_str, font=fnt)
+            if cur_line and (bbox[2] - bbox[0]) > max_line_w:
+                lines_chars.append(cur_line)
+                cur_line = chunk_items
+            else:
+                cur_line.extend(chunk_items)
+        if cur_line or not raw_line:
+            lines_chars.append(cur_line)
+        pos += 1  # account for '\n'
+
+    line_heights = []
+    line_widths = []
+    for litems in lines_chars:
+        if not litems:
+            line_heights.append(int(20 * scale_factor))
+            line_widths.append(0)
+            continue
+        lw = 0
+        lh = 0
+        i = 0
+        while i < len(litems):
+            j = i + 1
+            while j < len(litems) and litems[j][1:] == litems[i][1:]:
+                j += 1
+            seg_txt = "".join(x[0] for x in litems[i:j])
+            fnt = _load_font(litems[i][2], litems[i][3])
+            bb = draw.textbbox((0, 0), seg_txt, font=fnt)
+            lw += bb[2] - bb[0]
+            lh = max(lh, bb[3] - bb[1])
+            i = j
+        line_widths.append(lw)
+        line_heights.append(max(lh, int(24 * scale_factor)))
+
+    total_h = sum(line_heights) + max(0, len(line_heights) - 1) * int(8 * scale_factor)
+    center_x = width * (0.5 + tx * 0.5)
+    center_y = height * (0.5 - ty * 0.5)
+    cur_y = center_y - total_h / 2.0
+
+    for litems, lw, lh in zip(lines_chars, line_widths, line_heights):
+        cur_x = center_x - lw / 2.0
+        i = 0
+        while i < len(litems):
+            j = i + 1
+            while j < len(litems) and litems[j][1:] == litems[i][1:]:
+                j += 1
+            seg_txt = "".join(x[0] for x in litems[i:j])
+            rgb, fp, sz = litems[i][1], litems[i][2], litems[i][3]
+            fnt = _load_font(fp, sz)
+            sw = max(2, int(round(4 * scale_factor)))
+            draw.text((cur_x, cur_y), seg_txt, font=fnt, fill=rgb, stroke_width=sw, stroke_fill=(0, 0, 0))
+            bb = draw.textbbox((0, 0), seg_txt, font=fnt)
+            cur_x += bb[2] - bb[0]
+            i = j
+        cur_y += lh + int(8 * scale_factor)
+
+
+@mcp.tool()
+def preview_project_frame(
+    project_name: str,
+    timestamp_sec: float,
+    output_path: str,
+    width: int = 540,
+    height: int = 960,
+) -> str:
+    """Render an accurate 9:16 preview of what CapCut shows at timestamp_sec (crop, scale, keyframes, texts)."""
+    _, dc = _load_draft(project_name)
+    t_us = int(round(max(0.0, timestamp_sec) * US))
+    mats = dc.get("materials", {})
+    vid_mats = {v["id"]: v for v in mats.get("videos", [])}
+    txt_mats = {t["id"]: t for t in mats.get("texts", [])}
+
+    canvas = Image.new("RGB", (width, height), (0, 0, 0))
+    vtracks = [t for t in dc.get("tracks", []) if t.get("type") == "video"]
+    active_vseg = None
+    if vtracks:
+        for s in vtracks[0].get("segments", []):
+            tr = s["target_timerange"]
+            if tr["start"] <= t_us < tr["start"] + tr["duration"]:
+                active_vseg = s
+                break
+
+    if active_vseg is not None:
+        vmat = vid_mats.get(active_vseg["material_id"], {})
+        vpath = vmat.get("path", "")
+        src = active_vseg.get("source_timerange") or {"start": 0, "duration": active_vseg["target_timerange"]["duration"]}
+        speed = float(active_vseg.get("speed", 1.0))
+        rel_t_us = t_us - active_vseg["target_timerange"]["start"]
+        src_t_us = int(round(src["start"] + rel_t_us * speed))
+        scale, tx, ty, rot = _eval_keyframes_at(active_vseg, src_t_us)
+
+        if vpath and os.path.exists(vpath):
+            with tempfile.TemporaryDirectory() as tmpd:
+                raw_f = Path(tmpd) / "raw.jpg"
+                extract_frame(vpath, src_t_us / US, str(raw_f))
+                if raw_f.exists():
+                    im = Image.open(raw_f).convert("RGB")
+                    fit_w = max(1, int(round(width * scale)))
+                    fit_h = max(1, int(round(fit_w * im.height / im.width)))
+                    im = im.resize((fit_w, fit_h), Image.Resampling.LANCZOS)
+                    if abs(rot) > 0.01:
+                        im = im.rotate(-rot, expand=True, resample=Image.Resampling.BICUBIC)
+                    cx = width / 2.0 + tx * (width / 2.0)
+                    cy = height / 2.0 - ty * (height / 2.0)
+                    canvas.paste(im, (int(round(cx - im.width / 2.0)), int(round(cy - im.height / 2.0))))
+
+    for tr in dc.get("tracks", []):
+        if tr.get("type") == "text":
+            for s in tr.get("segments", []):
+                tt = s["target_timerange"]
+                if tt["start"] <= t_us < tt["start"] + tt["duration"]:
+                    tm = txt_mats.get(s.get("material_id"))
+                    if tm:
+                        _draw_styled_text_on_canvas(canvas, tm, s, width, height)
+
+    out_p = Path(output_path)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_p, quality=92)
+    return str(out_p)
+
+
+@mcp.tool()
+def render_project_storyboard(
+    project_name: str,
+    timestamps_sec: list[float],
+    output_path: str,
+    cols: int = 4,
+) -> str:
+    """Render a multi-frame 9:16 storyboard grid of a CapCut project for full visual verification."""
+    if not timestamps_sec:
+        raise ValueError("timestamps_sec cannot be empty")
+    panel_w, panel_h = 360, 640
+    rows = math.ceil(len(timestamps_sec) / cols)
+    board = Image.new("RGB", (cols * panel_w, rows * panel_h), (10, 10, 14))
+    draw = ImageDraw.Draw(board)
+    try:
+        font = ImageFont.truetype(FONT_NUNITO, 22) if os.path.exists(FONT_NUNITO) else ImageFont.load_default()
+    except Exception:
+        font = ImageFont.load_default()
+
+    with tempfile.TemporaryDirectory() as tmpd:
+        for idx, ts in enumerate(timestamps_sec):
+            panel_p = Path(tmpd) / f"p_{idx}.jpg"
+            preview_project_frame(project_name, ts, str(panel_p), width=panel_w, height=panel_h)
+            im = Image.open(panel_p).convert("RGB")
+            r, c = divmod(idx, cols)
+            x0, y0 = c * panel_w, r * panel_h
+            board.paste(im, (x0, y0))
+            draw.rectangle([x0 + 6, y0 + 6, x0 + 96, y0 + 36], fill=(0, 0, 0))
+            draw.text((x0 + 12, y0 + 8), f"{ts:.2f}s", fill=(255, 225, 70), font=font)
+
+    out_p = Path(output_path)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    board.save(out_p, quality=90)
+    return str(out_p)
+
+
+@mcp.tool()
+def apply_source_captions(
+    project_name: str,
+    captions: list[dict[str, Any]],
+    video_segment_index: int | None = None,
+    highlight_color: str = "yellow",
+    transform_y: float = -0.56,
+    font_size: float = 13.5,
+) -> str:
+    """Remap source-timed captions onto timeline speed-adjusted segments with word-by-word timing."""
+    if not captions:
+        return "No captions provided."
+
+    _, dc = _load_draft(project_name)
+    vtracks = [t for t in dc.get("tracks", []) if t.get("type") == "video"]
+    if not vtracks:
+        raise ValueError(f"Project '{project_name}' has no video track.")
+
+    vsegs = vtracks[0].get("segments", [])
+    if video_segment_index is not None:
+        if video_segment_index < 0 or video_segment_index >= len(vsegs):
+            raise IndexError(f"video_segment_index {video_segment_index} out of range (0..{len(vsegs) - 1})")
+        target_segs = [vsegs[video_segment_index]]
+    else:
+        target_segs = list(vsegs)
+
+    added = 0
+    for seg in target_segs:
+        src = seg.get("source_timerange")
+        tgt = seg.get("target_timerange")
+        if not src or not tgt:
+            continue
+        speed = Fraction(str(seg.get("speed", 1.0)))
+        if speed <= 0:
+            continue
+        src_start = int(src["start"])
+        src_end = src_start + int(src["duration"])
+        tgt_start = int(tgt["start"])
+        tgt_end = tgt_start + int(tgt["duration"])
+
+        for cap in captions:
+            c_start_us = int(round(float(cap["start_sec"]) * US))
+            c_end_us = int(round(float(cap["end_sec"]) * US))
+            if c_end_us <= c_start_us:
+                continue
+            left = max(c_start_us, src_start)
+            right = min(c_end_us, src_end)
+            if left >= right:
+                continue
+
+            mapped_start = max(tgt_start, tgt_start + int((Fraction(left - src_start) / speed)))
+            mapped_end = min(tgt_end, tgt_start + int((Fraction(right - src_start) / speed)))
+            mapped_dur = mapped_end - mapped_start
+            if mapped_dur <= 50_000:
+                continue
+
+            add_kinior_subtitle(
+                project_name=project_name,
+                text=str(cap["text"]),
+                target_start_us=mapped_start,
+                target_duration_us=mapped_dur,
+                highlight_words=cap.get("highlight_words"),
+                highlight_color=str(cap.get("highlight_color", highlight_color)),
+                transform_y=transform_y,
+                font_size=font_size,
+                is_top_hook=False,
+            )
+            added += 1
+
+    return f"Applied {added} source-remapped caption segments to '{project_name}'"
+
+
+@mcp.tool()
+def apply_edit_plan(
+    project_name: str,
+    operations: list[dict[str, Any]],
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Execute a batch of CapCut operations atomically with pre-snapshot rollback and final validation."""
+    proj_dir, dc = _load_draft(project_name)
+    main_tl_id = _get_main_timeline_id(proj_dir, dc)
+
+    backup_files: dict[Path, bytes | None] = {}
+    tracked_paths = [
+        proj_dir / "draft_content.json",
+        proj_dir / "draft_content.json.bak",
+        proj_dir / "template-2.tmp",
+        proj_dir / "draft_meta_info.json",
+        proj_dir / "Timelines" / main_tl_id / "draft_content.json",
+        proj_dir / "Timelines" / main_tl_id / "draft_content.json.bak",
+        proj_dir / "Timelines" / main_tl_id / "template-2.tmp",
+        CAPCUT_DRAFTS_DIR / "root_meta_info.json",
+    ]
+    for p in tracked_paths:
+        backup_files[p] = p.read_bytes() if p.is_file() else None
+
+    def _restore_snapshot() -> None:
+        for p, data in backup_files.items():
+            if data is not None:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+
+    dispatch = {
+        "add_video_clip": add_video_clip,
+        "add_audio_clip": add_audio_clip,
+        "add_keyframe_animation": add_keyframe_animation,
+        "set_custom_keyframes": set_custom_keyframes,
+        "add_transition": add_transition,
+        "add_video_effect": add_video_effect,
+        "add_kinior_top_hook": add_kinior_top_hook,
+        "add_kinior_subtitle": add_kinior_subtitle,
+        "add_sfx_from_library": add_sfx_from_library,
+        "add_background_music": add_background_music,
+        "apply_source_captions": apply_source_captions,
+        "update_segment_transform": update_segment_transform,
+        "clear_track": clear_track,
+    }
+
+    applied = 0
+    results: list[str] = []
+    try:
+        for idx, op in enumerate(operations):
+            op_name = op.get("op")
+            fn = dispatch.get(op_name or "")
+            if fn is None:
+                raise ValueError(f"Operation[{idx}] unknown op '{op_name}'")
+            params = dict(op.get("params") or {})
+            params["project_name"] = project_name
+            res = fn(**params)
+            results.append(str(res))
+            applied += 1
+
+        val = validate_project(project_name)
+        if not val["valid"]:
+            raise ValueError(f"Validation failed: {val['errors']}")
+        summary = inspect_project(project_name)
+
+        if dry_run:
+            _restore_snapshot()
+        return {
+            "ok": True,
+            "dry_run": dry_run,
+            "applied": applied,
+            "results": results,
+            "validation": val,
+            "summary": summary,
+        }
+    except Exception as exc:
+        _restore_snapshot()
+        return {
+            "ok": False,
+            "dry_run": dry_run,
+            "rolled_back": True,
+            "applied_before_error": applied,
+            "error": str(exc),
+        }
 
 
 if __name__ == "__main__":

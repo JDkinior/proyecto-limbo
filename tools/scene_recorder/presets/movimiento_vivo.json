@@ -1,0 +1,96 @@
+{
+  "name": "movimiento_vivo",
+  "description": "Demostracion natural de las animaciones de movimiento del Vivo (caminar suave, correr, derrape con cambio de direccion y embate).",
+  "scene": "res://scenes/levels/Nivel 1 _ El Despertar Separado.tscn",
+  "aspect": "9:16",
+  "fps": 60,
+  "hide_ui": true,
+  "skip_intro": true,
+  "render_scale": 2.0,
+  "warmup_frames": 24,
+  "takes": [
+    {
+      "id": "caminar_y_correr_frontal",
+      "description": "Transicion natural de caminata suave a carrera completa en angulo frontal 3/4.",
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "settle_seconds": 0.45,
+      "duration": 3.5,
+      "move_reference_yaw_deg": 0.0,
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 155.0,
+        "yaw_end": 118.0,
+        "pitch_start": -11.0,
+        "pitch_end": -14.0,
+        "distance_start": 4.4,
+        "distance_end": 4.9,
+        "fov_start": 48.0,
+        "fov_end": 48.0,
+        "target_height_offset": 0.55,
+        "track_smooth_xz": 9.0,
+        "track_smooth_y": 6.0,
+        "handheld_sway": 0.02,
+        "easing": "sine_in_out"
+      },
+      "actions": [
+        { "type": "move", "t": 0.15, "duration": 1.3, "dir": [0.0, -1.0], "strength": 0.45 },
+        { "type": "move", "t": 1.45, "duration": 1.85, "dir": [0.0, -1.0], "strength": 1.0 }
+      ]
+    },
+    {
+      "id": "derrape_y_cambio_direccion",
+      "description": "Carrera a maxima velocidad con frenazo y giro brusco (derrape tipo Odyssey) desde plano lateral fijo con paneo.",
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 33.5],
+      "settle_seconds": 0.45,
+      "duration": 3.5,
+      "move_reference_yaw_deg": 0.0,
+      "camera": {
+        "mode": "static_track",
+        "anchor_offset": [4.6, 1.6, -2.5],
+        "fov_start": 46.0,
+        "fov_end": 46.0,
+        "target_height_offset": 0.55,
+        "track_smooth_xz": 8.0,
+        "track_smooth_y": 6.0,
+        "handheld_sway": 0.02
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 1.25, "dir": [0.0, -1.0], "strength": 1.0 },
+        { "type": "move", "t": 1.35, "duration": 1.0, "dir": [0.0, 1.0], "strength": 1.0 },
+        { "type": "move", "t": 2.35, "duration": 0.95, "dir": [-0.6, -0.8], "strength": 1.0 }
+      ]
+    },
+    {
+      "id": "embate_y_reposo_orbita",
+      "description": "Respiracion en reposo seguida de embate frontal y parada suave con orbita de 90 grados.",
+      "character": "vivo",
+      "reset_position": [-13.2, 1.05, 29.0],
+      "settle_seconds": 0.45,
+      "duration": 3.2,
+      "move_reference_yaw_deg": 0.0,
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 35.0,
+        "yaw_end": -55.0,
+        "pitch_start": -12.0,
+        "pitch_end": -15.0,
+        "distance_start": 4.8,
+        "distance_end": 4.5,
+        "fov_start": 48.0,
+        "fov_end": 46.0,
+        "target_height_offset": 0.55,
+        "track_smooth_xz": 9.0,
+        "track_smooth_y": 6.0,
+        "handheld_sway": 0.02,
+        "easing": "sine_in_out"
+      },
+      "actions": [
+        { "type": "move", "t": 0.6, "duration": 0.5, "dir": [0.0, -1.0], "strength": 0.9 },
+        { "type": "interact", "t": 0.85, "duration": 0.14 },
+        { "type": "move", "t": 1.45, "duration": 0.8, "dir": [0.35, -0.94], "strength": 0.7 }
+      ]
+    }
+  ]
+}

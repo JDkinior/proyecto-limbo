@@ -1,0 +1,165 @@
+{
+  "slug": "nuevo_movimiento_vivo",
+  "project_name": "Kinior_Nuevo_Movimiento_Vivo",
+  "overwrite_capcut": true,
+  "description": "Short completo comparando las animaciones viejas del Vivo (Drive) contra el nuevo movimiento tipo Odyssey grabado en Godot.",
+  "scene": "res://scenes/levels/Nivel 1 _ El Despertar Separado.tscn",
+  "aspect": "9:16",
+  "fps": 60,
+  "hide_ui": true,
+  "skip_intro": true,
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+8%",
+  "top_hook": {
+    "line1": "EL VIVO ERA UN",
+    "line2": "BLOQUE DE CEMENTO",
+    "accent_color": "yellow",
+    "duration_sec": 3.6
+  },
+  "beats": [
+    {
+      "id": "antes_caida",
+      "voice_text": "El Vivo antes se movía tan tieso que hasta caerse le daba flojera.",
+      "highlight_words": ["Vivo", "tieso", "flojera"],
+      "external_clip": "scratch/drive_before/vivo_antes_cayendo.mp4",
+      "source_start_sec": 11.0,
+      "external_crop_top_px": 58,
+      "external_crop_bottom_px": 18,
+      "transition": "Zoom recto",
+      "sfx": "pop"
+    },
+    {
+      "id": "antes_caminar",
+      "voice_text": "Caminaba derecho como tabla y al frenar se congelaba sin chiste.",
+      "highlight_words": ["tabla", "congelaba"],
+      "external_clip": "scratch/drive_before/vivo_antes_caminando.mp4",
+      "source_start_sec": 6.5,
+      "external_crop_top_px": 58,
+      "external_crop_bottom_px": 18,
+      "transition": "Cambio con zoom",
+      "sfx": "woosh"
+    },
+    {
+      "id": "nuevo_correr",
+      "voice_text": "Así que lo convertí en caricatura: ahora se inclina al correr y levanta polvo en cada paso.",
+      "highlight_words": ["caricatura", "inclina", "polvo"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "transition": "Zoom recto",
+      "sfx": "cartoon_run",
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 148.0,
+        "yaw_end": 110.0,
+        "pitch_start": -11.0,
+        "pitch_end": -14.0,
+        "distance_start": 4.7,
+        "distance_end": 5.1,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 1.35, "dir": [0.0, -1.0], "strength": 0.45 },
+        { "type": "move", "t": 1.45, "duration": 3.2, "dir": [0.0, -1.0], "strength": 1.0 }
+      ]
+    },
+    {
+      "id": "derrape_odyssey",
+      "voice_text": "Si cambia de dirección de golpe, derrapa clavando los pies para no salir volando.",
+      "highlight_words": ["golpe", "derrapa", "volando"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 33.5],
+      "transition": "Sacudida y cambio",
+      "sfx": "swish",
+      "camera": {
+        "mode": "static_track",
+        "anchor_offset": [4.6, 1.7, -2.6],
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 1.35, "dir": [0.0, -1.0], "strength": 1.0 },
+        { "type": "move", "t": 1.45, "duration": 1.15, "dir": [0.0, 1.0], "strength": 1.0 },
+        { "type": "move", "t": 2.6, "duration": 1.8, "dir": [-0.55, -0.83], "strength": 1.0 }
+      ]
+    },
+    {
+      "id": "doble_salto_dive",
+      "voice_text": "En el aire encadena doble salto, y si no llega a la orilla, se avienta de cabeza.",
+      "highlight_words": ["doble", "salto", "cabeza"],
+      "character": "vivo",
+      "reset_position": [-13.6, 1.05, 34.2],
+      "transition": "Cambio con zoom",
+      "sfx": "woosh",
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": -42.0,
+        "yaw_end": 36.0,
+        "pitch_start": -8.0,
+        "pitch_end": -17.0,
+        "distance_start": 5.8,
+        "distance_end": 5.2,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 4.2, "dir": [0.0, -1.0], "strength": 1.0 },
+        { "type": "jump", "t": 0.5, "duration": 0.16 },
+        { "type": "jump", "t": 0.92, "duration": 0.16 },
+        { "type": "interact", "t": 1.35, "duration": 0.14 },
+        { "type": "jump", "t": 2.4, "duration": 0.16 }
+      ]
+    },
+    {
+      "id": "salto_bomba_rebote",
+      "voice_text": "Y si cae de sentón, se aplasta contra el suelo y rebota el doble de alto.",
+      "highlight_words": ["sentón", "aplasta", "rebota"],
+      "character": "vivo",
+      "reset_position": [-13.2, 1.05, 29.0],
+      "transition": "Zoom recto",
+      "sfx": "pop",
+      "sfx_offset_sec": 1.45,
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 28.0,
+        "yaw_end": -28.0,
+        "pitch_start": -10.0,
+        "pitch_end": -18.0,
+        "distance_start": 6.4,
+        "distance_end": 6.8,
+        "v_offset": -0.22,
+        "auto_frame_vertical": true,
+        "safe_zone_guard": true,
+        "track_smooth_y": 8.0
+      },
+      "actions": [
+        { "type": "move", "t": 0.1, "duration": 0.45, "dir": [0.0, -1.0], "strength": 0.9 },
+        { "type": "jump", "t": 0.45, "duration": 0.15 },
+        { "type": "jump", "t": 0.78, "duration": 0.15 },
+        { "type": "interact", "t": 1.05, "duration": 0.14 },
+        { "type": "jump", "t": 1.62, "duration": 0.16 },
+        { "type": "move", "t": 1.85, "duration": 2.0, "dir": [0.0, -1.0], "strength": 0.75 }
+      ]
+    },
+    {
+      "id": "remate_loop",
+      "voice_text": "Una locura, sobre todo si recuerdas que...",
+      "highlight_words": ["locura", "recuerdas"],
+      "character": "vivo",
+      "reset_position": [-13.2, 1.05, 29.0],
+      "sfx": "tada",
+      "camera": {
+        "mode": "orbit_pan",
+        "yaw_start": 35.0,
+        "yaw_end": -40.0,
+        "pitch_start": -12.0,
+        "pitch_end": -15.0,
+        "distance_start": 4.8,
+        "distance_end": 4.4,
+        "v_offset": -0.22
+      },
+      "actions": [
+        { "type": "move", "t": 0.35, "duration": 0.45, "dir": [0.0, -1.0], "strength": 0.9 },
+        { "type": "interact", "t": 0.58, "duration": 0.14 },
+        { "type": "move", "t": 1.15, "duration": 1.0, "dir": [0.35, -0.94], "strength": 0.8 }
+      ]
+    }
+  ]
+}
