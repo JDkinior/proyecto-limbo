@@ -7,7 +7,7 @@ class_name OptimizadorCulling
 ## Frustum Clipping y Optimización de Sombras a niveles y entidades.
 ## ==============================================================================
 
-const DISTANCIA_CORTE_CAMARA_DEFAULT: float = 130.0
+const DISTANCIA_CORTE_CAMARA_DEFAULT: float = 550.0
 const DISTANCIA_SOMBRA_MAXIMA: float = 60.0
 
 const RANGO_VISIBILIDAD_PASTO: float = 65.0
@@ -62,7 +62,7 @@ static func _recorrer_y_optimizar(nodo: Node) -> void:
 
 ## Ajusta los planos de corte cercano/lejano para no calcular geometría fuera de la niebla
 static func _optimizar_camara(cam: Camera3D) -> void:
-	if cam.far > 200.0:
+	if cam.far > 600.0:
 		cam.far = DISTANCIA_CORTE_CAMARA_DEFAULT
 	if cam.near < 0.05:
 		cam.near = 0.1
@@ -86,6 +86,12 @@ static func _optimizar_luz_omni(luz: OmniLight3D) -> void:
 static func _optimizar_multimesh(mm: MultiMeshInstance3D) -> void:
 	# El pasto no necesita proyectar sombras sobre sí mismo ni sobre el mundo
 	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if mm.is_in_group("islas_lejanas") or mm.get_parent() is IslasLejanas:
+		mm.ignore_occlusion_culling = true
+		mm.visibility_range_begin = 0.0
+		mm.visibility_range_end = 0.0
+		return
 	
 	# Si es un GeneradorPasto en modo chunks (modo_distribucion == 0), no restringir el contenedor raíz
 	# porque sus chunks hijos ya gestionan individualmente su propia distancia de dibujado.

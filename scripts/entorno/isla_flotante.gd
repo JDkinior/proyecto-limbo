@@ -1231,36 +1231,41 @@ func regenerar() -> void:
 	rng_decoracion.seed = semilla + 303
 
 	# 1. Parámetros armónicos deterministas de silueta perimetral
-	var arm_amp1 = rng_silueta.randf_range(0.70, 1.05)
-	var arm_phase1 = rng_silueta.randf_range(0.0, TAU)
-	var arm_amp2 = rng_silueta.randf_range(0.40, 0.80)
-	var arm_phase2 = rng_silueta.randf_range(0.0, TAU)
-	var arm_amp3 = rng_silueta.randf_range(0.20, 0.50)
-	var arm_phase3 = rng_silueta.randf_range(0.0, TAU)
+	var arm_amp1: float = rng_silueta.randf_range(0.75, 1.05)
+	var arm_phase1: float = rng_silueta.randf_range(0.0, TAU)
+	var arm_amp2: float = rng_silueta.randf_range(0.55, 0.90)
+	var arm_phase2: float = rng_silueta.randf_range(0.0, TAU)
+	var arm_amp3: float = rng_silueta.randf_range(0.35, 0.70)
+	var arm_phase3: float = rng_silueta.randf_range(0.0, TAU)
+	var arm_amp4: float = rng_silueta.randf_range(0.20, 0.50)
+	var arm_phase4: float = rng_silueta.randf_range(0.0, TAU)
 
-	# 2. Vértices del perímetro 2D exterior
-	var radio_x_base = ancho * 0.5
-	var radio_z_base = largo * 0.5
+	# 2. Vértices del perímetro 2D exterior (preserva ángulo paramétrico elíptico exacto)
+	var radio_x_base: float = ancho * 0.5
+	var radio_z_base: float = largo * 0.5
 	var perimetro_pts: Array[Vector3] = []
 	var perimetro_radios: Array[float] = []
 
 	for i in range(segmentos_perimetro):
-		var ang = (float(i) / float(segmentos_perimetro)) * TAU
-		
-		# Modulación armónica natural (lóbulos orgánicos de isla)
-		var factor_armonico = (
-			arm_amp1 * sin(2.0 * ang + arm_phase1) +
-			arm_amp2 * cos(3.0 * ang + arm_phase2) +
-			arm_amp3 * sin(5.0 * ang + arm_phase3)
-		)
-		
-		var jitter_local = (rng_silueta.randf() - 0.5) * 2.0 * (intensidad_variacion * 0.32)
-		var factor_radio = 1.0 + (factor_armonico * irregularidad_contorno) + jitter_local
-		factor_radio = maxf(factor_radio, 0.42)
+		var ang: float = (float(i) / float(segmentos_perimetro)) * TAU
 
-		var px = cos(ang) * radio_x_base * factor_radio
-		var pz = sin(ang) * radio_z_base * factor_radio
-		var py = _calcular_altura_superficie_interna(Vector2(px, pz))
+		# Modulación armónica balanceada de 4 frecuencias (lóbulos orgánicos naturales)
+		var factor_armonico: float = (
+			0.50 * arm_amp1 * sin(2.0 * ang + arm_phase1) +
+			0.28 * arm_amp2 * cos(3.0 * ang + arm_phase2) +
+			0.14 * arm_amp3 * sin(4.0 * ang + arm_phase3) +
+			0.08 * arm_amp4 * cos(6.0 * ang + arm_phase4)
+		)
+
+		# Ruido 2D coherente periódico sobre el círculo unitario + faceta low-poly nítida
+		var p_circ := Vector2(cos(ang), sin(ang)) * 1.85
+		var ruido_contorno: float = _fbm_2d(p_circ, 3, semilla + 41) * (irregularidad_contorno * 0.42)
+		var jitter_local: float = (rng_silueta.randf() - 0.5) * 2.0 * (intensidad_variacion * 0.16)
+		var factor_radio: float = clampf(1.0 + (factor_armonico * irregularidad_contorno) + ruido_contorno + jitter_local, 0.50, 1.42)
+
+		var px: float = cos(ang) * radio_x_base * factor_radio
+		var pz: float = sin(ang) * radio_z_base * factor_radio
+		var py: float = _calcular_altura_superficie_interna(Vector2(px, pz))
 
 		perimetro_pts.append(Vector3(px, py, pz))
 		perimetro_radios.append(Vector2(px, pz).length())
@@ -1281,9 +1286,30 @@ func regenerar() -> void:
 	# ==========================================================================
 	# SUPERFICIE SUPERIOR (Terreno Transitable: Pasto o Roca según generar_pasto)
 	# ==========================================================================
-	var num_anillos_sup = anillos_superficie
-	if habilitar_montanas or not deformaciones_escultura.is_empty() or habilitar_mesetas_superficie:
-		num_anillos_sup = maxi(anillos_superficie, 20)
+	var tiene_relieve: bool = habilitar_montanas or not deformaciones_escultura.is_empty() or habilitar_mesetas_superficie
+	var num_anillos_sup: int = anillos_superficie
+	var sub_ang: int = 1
+	if tiene_relieve:
+		if habilitar_montanas:
+			num_anillos_sup = maxi(anillos_superficie, clampi(int(ceilf(maxf(ancho, largo) * 0.5 / 0.85)), 24, 36))
+		else:
+			num_anillos_sup = maxi(anillos_superficie, 20)
+		var perim_aprox: float = PI * (ancho + largo) * 0.5
+		var seg_len: float = perim_aprox / maxf(float(segmentos_perimetro), 1.0)
+		sub_ang = clampi(int(ceilf(seg_len / 1.25)), 2, 4)
+
+	var n_seg_sup: int = segmentos_perimetro * sub_ang
+	var perimetro_sup_pts: Array[Vector3] = []
+	if sub_ang == 1:
+		perimetro_sup_pts = perimetro_pts
+	else:
+		for i in range(segmentos_perimetro):
+			var next_i: int = (i + 1) % segmentos_perimetro
+			var p_a: Vector3 = perimetro_pts[i]
+			var p_b: Vector3 = perimetro_pts[next_i]
+			for s in range(sub_ang):
+				var frac_s: float = float(s) / float(sub_ang)
+				perimetro_sup_pts.append(p_a.lerp(p_b, frac_s))
 
 	var y_centro = _calcular_altura_superficie_interna(Vector2.ZERO)
 	var vertice_centro = Vector3(0.0, y_centro, 0.0)
@@ -1292,13 +1318,17 @@ func regenerar() -> void:
 	for an in range(1, num_anillos_sup + 1):
 		var t_anillo = float(an) / float(num_anillos_sup)
 		var pts_anillo: Array[Vector3] = []
-		for i in range(segmentos_perimetro):
-			var base_p = perimetro_pts[i]
-			var px = base_p.x * t_anillo
-			var pz = base_p.z * t_anillo
-			var pos_xz = Vector2(px, pz)
-			var py = _calcular_altura_superficie_interna(pos_xz)
-			pts_anillo.append(Vector3(px, py, pz))
+		if an == num_anillos_sup:
+			for j in range(n_seg_sup):
+				pts_anillo.append(perimetro_sup_pts[j])
+		else:
+			for j in range(n_seg_sup):
+				var base_p = perimetro_sup_pts[j]
+				var px = base_p.x * t_anillo
+				var pz = base_p.z * t_anillo
+				var pos_xz = Vector2(px, pz)
+				var py = _calcular_altura_superficie_interna(pos_xz)
+				pts_anillo.append(Vector3(px, py, pz))
 		anillos_sup_pts.append(pts_anillo)
 
 	_vertice_centro_cache = vertice_centro
@@ -1308,11 +1338,11 @@ func regenerar() -> void:
 
 	# Triangulación de la tapa central
 	var primer_anillo = anillos_sup_pts[0]
-	for i in range(segmentos_perimetro):
-		var next_i = (i + 1) % segmentos_perimetro
+	for j in range(n_seg_sup):
+		var next_j = (j + 1) % n_seg_sup
 		var v0 = vertice_centro
-		var v1 = primer_anillo[i]
-		var v2 = primer_anillo[next_i]
+		var v1 = primer_anillo[j]
+		var v2 = primer_anillo[next_j]
 
 		_anadir_triangulo_roca_lowpoly(st_roca, v0, v2, v1, rng_top, 1.05, false, Vector3.ZERO, 0, true)
 
@@ -1326,37 +1356,44 @@ func regenerar() -> void:
 	for an in range(num_anillos_sup - 1):
 		var r_in = anillos_sup_pts[an]
 		var r_out = anillos_sup_pts[an + 1]
-		for i in range(segmentos_perimetro):
-			var next_i = (i + 1) % segmentos_perimetro
-			var p_in0 = r_in[i]
-			var p_in1 = r_in[next_i]
-			var p_out0 = r_out[i]
-			var p_out1 = r_out[next_i]
+		for j in range(n_seg_sup):
+			var next_j = (j + 1) % n_seg_sup
+			var p_in0 = r_in[j]
+			var p_in1 = r_in[next_j]
+			var p_out0 = r_out[j]
+			var p_out1 = r_out[next_j]
 
-			# Triángulo 1
-			_anadir_triangulo_roca_lowpoly(st_roca, p_in0, p_out1, p_out0, rng_top, 1.04, false, Vector3.ZERO, 0, true)
-
-			# Triángulo 2
-			_anadir_triangulo_roca_lowpoly(st_roca, p_in0, p_in1, p_out1, rng_top, 1.04, false, Vector3.ZERO, 0, true)
-
-			# Colisión: caras superiores (+Y)
-			col_caras.append(p_in0); col_caras.append(p_out1); col_caras.append(p_out0)
-			col_caras.append(p_in0); col_caras.append(p_in1); col_caras.append(p_out1)
-
-			# Colisión: caras inferiores (-Y) de la losa sólida
 			var in0_b = p_in0 - Vector3(0.0, espesor_suelo, 0.0)
 			var in1_b = p_in1 - Vector3(0.0, espesor_suelo, 0.0)
 			var out0_b = p_out0 - Vector3(0.0, espesor_suelo, 0.0)
 			var out1_b = p_out1 - Vector3(0.0, espesor_suelo, 0.0)
-			col_caras.append(in0_b); col_caras.append(out0_b); col_caras.append(out1_b)
-			col_caras.append(in0_b); col_caras.append(out1_b); col_caras.append(in1_b)
+
+			# Diagonal adaptativa según la menor diferencia de altura para evitar dientes de sierra en laderas
+			if absf(p_in0.y - p_out1.y) <= absf(p_in1.y - p_out0.y):
+				_anadir_triangulo_roca_lowpoly(st_roca, p_in0, p_out1, p_out0, rng_top, 1.04, false, Vector3.ZERO, 0, true)
+				_anadir_triangulo_roca_lowpoly(st_roca, p_in0, p_in1, p_out1, rng_top, 1.04, false, Vector3.ZERO, 0, true)
+
+				col_caras.append(p_in0); col_caras.append(p_out1); col_caras.append(p_out0)
+				col_caras.append(p_in0); col_caras.append(p_in1); col_caras.append(p_out1)
+
+				col_caras.append(in0_b); col_caras.append(out0_b); col_caras.append(out1_b)
+				col_caras.append(in0_b); col_caras.append(out1_b); col_caras.append(in1_b)
+			else:
+				_anadir_triangulo_roca_lowpoly(st_roca, p_in0, p_in1, p_out0, rng_top, 1.04, false, Vector3.ZERO, 0, true)
+				_anadir_triangulo_roca_lowpoly(st_roca, p_in1, p_out1, p_out0, rng_top, 1.04, false, Vector3.ZERO, 0, true)
+
+				col_caras.append(p_in0); col_caras.append(p_in1); col_caras.append(p_out0)
+				col_caras.append(p_in1); col_caras.append(p_out1); col_caras.append(p_out0)
+
+				col_caras.append(in0_b); col_caras.append(out0_b); col_caras.append(in1_b)
+				col_caras.append(in1_b); col_caras.append(out0_b); col_caras.append(out1_b)
 
 	# Pared perimetral de la losa sólida superior (sellado volumétrico impenetrable)
 	var ultimo_anillo_sup = anillos_sup_pts[num_anillos_sup - 1]
-	for i in range(segmentos_perimetro):
-		var next_i = (i + 1) % segmentos_perimetro
-		var top0 = ultimo_anillo_sup[i]
-		var top1 = ultimo_anillo_sup[next_i]
+	for j in range(n_seg_sup):
+		var next_j = (j + 1) % n_seg_sup
+		var top0 = ultimo_anillo_sup[j]
+		var top1 = ultimo_anillo_sup[next_j]
 		var bot0 = top0 - Vector3(0.0, espesor_suelo, 0.0)
 		var bot1 = top1 - Vector3(0.0, espesor_suelo, 0.0)
 		col_caras.append(top0); col_caras.append(top1); col_caras.append(bot1)
@@ -1370,94 +1407,161 @@ func regenerar() -> void:
 	# --------------------------------------------------------------------------
 	var rim_roca_pts: Array[Vector3] = []
 	for i in range(segmentos_perimetro):
-		rim_roca_pts.append(ultimo_anillo_sup[i])
+		rim_roca_pts.append(ultimo_anillo_sup[i * sub_ang])
 
 	# ==========================================================================
 	# SUPERFICIE 1: CUERPO ROCOSO CON MÚLTIPLES PICOS Y FACETAS IRREGULARES
 	# ==========================================================================
-	# Generación determinista de picos inferiores ordenados angularmente
+	# Generación determinista de picos inferiores asimétricos contenidos dentro del perímetro real
+	var plenitud_base: float = rng_roca.randf()
 	var picos: Array[Vector3] = []
-	var p0_x = (rng_roca.randf() - 0.5) * ancho * 0.14 * intensidad_variacion
-	var p0_z = (rng_roca.randf() - 0.5) * largo * 0.14 * intensidad_variacion
-	var p0_y = -profundidad_roca * rng_roca.randf_range(0.96, 1.08)
-	var p_main = Vector3(p0_x, p0_y, p0_z)
+	var disp_eff: float = clampf(dispersion_picos, 0.15, 0.68)
+	var ang_p0: float = rng_roca.randf_range(0.0, TAU)
+	var r_p0_frac: float = rng_roca.randf_range(0.18, 0.34) if cantidad_picos_rocosos >= 2 else rng_roca.randf_range(0.12, 0.24)
+	var r_p0: float = _estimar_radio_en_angulo(ang_p0, perimetro_pts) * r_p0_frac
+	var p0_x: float = cos(ang_p0) * r_p0
+	var p0_z: float = sin(ang_p0) * r_p0
+	var p0_y: float = -profundidad_roca * rng_roca.randf_range(0.98, 1.12)
+	var p_main: Vector3 = Vector3(p0_x, p0_y, p0_z)
 	picos.append(p_main)
 
+	var ratio_elong: float = maxf(ancho, largo) / maxf(minf(ancho, largo), 0.5)
 	if cantidad_picos_rocosos >= 2:
 		for k in range(1, cantidad_picos_rocosos):
-			var ang_k = (float(k) / float(cantidad_picos_rocosos)) * TAU + rng_roca.randf_range(-0.30, 0.30)
-			var dist_x_k = (ancho * 0.5) * dispersion_picos * rng_roca.randf_range(0.55, 0.95)
-			var dist_z_k = (largo * 0.5) * dispersion_picos * rng_roca.randf_range(0.55, 0.95)
-			var pk_y = -profundidad_roca * rng_roca.randf_range(0.58, 0.85)
-			picos.append(Vector3(
-				p0_x + cos(ang_k) * dist_x_k,
-				pk_y,
-				p0_z + sin(ang_k) * dist_z_k
-			))
+			var ang_k: float = (float(k) / float(cantidad_picos_rocosos)) * TAU + rng_roca.randf_range(-0.30, 0.30)
+			if ratio_elong > 1.5:
+				if largo > ancho:
+					ang_k = lerpf(ang_k, PI * 0.5 if sin(ang_k) >= 0.0 else -PI * 0.5, 0.28)
+				else:
+					ang_k = lerpf(ang_k, 0.0 if cos(ang_k) >= 0.0 else PI, 0.28)
+			var dist_x_k: float = (ancho * 0.5) * disp_eff * rng_roca.randf_range(0.55, 0.95)
+			var dist_z_k: float = (largo * 0.5) * disp_eff * rng_roca.randf_range(0.55, 0.95)
+			var cand_xz := Vector2(cos(ang_k) * dist_x_k, sin(ang_k) * dist_z_k)
+			if cand_xz.length() > 0.0001:
+				var max_r_cand: float = _estimar_radio_en_angulo(atan2(cand_xz.y, cand_xz.x), perimetro_pts) * 0.68
+				if cand_xz.length() > max_r_cand:
+					cand_xz = cand_xz.normalized() * max_r_cand
+			var pk_y: float = -profundidad_roca * rng_roca.randf_range(0.66, 0.98)
+			picos.append(Vector3(cand_xz.x, pk_y, cand_xz.y))
 
-		# Ordenar los picos cíclicamente por ángulo para garantizar un fondo 100% cerrado
+		# Ordenar los picos cíclicamente alrededor del origen para garantizar un fondo 100% cerrado
 		picos.sort_custom(func(a: Vector3, b: Vector3) -> bool:
-			var ang_a = atan2(a.z - p0_z, a.x - p0_x)
-			var ang_b = atan2(b.z - p0_z, b.x - p0_x)
+			var ang_a = atan2(a.z, a.x)
+			var ang_b = atan2(b.z, b.x)
 			return ang_a < ang_b
 		)
 
-	# Generación de niveles de roca con desfasamiento angular y vertical para evitar caras cuadradas
+	# Perfil vertical coherente de bloques poligonales grandes (2 a 3 segmentos de ancho por plano)
+	var var_roca: float = maxf(intensidad_variacion, 0.38)
+	var cortes_col := PackedFloat32Array()
+	cortes_col.resize(segmentos_perimetro)
+	var slab_y_off := PackedFloat32Array()
+	slab_y_off.resize(segmentos_perimetro)
+	var seg_cursor: int = 0
+	var slab_saliente: bool = true
+	while seg_cursor < segmentos_perimetro:
+		var slab_len: int = mini(rng_roca.randi_range(2, 3), segmentos_perimetro - seg_cursor)
+		var base_corte: float
+		var base_y_slab: float
+		if slab_saliente:
+			base_corte = rng_roca.randf_range(0.94, 1.00)
+			base_y_slab = rng_roca.randf_range(-0.18, 0.14)
+		else:
+			var receso: float = rng_roca.randf_range(0.14, 0.28) * clampf(var_roca / 0.40, 0.85, 1.35)
+			base_corte = clampf(1.0 - receso, 0.72, 0.86)
+			base_y_slab = rng_roca.randf_range(-0.26, 0.22)
+		var pendiente_slab: float = rng_roca.randf_range(-0.07, 0.07)
+		for s in range(slab_len):
+			var idx_s: int = seg_cursor + s
+			var frac_slab: float = (float(s) / maxf(float(slab_len - 1), 1.0)) - 0.5
+			cortes_col[idx_s] = clampf(base_corte + pendiente_slab * frac_slab, 0.70, 1.00)
+			slab_y_off[idx_s] = base_y_slab
+		seg_cursor += slab_len
+		slab_saliente = not slab_saliente
+
+	# Generación de niveles de roca con acantilado vertical, bloques limpios y transición suave entre picos
 	var niveles_roca_pts: Array[Array] = []
 	niveles_roca_pts.append(rim_roca_pts)
+	var half_x: float = maxf(ancho * 0.5, 0.5)
+	var half_z: float = maxf(largo * 0.5, 0.5)
 
 	for an in range(1, anillos_roca):
-		var t = float(an) / float(anillos_roca)
-		var y_base = -t * profundidad_roca
+		var t: float = float(an) / float(anillos_roca)
+		var y_base: float = -t * profundidad_roca * 0.82
 		var pts_nivel: Array[Vector3] = []
 
-		# Desfase angular progresivo por anillo para romper columnas alineadas
-		var twist_ang = sin(float(an) * 1.8) * 0.28 * intensidad_variacion
+		# Desfase angular sutil en unidades de segmento para romper columnas alineadas
+		var twist_seg: float = sin(float(an) * 1.8) * 0.42 * intensidad_variacion
+
+		# Perfil variado de isla flotante (desde base ancha/escalonada hasta raíz más estrecha) + pared de acantilado
+		var factor_clasico: float
+		var factor_mid_objetivo: float = lerpf(0.58, 0.74, plenitud_base)
+		var factor_bot_objetivo: float = lerpf(0.24, 0.44, plenitud_base)
+		if t < 0.28:
+			factor_clasico = lerpf(0.96, 0.90, t / 0.28)
+		elif t < 0.68:
+			var t_mid: float = (t - 0.28) / 0.40
+			factor_clasico = lerpf(0.90, factor_mid_objetivo, pow(t_mid, 0.88))
+		else:
+			var t_low: float = (t - 0.68) / 0.32
+			factor_clasico = lerpf(factor_mid_objetivo, factor_bot_objetivo, t_low)
+
+		var w_cliff: float = 1.0 - smoothstep(0.35, 0.82, t)
+		var d_y: float = t * profundidad_roca * 0.82
+		var inset_cliff: float = d_y * 0.62
+		var paso_y: float = (profundidad_roca * 0.82) / float(anillos_roca)
+		var exp_blend: float = lerpf(2.5, 22.0, pow(t, 1.35))
+		var t_attract: float = smoothstep(0.05, 0.72, t)
 
 		for i in range(segmentos_perimetro):
-			var base_rim = rim_roca_pts[i]
-			var ang_orig = (float(i) / float(segmentos_perimetro)) * TAU + twist_ang
-			
-			# Encontrar el pico dominante más cercano en dirección angular
-			var dir_vertice_2d = Vector2(cos(ang_orig), sin(ang_orig))
-			var pico_influencia = picos[0]
-			var max_dot = -999.0
+			# Interpolación directa sobre la curva real del perímetro
+			var f_idx: float = fposmod(float(i) + twist_seg, float(segmentos_perimetro))
+			var idx0: int = int(floorf(f_idx)) % segmentos_perimetro
+			var idx1: int = (idx0 + 1) % segmentos_perimetro
+			var frac_idx: float = f_idx - floorf(f_idx)
+			var rim_p: Vector3 = rim_roca_pts[idx0].lerp(rim_roca_pts[idx1], frac_idx)
+			var rim_xz := Vector2(rim_p.x, rim_p.z)
+			var r_rim: float = maxf(rim_xz.length(), 0.5)
+
+			var factor_cliff: float = clampf(1.0 - (inset_cliff / r_rim), 0.14, 0.96)
+			var factor_radio_i: float = lerpf(factor_clasico, maxf(factor_clasico, factor_cliff), w_cliff)
+
+			# Mezcla angular suave entre picos para formar raíces múltiples y alturas diferenciadas
+			var dir_elipse := Vector2(rim_xz.x / half_x, rim_xz.y / half_z).normalized()
+			var pk_blend_xz := Vector2.ZERO
+			var pk_y_blend: float = 0.0
+			var suma_w: float = 0.0
 			for pk in picos:
-				var dir_pk = Vector2(pk.x, pk.z).normalized()
-				var dot_val = dir_vertice_2d.dot(dir_pk)
-				if dot_val > max_dot:
-					max_dot = dot_val
-					pico_influencia = pk
-
-			# Factor de atracción radial hacia el pico más próximo
-			var t_attract = pow(t, 1.2)
-			var centro_x = lerpf(0.0, pico_influencia.x, t_attract)
-			var centro_z = lerpf(0.0, pico_influencia.z, t_attract)
-
-			# Perfil cónico quebrada con repisas y grietas
-			var factor_radio: float
-			if t < 0.25:
-				factor_radio = lerpf(0.96, 0.88, t / 0.25)
-			elif t < 0.65:
-				var t_mid = (t - 0.25) / 0.40
-				factor_radio = lerpf(0.88, 0.50, pow(t_mid, 0.85))
+				var dir_pk := Vector2(pk.x / half_x, pk.z / half_z).normalized()
+				var w: float = pow(maxf(0.0, (dir_elipse.dot(dir_pk) + 1.0) * 0.5), exp_blend)
+				pk_blend_xz += Vector2(pk.x, pk.z) * w
+				pk_y_blend += pk.y * w
+				suma_w += w
+			if suma_w > 0.0001:
+				pk_blend_xz /= suma_w
+				pk_y_blend /= suma_w
 			else:
-				var t_low = (t - 0.65) / 0.35
-				factor_radio = lerpf(0.50, 0.12, t_low)
+				pk_y_blend = -profundidad_roca
+			pk_blend_xz = Vector2.ZERO.lerp(pk_blend_xz, t_attract)
 
-			# Desplazamiento 3D asimétrico (altura escalonada alterna para eliminar líneas horizontales)
-			var stagger_y = ((i % 2) * 2.0 - 1.0) * (profundidad_roca / float(anillos_roca)) * 0.32 * intensidad_variacion
-			var ruido_r = 1.0 + (rng_roca.randf() - 0.5) * 0.55 * intensidad_variacion
-			var ruido_y = (rng_roca.randf() - 0.5) * (profundidad_roca / float(anillos_roca)) * 0.45 * intensidad_variacion
+			# Cortes rocosos cincelados escalados en metros + contención estricta bajo el perímetro
+			var ruido_r: float = 1.0 + (rng_roca.randf() - 0.5) * 0.42 * var_roca
+			var corte_eff: float = lerpf(1.0, cortes_col[i], clampf(t * 4.5, 0.35, 1.0))
+			var carve_rel: float = (1.0 - corte_eff) * minf(1.0, (profundidad_roca * 1.5) / r_rim)
+			var max_factor_seguro: float = minf(0.97, factor_radio_i * 1.02)
+			var factor_final: float = clampf((factor_radio_i - carve_rel) * ruido_r, 0.08, max_factor_seguro)
 
-			var px = centro_x + cos(ang_orig) * (base_rim.length() * factor_radio * ruido_r)
-			var pz = centro_z + sin(ang_orig) * (base_rim.length() * factor_radio * ruido_r)
-			var py_calc = y_base + stagger_y + ruido_y
-			# Garantizar que cada anillo descienda estrictamente por debajo del anillo superior para evitar pliegues invertidos
-			var y_max_seguro = niveles_roca_pts[an - 1][i].y - maxf(0.06, (profundidad_roca / float(anillos_roca)) * 0.25)
-			var py = minf(py_calc, y_max_seguro)
+			var pos_xz_final: Vector2 = pk_blend_xz.lerp(rim_xz, factor_final)
 
-			pts_nivel.append(Vector3(px, py, pz))
+			# Desplazamiento 3D escalonado por bloque rocoso y profundidad guiada por la raíz cercana
+			var y_base_i: float = t * lerpf(-profundidad_roca * 0.80, pk_y_blend * 0.82, smoothstep(0.20, 1.0, t))
+			var stagger_y: float = (slab_y_off[i] + ((i % 2) * 2.0 - 1.0) * 0.24) * paso_y * var_roca
+			var ruido_y: float = (rng_roca.randf() - 0.5) * paso_y * 0.42 * var_roca
+			var py_calc: float = y_base_i + stagger_y + ruido_y
+			var y_max_seguro: float = niveles_roca_pts[an - 1][i].y - maxf(0.06, paso_y * 0.25)
+			var py: float = minf(py_calc, y_max_seguro)
+
+			pts_nivel.append(Vector3(pos_xz_final.x, py, pos_xz_final.y))
 
 		niveles_roca_pts.append(pts_nivel)
 
@@ -1475,7 +1579,23 @@ func regenerar() -> void:
 			var d0 = r_down[i]
 			var d1 = r_down[next_i]
 
-			if facetado_triangular_irregular:
+			if an == 0 and sub_ang > 1:
+				# Costura hermética sin uniones en T entre el borde subdividido y el primer anillo rocoso
+				var mid_s: int = sub_ang / 2
+				for s in range(mid_s):
+					var r0: Vector3 = perimetro_sup_pts[i * sub_ang + s]
+					var r1: Vector3 = perimetro_sup_pts[(i * sub_ang + s + 1) % n_seg_sup]
+					_anadir_triangulo_roca_lowpoly(st_roca, r0, r1, d0, rng_roca)
+					col_caras.append(r0); col_caras.append(r1); col_caras.append(d0)
+				var r_mid: Vector3 = perimetro_sup_pts[(i * sub_ang + mid_s) % n_seg_sup]
+				_anadir_triangulo_roca_lowpoly(st_roca, r_mid, d1, d0, rng_roca)
+				col_caras.append(r_mid); col_caras.append(d1); col_caras.append(d0)
+				for s in range(mid_s, sub_ang):
+					var r0: Vector3 = perimetro_sup_pts[i * sub_ang + s]
+					var r1: Vector3 = perimetro_sup_pts[(i * sub_ang + s + 1) % n_seg_sup]
+					_anadir_triangulo_roca_lowpoly(st_roca, r0, r1, d1, rng_roca)
+					col_caras.append(r0); col_caras.append(r1); col_caras.append(d1)
+			elif facetado_triangular_irregular:
 				# Inserta un vértice centroide 3D desplazado hacia afuera/adentro
 				# transformando cada cuadrilátero monótono en 4 triángulos facetados únicos
 				var centroide = (u0 + u1 + d0 + d1) * 0.25
@@ -1507,20 +1627,25 @@ func regenerar() -> void:
 	# --------------------------------------------------------------------------
 	var ultimo_nivel_roca = niveles_roca_pts[anillos_roca - 1]
 
-	# Asignar cada segmento del último nivel al pico más cercano
+	# Asignar cada segmento del último nivel al pico dominante por dirección elíptica
 	var asignaciones_picos: Array[int] = []
+	var min_ultimo_y: float = INF
 	for i in range(segmentos_perimetro):
 		var next_i = (i + 1) % segmentos_perimetro
 		var u0 = ultimo_nivel_roca[i]
 		var u1 = ultimo_nivel_roca[next_i]
+		min_ultimo_y = minf(min_ultimo_y, u0.y)
 		var punto_medio = (u0 + u1) * 0.5
+		var dir_seg := Vector2(punto_medio.x / half_x, punto_medio.z / half_z).normalized()
 
-		var best_idx = 0
-		var min_d = 999999.0
+		var best_idx: int = 0
+		var max_dot_seg: float = -999.0
 		for k in range(picos.size()):
-			var d = punto_medio.distance_to(picos[k])
-			if d < min_d:
-				min_d = d
+			var pk_k: Vector3 = picos[k]
+			var dir_pk := Vector2(pk_k.x / half_x, pk_k.z / half_z).normalized()
+			var d_val: float = dir_seg.dot(dir_pk)
+			if d_val > max_dot_seg:
+				max_dot_seg = d_val
 				best_idx = k
 		asignaciones_picos.append(best_idx)
 
@@ -1530,7 +1655,7 @@ func regenerar() -> void:
 		for pk in picos:
 			c_mid += pk
 		c_mid /= float(picos.size())
-		c_mid.y += profundidad_roca * 0.16 # Rehundido hacia arriba formando una hendidura rocosa
+		c_mid.y = minf(c_mid.y + profundidad_roca * 0.12, min_ultimo_y - 0.12) # Rehundido sin invertir normales
 
 	# Triangulación de la base hacia los picos con caras de puente y hendidura en transiciones (100% cerrado)
 	for i in range(segmentos_perimetro):
@@ -1576,9 +1701,10 @@ func regenerar() -> void:
 				dist_sat = rng_roca.randf_range(0.15, maxf(dim_min * 0.08, 0.55))
 			else:
 				# Flotando suspendida en el aire en el perímetro exterior con holgura segura
-				var t_h = rng_roca.randf_range(0.35, 0.75)
+				var t_h: float = rng_roca.randf_range(0.35, 0.75)
 				y_sat = -t_h * profundidad_roca
-				var radio_cuerpo_aprox = (dim_min * 0.5) * lerpf(0.85, 0.30, t_h)
+				var r_perim_sat: float = _estimar_radio_en_angulo(ang_sat, perimetro_pts)
+				var radio_cuerpo_aprox: float = r_perim_sat * lerpf(0.85, 0.30, t_h)
 				dist_sat = radio_cuerpo_aprox + tam_sat + rng_roca.randf_range(0.9, 1.8)
 
 			var centro_sat = Vector3(
@@ -1945,6 +2071,7 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 		return
 
 	var cos_umbral := cos(deg_to_rad(angulo_suavizado_roca))
+	var cos_umbral_roca := cos(deg_to_rad(minf(angulo_suavizado_roca, 22.0)))
 	var max_par_rad := deg_to_rad(minf(angulo_suavizado_roca * 1.03, 56.0))
 	var cos_max_par := cos(max_par_rad)
 	var k_smooth := clampf(intensidad_suavizado_roca, 0.0, 1.0)
@@ -2055,6 +2182,7 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 			edge_to_tris[ek2] = [t]
 
 	# 1.5. Regularizar pliegues en Z (triángulos invertidos en Y por stagger_y entre anillos inferiores)
+	var geo_normals := tri_normals.duplicate()
 	var reg_normals := tri_normals.duplicate()
 	var y_umbral_pliegue := altura_superficie - 0.38
 	for t in range(num_tris):
@@ -2077,7 +2205,9 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 					down_cnt += 1
 					down_sum += tri_normals[t_nb] * tri_areas[t_nb]
 		if down_cnt >= 2 and down_sum.length_squared() > 0.0001:
-			reg_normals[t] = (tri_normals[t] * 0.10 + down_sum.normalized() * 0.90).normalized()
+			var cand_reg := (tri_normals[t] * 0.10 + down_sum.normalized() * 0.90).normalized()
+			if cand_reg.dot(geo_normals[t]) >= 0.25:
+				reg_normals[t] = cand_reg
 	tri_normals = reg_normals
 
 	# 2. Clasificar aristas entre triángulos adyacentes y agrupar por Complete-Linkage
@@ -2103,7 +2233,9 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 						(sharp_adj[t1] as Array).append(t0)
 					continue
 				var dot_n := tri_normals[t0].dot(tri_normals[t1])
-				if dot_n >= cos_umbral:
+				var es_corte_roca := (tri_es_superficie[t0] == 0 or tri_es_superficie[t1] == 0) or (tri_normals[t0].y < 0.65 or tri_normals[t1].y < 0.65)
+				var umbral_arista := cos_umbral_roca if es_corte_roca else cos_umbral
+				if dot_n >= umbral_arista:
 					smooth_edges.append([dot_n, t0, t1])
 				else:
 					if sharp_adj[t0] == null:
@@ -2255,6 +2387,7 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 		tri_sec[t] = r
 
 	var cos_orphan_min := cos(deg_to_rad(minf(angulo_suavizado_roca + 24.0, 78.0)))
+	var cos_orphan_roca := cos(deg_to_rad(minf(angulo_suavizado_roca, 32.0)))
 	for t in range(num_tris):
 		var r_curr := tri_sec[t]
 		while parent[r_curr] != r_curr:
@@ -2262,7 +2395,6 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 		if (sec_members[r_curr] as Array).size() != 1:
 			continue
 		var best_sec := -1
-		var best_dot := cos_orphan_min
 		var va := tri_v0[t]
 		var vb := tri_v1[t]
 		var vc := tri_v2[t]
@@ -2270,6 +2402,7 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 		var t_sup := tri_es_superficie[t]
 		var t_sat := tri_ids_sat[t]
 		var n_t := tri_normals[t]
+		var best_dot := cos_orphan_roca if (t_sup == 0 or n_t.y < 0.65) else cos_orphan_min
 		for e in range(3):
 			var v1: int = va if e == 0 else (vb if e == 1 else vc)
 			var v2: int = vb if e == 0 else (vc if e == 1 else va)
@@ -2431,7 +2564,7 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 		var c_sec := sec_centroid[sec_id]
 		var r_sec := sec_radius[sec_id]
 		var f_sec := sec_factor[sec_id]
-		var tri_n := tri_normals[t]
+		var geo_n := geo_normals[t]
 		var is_sat := tri_es_satelite[t] != 0
 		var is_sup := tri_es_superficie[t] != 0
 		var c_sat := tri_centros_sat[t]
@@ -2459,7 +2592,9 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 				var dot_sec := n_sec.dot(dir_luz_vol)
 				var dn_sec := n_angle - n_sec
 				var dot_intra := dn_sec.dot(dir_rim) * 0.62 + rel_p.dot(dir_rim) * 0.14
-				var f_hemi := clampf(0.82 + dot_sec * 0.26 + n_sec.y * 0.12 + dot_intra * k_smooth, 0.50, 1.16)
+				var ang_n: float = atan2(n_sec.z, n_sec.x)
+				var fill_360: float = sin(ang_n * 2.0 + 0.65) * 0.16 + cos(ang_n * 3.0 - 0.4) * 0.09
+				var f_hemi := clampf(0.84 + dot_sec * 0.18 + n_sec.y * 0.10 + fill_360 + dot_intra * k_smooth, 0.58, 1.16)
 
 				var f_dosel := 1.0
 				var b_sun_comp := 1.0
@@ -2470,7 +2605,12 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 					f_dosel = lerpf(1.0, 0.48, t_d)
 					b_sun_comp = lerpf(b_sun_comp, 0.74, t_d)
 
-				var mult := f_prof * f_hemi * f_dosel * f_sec
+				var peso_sombra: float = clampf(-dot_sec, 0.0, 1.0)
+				var amp_jitter: float = lerpf(0.15, 0.24, peso_sombra)
+				var jitter_sec: float = (_hash_2d(sec_id, semilla & 0xffff, 919) - 0.5) * amp_jitter if (not is_sup and not is_sat) else 0.0
+				var tinte_b: float = 1.0 + (_hash_2d(sec_id, semilla & 0xffff, 1301) - 0.5) * 0.10 * peso_sombra if (not is_sup and not is_sat) else 1.0
+				b_sun_comp *= tinte_b
+				var mult := f_prof * f_hemi * f_dosel * f_sec * (1.0 + jitter_sec)
 				var fase_sat: float = 0.05 + 0.35 * (float(sat_id) / n_sats)
 
 				var col_v := Color(
@@ -2485,8 +2625,10 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 
 			var p_vert := vert_pos[vid]
 			var n_emit: Vector3 = sv_data[0]
-			if n_emit.dot(tri_n) < 0.35:
-				n_emit = (n_emit * 0.30 + tri_n * 0.70).normalized()
+			if n_emit.dot(geo_n) < 0.35:
+				n_emit = (n_emit * 0.25 + geo_n * 0.75).normalized()
+				if n_emit.dot(geo_n) < 0.20:
+					n_emit = geo_n
 
 			var col_emit := sv_data[1] as Color
 			if not sv_data[2]:
@@ -2524,6 +2666,83 @@ func _procesar_suavizado_automatico_roca(st: SurfaceTool) -> void:
 ## SISTEMA DE CÁLCULO DE RELIEVE, MONTAÑAS Y ESCULPIDO
 ## ==============================================================================
 
+## ==============================================================================
+## FUNCIONES DE RUIDO PROCEDURAL 2D Y MÁSCARAS DETERMINISTAS
+## ==============================================================================
+
+func _hash_2d(ix: int, iz: int, seed_val: int) -> float:
+	var h: int = (ix * 374761393 + iz * 668265263 + seed_val * 1442695041) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	h = (h ^ (h >> 16)) & 0x7fffffff
+	return float(h) / 2147483647.0
+
+
+func _ruido_valor_2d(p: Vector2, seed_val: int) -> float:
+	var ix: int = int(floorf(p.x))
+	var iz: int = int(floorf(p.y))
+	var fx: float = p.x - float(ix)
+	var fz: float = p.y - float(iz)
+	# Interpolación quíntica C2-continua para evitar artefactos en las derivadas
+	var ux: float = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0)
+	var uz: float = fz * fz * fz * (fz * (fz * 6.0 - 15.0) + 10.0)
+
+	var v00: float = _hash_2d(ix, iz, seed_val)
+	var v10: float = _hash_2d(ix + 1, iz, seed_val)
+	var v01: float = _hash_2d(ix, iz + 1, seed_val)
+	var v11: float = _hash_2d(ix + 1, iz + 1, seed_val)
+
+	var nx0: float = lerpf(v00, v10, ux)
+	var nx1: float = lerpf(v01, v11, ux)
+	return lerpf(nx0, nx1, uz) * 2.0 - 1.0
+
+
+func _fbm_2d(p: Vector2, octavas: int, seed_val: int, lacunaridad: float = 2.05, ganancia: float = 0.5) -> float:
+	var suma: float = 0.0
+	var amplitud: float = 1.0
+	var norma: float = 0.0
+	var pos: Vector2 = p
+	for oct in range(octavas):
+		suma += _ruido_valor_2d(pos, seed_val + oct * 1013) * amplitud
+		norma += amplitud
+		amplitud *= ganancia
+		# Rotación 2D (0.8, -0.6; 0.6, 0.8) para eliminar alineaciones con ejes
+		pos = Vector2(pos.x * 0.8 - pos.y * 0.6, pos.x * 0.6 + pos.y * 0.8) * lacunaridad
+	return suma / maxf(norma, 0.0001)
+
+
+func _ridged_fbm_2d(p: Vector2, octavas: int, seed_val: int) -> float:
+	var suma: float = 0.0
+	var amplitud: float = 0.5
+	var peso: float = 1.0
+	var norma: float = 0.0
+	var pos: Vector2 = p
+	for oct in range(octavas):
+		var n: float = _ruido_valor_2d(pos, seed_val + oct * 1597)
+		var cresta: float = 1.0 - absf(n)
+		cresta = cresta * cresta * peso
+		peso = clampf(cresta * 2.0, 0.0, 1.0)
+		suma += cresta * amplitud
+		norma += amplitud
+		amplitud *= 0.5
+		pos = Vector2(pos.x * 0.8 - pos.y * 0.6, pos.x * 0.6 + pos.y * 0.8) * 2.1
+	return clampf(suma / maxf(norma, 0.0001), 0.0, 1.0)
+
+
+func _smooth_max(a: float, b: float, k: float) -> float:
+	if k <= 0.0001:
+		return maxf(a, b)
+	var h: float = clampf(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+	return lerpf(a, b, h) + k * h * (1.0 - h)
+
+
+func _calcular_mascara_borde_isla(pos_xz: Vector2) -> float:
+	var r_elipse: float = Vector2(
+		pos_xz.x / maxf(ancho * 0.5, 0.5),
+		pos_xz.y / maxf(largo * 0.5, 0.5)
+	).length()
+	return 1.0 - smoothstep(0.76, 1.02, r_elipse)
+
+
 ## Calcula la altura del terreno (Y local) en una coordenada horizontal (X, Z).
 func calcular_altura_en(pos_xz: Vector2) -> float:
 	return _calcular_altura_superficie_interna(pos_xz)
@@ -2543,17 +2762,15 @@ func calcular_normal_superficie_en(pos_xz: Vector2) -> Vector3:
 
 ## Función interna determinista de cálculo de altura total
 func _calcular_altura_superficie_interna(pos_xz: Vector2) -> float:
-	var y = altura_superficie
+	var y: float = altura_superficie
 
-	# 1. Ondulación armónica base determinista según la semilla
-	var r_actual = pos_xz.length()
-	var r_max = maxf(ancho, largo) * 0.5
-	var t_radio = clampf(r_actual / maxf(r_max, 0.1), 0.0, 1.0)
-	var ang = atan2(pos_xz.y, pos_xz.x)
-	var sup_fase1 = fposmod(float(semilla) * 1.6180339887, TAU)
-	var sup_fase2 = fposmod(float(semilla) * 2.7182818284, TAU)
-	var ond_armonica = (sin(2.0 * ang + sup_fase1) * 0.55 + cos(3.0 * ang + sup_fase2) * 0.45)
-	y += ond_armonica * (variacion_superficie * 0.35 * t_radio)
+	# 1. Ondulación orgánica multiescala con ruido FBM 2D atenuado cerca del borde
+	if variacion_superficie > 0.0001:
+		var escala_base: float = 2.4 / maxf(maxf(ancho, largo), 4.0)
+		var n_suave: float = _fbm_2d(pos_xz * escala_base, 3, semilla + 11)
+		var n_detalle: float = _fbm_2d(pos_xz * escala_base * 2.35, 2, semilla + 29) * 0.35
+		var mask_borde: float = lerpf(0.30, 1.0, _calcular_mascara_borde_isla(pos_xz))
+		y += (n_suave + n_detalle) * (variacion_superficie * 0.65 * mask_borde)
 
 	# 2. Mesetas y Terrazas de Superficie
 	var h_relieve = 0.0
@@ -2585,32 +2802,28 @@ func _evaluar_mesetas_superficie(pos_xz: Vector2) -> float:
 
 	match estilo_mesetas_superficie:
 		EstiloMeseta.TERRAZAS_CONCENTRICAS:
-			# Anillos concéntricos que escalonan hacia el centro con sutil irregularidad orgánica
-			var jitter_ring = (sin(ang * 3.0 + float(semilla) * 1.2) * 0.55 + cos(ang * 5.0 + float(semilla) * 2.1) * 0.45) * 0.10
+			# Anillos concéntricos que escalonan hacia el centro con erosión orgánica 2D
+			var jitter_ring: float = _fbm_2d(pos_xz * (2.6 / maxf(r_max, 1.0)), 2, semilla + 311) * 0.14
 			v_norm = clampf(1.0 - t_radio + jitter_ring, 0.0, 1.0)
 
 		EstiloMeseta.ESCALONADO_DIRECCIONAL:
 			# Gradas escalonadas en una dirección angular (repisas y terrazas de ladera)
-			var rad_dir = deg_to_rad(angulo_mesetas)
-			var dir = Vector2(cos(rad_dir), sin(rad_dir))
-			var dir_perpen = Vector2(-dir.y, dir.x)
-			var proj_eje = (pos_xz.x * dir.x + pos_xz.y * dir.y) / (r_max * 0.95 / esc)
-			var proj_perpen = (pos_xz.x * dir_perpen.x + pos_xz.y * dir_perpen.y) / (r_max * 0.95)
-			var jitter_dir = sin(proj_perpen * 2.8 + float(semilla) * 1.7) * 0.08
+			var rad_dir: float = deg_to_rad(angulo_mesetas)
+			var dir := Vector2(cos(rad_dir), sin(rad_dir))
+			var proj_eje: float = (pos_xz.x * dir.x + pos_xz.y * dir.y) / (r_max * 0.95 / esc)
+			var jitter_dir: float = _fbm_2d(pos_xz * (2.2 / maxf(r_max, 1.0)), 2, semilla + 317) * 0.12
 			v_norm = clampf((proj_eje + 1.0) * 0.5 + jitter_dir, 0.0, 1.0)
 
 		EstiloMeseta.PLATAFORMAS_ORGANICAS:
 			# Plataformas y bloques a diferentes alturas distribuidas por la isla
-			var px = pos_xz.x / (r_max * 0.65 / esc)
-			var pz = pos_xz.y / (r_max * 0.65 / esc)
-			var w1 = sin(px + float(semilla) * 1.618) * cos(pz + float(semilla) * 2.718)
-			var w2 = sin(px * 1.5 - pz * 1.2 + float(semilla) * 3.141) * 0.5
-			v_norm = clampf((w1 + w2 + 1.5) / 3.0, 0.0, 1.0)
+			var esc_plat: float = 1.65 * esc / maxf(r_max, 1.0)
+			var n_plat: float = _fbm_2d(pos_xz * esc_plat, 3, semilla + 331)
+			v_norm = clampf(n_plat * 0.65 + 0.5, 0.0, 1.0)
 
 		EstiloMeseta.MESETA_CENTRAL_ELEVADA:
 			# Meseta prominente en el centro rodeada de terrazas perimetrales
-			var jitter_mesa = (sin(ang * 4.0 + float(semilla) * 2.3) * 0.5 + cos(ang * 2.0) * 0.5) * 0.12
-			var t_mesa = clampf((t_radio - 0.40 + jitter_mesa) / 0.60, 0.0, 1.0)
+			var jitter_mesa: float = _fbm_2d(pos_xz * (2.4 / maxf(r_max, 1.0)), 2, semilla + 347) * 0.16
+			var t_mesa: float = clampf((t_radio - 0.40 + jitter_mesa) / 0.60, 0.0, 1.0)
 			v_norm = clampf(1.0 - t_mesa, 0.0, 1.0)
 
 	var num_niv = maxi(cantidad_niveles_meseta, 2)
@@ -2627,77 +2840,124 @@ func _evaluar_mesetas_superficie(pos_xz: Vector2) -> float:
 	return nivel_final * altura_desnivel_mesetas
 
 
+func _evaluar_perfil_montana(pos_rel: Vector2, r_eff: float, estilo: EstiloMontana, sub_seed: int) -> float:
+	var inv_r: float = 1.0 / maxf(r_eff, 0.5)
+	var p_norm: Vector2 = pos_rel * inv_r
+
+	# Deformación de dominio (domain warping) 2D suave para siluetas orgánicas sin agujas
+	var warp_amp: float = 0.08 + rugosidad_montana * 0.12
+	var warp := Vector2(
+		_fbm_2d(p_norm * 1.4 + Vector2(3.7, 1.9), 2, sub_seed + 17),
+		_fbm_2d(p_norm * 1.4 + Vector2(-2.3, 5.1), 2, sub_seed + 31)
+	) * warp_amp
+	var p_warp: Vector2 = p_norm + warp
+	var t: float = p_warp.length()
+	if t >= 1.15 and estilo != EstiloMontana.CORDILLERA_CRESTA:
+		return 0.0
+
+	var t_clamp: float = clampf(t, 0.0, 1.0)
+	var pie_suave: float = 1.0 - smoothstep(0.55, 1.0, t_clamp)
+	var h_factor: float = 0.0
+
+	match estilo:
+		EstiloMontana.COLINA_SUAVE:
+			var base_colina: float = pow(1.0 - t_clamp * t_clamp, 2.0) * pie_suave
+			var ond_colina: float = _fbm_2d(p_warp * 1.6, 3, sub_seed + 53) * (0.10 + rugosidad_montana * 0.12)
+			h_factor = maxf(0.0, base_colina * (1.0 + ond_colina))
+
+		EstiloMontana.PICO_ROCOSO:
+			var hombros_anchos: float = pow(1.0 - t_clamp * t_clamp, 1.35)
+			var pico_alpino: float = pow(1.0 - t_clamp, 1.10)
+			var perfil_alpino: float = lerpf(hombros_anchos, pico_alpino, 0.45) * (0.45 + 0.55 * pie_suave)
+			var crestas: float = _ridged_fbm_2d(p_warp * 1.45, 2, sub_seed + 71)
+			var detalle_laderas: float = _fbm_2d(p_warp * 1.8, 2, sub_seed + 89) * 0.08 * rugosidad_montana
+			var peso_cresta: float = (1.0 - t_clamp * 0.70) * (0.20 + rugosidad_montana * 0.30)
+			h_factor = clampf(perfil_alpino * (0.84 + crestas * peso_cresta + detalle_laderas), 0.0, 1.18)
+
+		EstiloMontana.MESETA_TERRAZA:
+			var ondulacion_cima: float = _fbm_2d(p_warp * 1.5, 2, sub_seed + 103) * (0.06 + rugosidad_montana * 0.07)
+			if t_clamp < 0.42:
+				h_factor = 1.0 + ondulacion_cima * (1.0 - t_clamp * 0.5)
+			else:
+				var t_caida: float = (t_clamp - 0.42) / 0.58
+				var erosion_ladera: float = _ridged_fbm_2d(p_warp * 1.7, 2, sub_seed + 113) * 0.12 * (0.3 + rugosidad_montana)
+				h_factor = maxf(0.0, (1.0 - smoothstep(0.0, 1.0, t_caida)) * (1.0 + erosion_ladera + ondulacion_cima * 0.4))
+
+		EstiloMontana.CORDILLERA_CRESTA:
+			# Orientar la cordillera según el eje largo natural de la isla + variación determinista
+			var ang_base: float = (PI * 0.5) if largo >= ancho else 0.0
+			var ang_rot: float = ang_base + _hash_2d(sub_seed, 19, semilla) * 0.70 - 0.35
+			var ca: float = cos(-ang_rot)
+			var sa: float = sin(-ang_rot)
+			var p_rot := Vector2(
+				p_warp.x * ca - p_warp.y * sa,
+				p_warp.x * sa + p_warp.y * ca
+			)
+			# Espina serpenteante orgánica con laderas suaves
+			var desvio_espina: float = sin(p_rot.x * 2.1 + float(sub_seed % 37)) * 0.12 + _fbm_2d(Vector2(p_rot.x * 1.5, 1.3), 2, sub_seed + 131) * 0.14
+			var t_eje: float = clampf(absf(p_rot.y - desvio_espina) / 0.58, 0.0, 1.0)
+			var t_long: float = clampf(absf(p_rot.x) / 1.12, 0.0, 1.0)
+			var envolvente_long: float = 1.0 - smoothstep(0.18, 1.0, t_long)
+			var cresta_cord: float = _ridged_fbm_2d(p_rot * 1.65, 2, sub_seed + 149)
+			var perfil_trans: float = (1.0 - smoothstep(0.0, 1.0, t_eje)) * pow(1.0 - t_eje, 0.75)
+			h_factor = clampf(perfil_trans * envolvente_long * (0.82 + cresta_cord * (0.20 + rugosidad_montana * 0.32)), 0.0, 1.20)
+
+		EstiloMontana.CRATER_VALLE:
+			var ang_crater: float = atan2(p_warp.y, p_warp.x)
+			var ang_brecha: float = _hash_2d(sub_seed, 43, semilla) * TAU
+			var diff_brecha: float = absf(wrapf(ang_crater - ang_brecha, -PI, PI))
+			var factor_brecha: float = 1.0 - 0.42 * exp(-(diff_brecha * diff_brecha) / 0.32)
+			var var_borde: float = (0.88 + 0.24 * _fbm_2d(Vector2(cos(ang_crater), sin(ang_crater)) * 1.5, 2, sub_seed + 167)) * factor_brecha
+			if t_clamp < 0.36:
+				var t_cuenca: float = t_clamp / 0.36
+				h_factor = lerpf(-0.40, 0.0, t_cuenca * t_cuenca)
+			elif t_clamp < 0.66:
+				var t_subida: float = (t_clamp - 0.36) / 0.30
+				h_factor = lerpf(0.0, var_borde, smoothstep(0.0, 1.0, t_subida))
+			else:
+				var t_bajada: float = (t_clamp - 0.66) / 0.34
+				h_factor = lerpf(var_borde, 0.0, smoothstep(0.0, 1.0, t_bajada))
+
+	return h_factor
+
+
 func _evaluar_relieve_procedural(pos_xz: Vector2) -> float:
-	var delta_h = 0.0
-	var centro_mtn = Vector2(posicion_montana.x * ancho * 0.38, posicion_montana.y * largo * 0.38)
-	var dist = pos_xz.distance_to(centro_mtn)
-	var r_eff = maxf(radio_montana, 0.8)
+	var centro_mtn := Vector2(posicion_montana.x * ancho * 0.38, posicion_montana.y * largo * 0.38)
+	var r_eff: float = maxf(radio_montana, maxf(0.8, altura_montana * 0.72))
 
-	if dist < r_eff:
-		var t = dist / r_eff # 0 en la cumbre, 1 en la base
-		var h_factor = 0.0
+	var delta_h: float = _evaluar_perfil_montana(pos_xz - centro_mtn, r_eff, estilo_montana, semilla + 503) * altura_montana
 
-		match estilo_montana:
-			EstiloMontana.COLINA_SUAVE:
-				h_factor = pow(1.0 - t * t, 2.0)
-
-			EstiloMontana.PICO_ROCOSO:
-				var ang_pico = atan2(pos_xz.y - centro_mtn.y, pos_xz.x - centro_mtn.x)
-				var faceta_ang = abs(sin(ang_pico * 2.5)) * rugosidad_montana * (1.0 - t)
-				h_factor = clampf(pow(1.0 - t, 1.35) + faceta_ang, 0.0, 1.25)
-
-			EstiloMontana.MESETA_TERRAZA:
-				if t < 0.45:
-					h_factor = 1.0
-				else:
-					var t_caida = (t - 0.45) / 0.55
-					h_factor = 1.0 - smoothstep(0.0, 1.0, t_caida)
-
-			EstiloMontana.CORDILLERA_CRESTA:
-				var dist_eje = abs(pos_xz.x - centro_mtn.x)
-				var dist_long = abs(pos_xz.y - centro_mtn.y)
-				var t_eje = clampf(dist_eje / (r_eff * 0.45), 0.0, 1.0)
-				var t_long = clampf(dist_long / (r_eff * 1.1), 0.0, 1.0)
-				h_factor = (1.0 - t_eje) * (1.0 - t_long * t_long)
-
-			EstiloMontana.CRATER_VALLE:
-				if t < 0.35:
-					h_factor = lerpf(-0.45, 0.0, t / 0.35)
-				elif t < 0.70:
-					h_factor = lerpf(0.0, 1.0, (t - 0.35) / 0.35)
-				else:
-					h_factor = lerpf(1.0, 0.0, (t - 0.70) / 0.30)
-
-		var h_base = h_factor * altura_montana
-
-		# Escalonamiento en terrazas low-poly transitables
-		if escalonamiento_terrazas and niveles_terraza >= 2 and h_base > 0.1:
-			var h_paso = altura_montana / float(niveles_terraza)
-			var n = h_base / h_paso
-			var n_fl = floor(n)
-			var frac = n - n_fl
-			var ramp = smoothstep(0.70, 1.0, frac)
-			h_base = (n_fl + ramp) * h_paso
-
-		delta_h += h_base
-
-	# Picos secundarios deterministas si cantidad_picos_montana > 1
+	# Picos secundarios deterministas con collados suaves (_smooth_max)
 	if cantidad_picos_montana >= 2:
+		var k_collado: float = maxf(altura_montana * 0.18, 0.15)
 		for pk_i in range(1, cantidad_picos_montana):
-			var sub_seed = semilla + pk_i * 9973
-			var jitter_ang = sin(float(sub_seed) * 1.3) * 0.35
-			var ang_sub = (float(pk_i) / float(cantidad_picos_montana)) * TAU + jitter_ang
-			var dist_sub = r_eff * (0.50 + abs(cos(float(sub_seed) * 2.1)) * 0.28)
-			var centro_sub = centro_mtn + Vector2(cos(ang_sub), sin(ang_sub)) * dist_sub
-			var r_sub = r_eff * (0.42 + abs(sin(float(sub_seed) * 3.7)) * 0.22)
-			var d_sub = pos_xz.distance_to(centro_sub)
-			if d_sub < r_sub:
-				var t_sub = d_sub / r_sub
-				var h_sub_factor = 0.50 + abs(cos(float(sub_seed) * 4.9)) * 0.25
-				var h_sub = pow(1.0 - t_sub, 1.4) * altura_montana * h_sub_factor
+			var sub_seed: int = semilla + pk_i * 9973
+			var jitter_ang: float = sin(float(sub_seed) * 1.3) * 0.45
+			var ang_sub: float = (float(pk_i) / float(cantidad_picos_montana)) * TAU + jitter_ang
+			var dist_sub: float = r_eff * (0.46 + absf(cos(float(sub_seed) * 2.1)) * 0.30)
+			var centro_sub: Vector2 = centro_mtn + Vector2(cos(ang_sub), sin(ang_sub)) * dist_sub
+			var r_sub: float = r_eff * (0.46 + absf(sin(float(sub_seed) * 3.7)) * 0.24)
+			var h_sub_factor: float = 0.52 + absf(cos(float(sub_seed) * 4.9)) * 0.28
+			var h_sub: float = _evaluar_perfil_montana(pos_xz - centro_sub, r_sub, estilo_montana, sub_seed) * (altura_montana * h_sub_factor)
+			if delta_h >= 0.0 and h_sub >= 0.0:
+				delta_h = _smooth_max(delta_h, h_sub, k_collado)
+			else:
 				delta_h = maxf(delta_h, h_sub)
 
-	return delta_h
+	# Escalonamiento geológico en repisas transitables suaves después de combinar picos
+	if escalonamiento_terrazas and niveles_terraza >= 2 and delta_h > 0.1:
+		var h_paso: float = altura_montana / float(niveles_terraza)
+		var jitter_estrato: float = _fbm_2d(pos_xz * (1.3 / r_eff), 2, semilla + 811) * (0.08 + rugosidad_montana * 0.10)
+		var n: float = delta_h / h_paso + jitter_estrato
+		var n_fl: float = floorf(n)
+		var frac: float = n - n_fl
+		var ramp: float = smoothstep(0.42, 1.0, frac)
+		var h_terrazado: float = maxf(0.0, (n_fl + ramp - jitter_estrato) * h_paso)
+		delta_h = lerpf(delta_h, h_terrazado, 0.55)
+
+	# Atenuación suave cerca del borde de la isla para evitar cortes bruscos en el acantilado
+	var mask_borde: float = lerpf(0.12, 1.0, _calcular_mascara_borde_isla(pos_xz))
+	return delta_h * mask_borde
 
 
 func _construir_firma_geometria_bytes() -> PackedByteArray:
@@ -3379,6 +3639,14 @@ func evaluar_punto_malla_superficie(pos_xz: Vector2) -> Dictionary:
 	var dir_afuera: Vector2 = (norm_arista * 0.65 + dir_radial * 0.35).normalized()
 
 	# Evaluar el triángulo exacto de la malla superior en el anillo correspondiente
+	var n_seg_sup: int = _anillos_sup_cache[0].size()
+	var sub_ang: int = maxi(n_seg_sup / n_seg, 1)
+	var f_sub: float = s_ang * float(sub_ang)
+	var sub_idx: int = clampi(int(floorf(f_sub)), 0, sub_ang - 1)
+	var s_sub: float = clampf(f_sub - float(sub_idx), 0.0, 1.0)
+	var j0: int = (i0 * sub_ang + sub_idx) % n_seg_sup
+	var j1: int = (j0 + 1) % n_seg_sup
+
 	var t_clamped: float = clampf(t_radial, 0.0, 1.0)
 	var esc_anillo: float = t_clamped * float(n_anillos)
 	var an_idx: int = clampi(int(floorf(esc_anillo)), 0, n_anillos - 1)
@@ -3388,13 +3656,13 @@ func evaluar_punto_malla_superficie(pos_xz: Vector2) -> Dictionary:
 	var normal_malla: Vector3 = Vector3.UP
 
 	if an_idx == 0:
-		# Tapa central: triángulo (v0 = centro, v1 = ring0[i0], v2 = ring0[i1])
+		# Tapa central: triángulo (v0 = centro, v1 = ring0[j0], v2 = ring0[j1])
 		var ring0: Array = _anillos_sup_cache[0]
 		var v0: Vector3 = _vertice_centro_cache
-		var v1: Vector3 = ring0[i0]
-		var v2: Vector3 = ring0[i1]
-		var w1: float = u_ring * (1.0 - s_ang)
-		var w2: float = u_ring * s_ang
+		var v1: Vector3 = ring0[j0]
+		var v2: Vector3 = ring0[j1]
+		var w1: float = u_ring * (1.0 - s_sub)
+		var w2: float = u_ring * s_sub
 		var w0: float = 1.0 - u_ring
 		altura_malla = w0 * v0.y + w1 * v1.y + w2 * v2.y
 		var n_tri: Vector3 = (v2 - v0).cross(v1 - v0)
@@ -3405,38 +3673,54 @@ func evaluar_punto_malla_superficie(pos_xz: Vector2) -> Dictionary:
 		# Resolvemos las coordenadas baricéntricas 2D exactas dentro del trapecio real
 		var r_in: Array = _anillos_sup_cache[an_idx - 1]
 		var r_out: Array = _anillos_sup_cache[an_idx]
-		var p_in0: Vector3 = r_in[i0]
-		var p_in1: Vector3 = r_in[i1]
-		var p_out0: Vector3 = r_out[i0]
-		var p_out1: Vector3 = r_out[i1]
+		var p_in0: Vector3 = r_in[j0]
+		var p_in1: Vector3 = r_in[j1]
+		var p_out0: Vector3 = r_out[j0]
+		var p_out1: Vector3 = r_out[j1]
 
 		var t_in: float = float(an_idx) / float(n_anillos)
 		var t_out: float = float(an_idx + 1) / float(n_anillos)
-		var u_c: float = t_clamped * (1.0 - s_ang)
-		var v_c: float = t_clamped * s_ang
+		var u_c: float = t_clamped * (1.0 - s_sub)
+		var v_c: float = t_clamped * s_sub
 
-		# En regenerar(), cada quad se divide por la diagonal (p_in0 -> p_out1).
-		# La ecuación exacta de la diagonal en coordenadas sectoriales (u_c, v_c) es:
-		# (u_c / t_in) + (v_c / t_out) = 1.0
-		var diag_val: float = (u_c / t_in) + (v_c / t_out)
-		if diag_val >= 1.0:
-			# Triángulo 1: (p_in0, p_out1, p_out0)
-			var w_out1: float = clampf(v_c / t_out, 0.0, 1.0)
-			var w_out0: float = clampf((u_c - t_in * (1.0 - w_out1)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_out1)
-			var w_in0: float = 1.0 - w_out0 - w_out1
-			altura_malla = w_in0 * p_in0.y + w_out0 * p_out0.y + w_out1 * p_out1.y
-			var n_t1: Vector3 = (p_out1 - p_in0).cross(p_out0 - p_in0)
-			if n_t1.length_squared() > 0.000001:
-				normal_malla = n_t1.normalized()
+		if absf(p_in0.y - p_out1.y) <= absf(p_in1.y - p_out0.y):
+			# Diagonal (p_in0 -> p_out1): (u_c / t_in) + (v_c / t_out) = 1.0
+			var diag_val: float = (u_c / t_in) + (v_c / t_out)
+			if diag_val >= 1.0:
+				var w_out1: float = clampf(v_c / t_out, 0.0, 1.0)
+				var w_out0: float = clampf((u_c - t_in * (1.0 - w_out1)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_out1)
+				var w_in0: float = 1.0 - w_out0 - w_out1
+				altura_malla = w_in0 * p_in0.y + w_out0 * p_out0.y + w_out1 * p_out1.y
+				var n_t1: Vector3 = (p_out1 - p_in0).cross(p_out0 - p_in0)
+				if n_t1.length_squared() > 0.000001:
+					normal_malla = n_t1.normalized()
+			else:
+				var w_in0_2: float = clampf(u_c / t_in, 0.0, 1.0)
+				var w_out1_2: float = clampf((v_c - t_in * (1.0 - w_in0_2)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_in0_2)
+				var w_in1_2: float = 1.0 - w_in0_2 - w_out1_2
+				altura_malla = w_in0_2 * p_in0.y + w_in1_2 * p_in1.y + w_out1_2 * p_out1.y
+				var n_t2: Vector3 = (p_in1 - p_in0).cross(p_out1 - p_in0)
+				if n_t2.length_squared() > 0.000001:
+					normal_malla = n_t2.normalized()
 		else:
-			# Triángulo 2: (p_in0, p_in1, p_out1)
-			var w_in0_2: float = clampf(u_c / t_in, 0.0, 1.0)
-			var w_out1_2: float = clampf((v_c - t_in * (1.0 - w_in0_2)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_in0_2)
-			var w_in1_2: float = 1.0 - w_in0_2 - w_out1_2
-			altura_malla = w_in0_2 * p_in0.y + w_in1_2 * p_in1.y + w_out1_2 * p_out1.y
-			var n_t2: Vector3 = (p_in1 - p_in0).cross(p_out1 - p_in0)
-			if n_t2.length_squared() > 0.000001:
-				normal_malla = n_t2.normalized()
+			# Diagonal (p_in1 -> p_out0): (u_c / t_out) + (v_c / t_in) = 1.0
+			var diag_alt: float = (u_c / t_out) + (v_c / t_in)
+			if diag_alt >= 1.0:
+				var w_out0_a: float = clampf(u_c / t_out, 0.0, 1.0)
+				var w_out1_a: float = clampf((v_c - t_in * (1.0 - w_out0_a)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_out0_a)
+				var w_in1_a: float = 1.0 - w_out0_a - w_out1_a
+				altura_malla = w_in1_a * p_in1.y + w_out0_a * p_out0.y + w_out1_a * p_out1.y
+				var n_ta1: Vector3 = (p_out1 - p_in1).cross(p_out0 - p_in1)
+				if n_ta1.length_squared() > 0.000001:
+					normal_malla = n_ta1.normalized()
+			else:
+				var w_in1_b: float = clampf(v_c / t_in, 0.0, 1.0)
+				var w_out0_b: float = clampf((u_c - t_in * (1.0 - w_in1_b)) / maxf(t_out - t_in, 0.00001), 0.0, 1.0 - w_in1_b)
+				var w_in0_b: float = 1.0 - w_in1_b - w_out0_b
+				altura_malla = w_in0_b * p_in0.y + w_in1_b * p_in1.y + w_out0_b * p_out0.y
+				var n_ta2: Vector3 = (p_in1 - p_in0).cross(p_out0 - p_in0)
+				if n_ta2.length_squared() > 0.000001:
+					normal_malla = n_ta2.normalized()
 
 	# Normal continua y suave de la superficie para que la vegetación mantenga una orientación armónica
 	# y no se abra en direcciones opuestas entre triángulos low-poly adyacentes formando surcos.
