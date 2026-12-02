@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.26` (Build Code `27`)  
+**Versión Actual:** `1.0.27` (Build Code `28`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 22 de Noviembre de 2026  
+**Última Actualización:** 1 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,17 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.27 (1 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Islas Lejanas de Fondo y Salud de Malla en `IslaFlotante` (`islas_lejanas.gd`, `isla_flotante.gd`, `optimizador_culling.gd`)**:
+    *   Nuevo sistema de islas lejanas decorativas (`islas_lejanas.tscn`, `islas_lejanas.gdshader`) para profundidad atmosférica del horizonte.
+    *   Refactorización y optimización de `isla_flotante.gd` junto con nuevas pruebas de integridad geométrica en `test_isla_salud_malla.gd`.
+    *   Ajustes en `optimizador_culling.gd` y limpieza/actualización de `Nivel 1 _ El Despertar Separado.tscn`, `fantasma.tscn`, `jugador.tscn` y `boss_armadura.blend`.
+*   **Pipeline de Producción Audiovisual y Skills (`capcut_mcp`, `scene_recorder`, `short_producer`, `remotion`)**:
+    *   Ampliación de herramientas de automatización para grabación de escenas (`tools/scene_recorder/`), producción de Shorts (`tools/short_producer/`), servidor MCP de CapCut (`tools/capcut_mcp/server.py`) y composición con Remotion (`remotion/`).
+    *   Incorporación de skills en `.agents/skills/` (`grabar-escena-limbo`, `producir-short-limbo`, `remotion-*`) y registro en `skills-lock.json`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.26 (22 de Noviembre de 2026)
 
