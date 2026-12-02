@@ -119,7 +119,7 @@ margin = 0.15
 current = true
 v_offset = -0.15
 near = 0.1
-far = 130.0
+far = 550.0
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=545211276]
 replication_config = SubResource("SceneReplicationConfig_jugador")

@@ -163,7 +163,7 @@ margin = 0.15
 [node name="Camera3D" type="Camera3D" parent="Node3D/SpringArm3D" unique_id=1460626181]
 v_offset = -0.15
 near = 0.1
-far = 130.0
+far = 550.0
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=726978411]
 replication_config = SubResource("SceneReplicationConfig_fantasma")

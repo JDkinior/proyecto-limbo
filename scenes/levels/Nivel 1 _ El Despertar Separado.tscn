@@ -8,7 +8,6 @@
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges1" path="res://scenes/components/mecanismos/boton_presion.tscn" id="5_boton"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges2" path="res://scenes/components/mecanismos/interruptor_aura.tscn" id="6_interruptor"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges5" path="res://scenes/components/coleccionables/moneda_vivo.tscn" id="8_moneda_vivo"]
-[ext_resource type="PackedScene" uid="uid://b0f1k4r7x30aq" path="res://scenes/components/peligros/enemigo_espectral.tscn" id="9_33yto"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges6" path="res://scenes/components/coleccionables/moneda_fantasma.tscn" id="9_moneda_fantasma"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges8" path="res://scenes/components/metas/goal.tscn" id="11_goal"]
 [ext_resource type="PackedScene" uid="uid://b2w7sve5fbqiy" path="res://scenes/entorno/iluminacion/farol.tscn" id="16_0m24d"]
@@ -24,6 +23,7 @@
 [ext_resource type="PackedScene" uid="uid://cnayqvhumf4io" path="res://scenes/entorno/isla_flotante.tscn" id="22_qh0qo"]
 [ext_resource type="PackedScene" uid="uid://crystlindiv01" path="res://scenes/entorno/cristales/cristal_individual.tscn" id="23_cristal_indiv"]
 [ext_resource type="PackedScene" uid="uid://crystltrio01" path="res://scenes/entorno/cristales/cristales_cluster_trio.tscn" id="24_cristal_trio"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/islas_lejanas.tscn" id="25_btu23"]
 [ext_resource type="PackedScene" uid="uid://crystflow01" path="res://scenes/entorno/cristales/cristales_formacion_baja.tscn" id="25_cristal_baja"]
 
 [sub_resource type="Sky" id="Sky_limbo"]
@@ -95,7 +95,6 @@ _surfaces = [{
 [sub_resource type="MultiMesh" id="MultiMesh_h141t"]
 transform_format = 1
 use_custom_data = true
-custom_aabb = AABB(-49.990585, -0.69754016, -82.01143, 62.565666, 7.194276, 129.22577)
 mesh = SubResource("ArrayMesh_33yto")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_vdlxj"]
@@ -153,1397 +152,14 @@ directional_shadow_blend_splits = true
 directional_shadow_max_distance = 45.0
 
 [node name="Jugador" parent="." unique_id=1660849217 instance=ExtResource("2_jugador")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.629795, 1, 34.943245)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.251717, 1, 60.765514)
 
 [node name="Fantasma" parent="." unique_id=880578793 instance=ExtResource("3_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6005645, 1, 25.765383)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.425306, 18.282396, 67.79175)
 
 [node name="Controles_Tactiles" parent="." unique_id=837700757 instance=ExtResource("4_ui")]
 
 [node name="Islas" type="Node3D" parent="." unique_id=1083847011]
-
-[node name="IslaVivo1_Inicio" parent="Islas" unique_id=995727014 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.96127975, 0, 0.27557448, 0, 1, 0, -0.27557448, 0, 0.96127975, -13.215503, 0, 24.35235)
-preset = 0
-ancho = 22.0
-largo = 26.0
-profundidad_roca = 8.0
-irregularidad_contorno = 0.2
-segmentos_perimetro = 30
-anillos_superficie = 8
-intensidad_variacion = 0.22
-semilla = 2871983090
-cantidad_picos_rocosos = 4
-dispersion_picos = 0.8
-variacion_superficie = 1.0
-longitud_faldon_pasto = 0.8
-vuelo_faldon_pasto = 0.48
-modo_pincel_terreno = 5
-forma_pincel_terreno = 2
-radio_pincel_terreno = 1.7
-fuerza_pincel_terreno = 1.0
-deformaciones_escultura = Array[Dictionary]([{
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(8.769962, -4.276539),
-"radio": 8.1
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 1,
-"pos": Vector2(11.674133, 3.0653992),
-"radio": 8.1
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(6.362215, 4.374649),
-"radio": 8.1
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-7.749851, 14.53027),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-6.2597733, 15.841137),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-5.749199, 16.48315),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-2.2582893, 16.159752),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-6.4057693, -8.892803),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-4.342428, -8.574461),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-2.6576004, -8.505989),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-10.241268, -4.5241604),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-10.394848, -3.4086266),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(-4.3366528, -2.724638),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(8.3645735, -5.79401),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(7.798092, -0.82042503),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"modo": 0,
-"pos": Vector2(5.6972847, 1.9800415),
-"radio": 5.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": true,
-"modo": 4,
-"pos": Vector2(-5.4944096, 15.921062),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": true,
-"modo": 4,
-"pos": Vector2(-5.5590477, 15.801044),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": true,
-"modo": 4,
-"pos": Vector2(-4.4932537, 13.101883),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": true,
-"modo": 4,
-"pos": Vector2(-2.9791985, 15.740471),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": true,
-"modo": 4,
-"pos": Vector2(-6.8104286, 11.68656),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": false,
-"modo": 0,
-"pos": Vector2(-9.150211, 7.1099415),
-"radio": 4.3
-}, {
-"forma": 2,
-"fuerza": 0.7,
-"limitar_a_cero": false,
-"modo": 0,
-"pos": Vector2(1.8203087, 12.072668),
-"radio": 4.3
-}])
-activar_pincel_camino = true
-modo_accion_camino = 2
-radio_pincel_camino = 1.7
-fuerza_pincel_camino = 0.6
-trazos_pintura_caminos = Array[Dictionary]([{
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.7358131, 8.026857),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.6051521, 7.5555153),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.2998238, 6.8683853),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.0166016, 6.3903885),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.8051167, 5.913395),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.5914154, 5.326481),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.4263287, 4.711197),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.2862225, 4.0727386),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.1284027, 3.196579),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.91114235, 1.8534012),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.62272644, 0.5024643),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.3950596, -0.5535965),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.16309738, -1.4254227),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.12548447, -2.3450165),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.42720795, -3.2940025),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.9005356, -4.7381086),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.2407093, -5.979642),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.6705513, -7.8246765),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.9684868, -9.891959),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.1061554, -10.7800665),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.9684868, -9.891959),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.7016678, -7.7194395),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.5038376, -6.646309),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.1726856, -5.251708),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.78652, -3.4150124),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.41230965, -1.6557579),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.13915062, -0.0035247803),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.17607307, 1.5938435),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.4744377, 2.9322147),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.69019127, 4.0527534),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.8531399, 4.8133698),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.8196182, 4.304262),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.52225685, 2.247511),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.14685631, -0.009939194),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.17489243, -1.9666595),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.53014374, -3.5426178),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.1048241, -5.619791),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.1377544, -8.841771),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.2628708, -9.36459),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.392086, -9.904404),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.108448, -8.963358),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.9688301, -4.8158712),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.08290291, -1.016304),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.9319401, 1.2362213),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.4504871, 2.3791428),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.669178, 3.35709),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.826519, 4.367319),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.0441341, 5.5167885),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.1914616, 6.5819645),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.1968193, 7.2780533),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.6948795, 7.145916),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.4477005, 6.1132545),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.190548, 5.660097),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.84889984, 5.156679),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.61993027, 4.6525974),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.8442898, 5.4838524),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3658237, 6.6949005),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.7312374, 7.407051),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.9228935, 7.8886795),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.2138119, 8.304804),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.6987457, 8.61269),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-3.0530014, 8.236416),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.7162457, 7.165264),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.4734, 6.6514893),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.13089, 6.2682514),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.6329803, 4.806364),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3430347, 3.4069996),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.0786705, 1.5891151),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.79870415, -0.18291283),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.62112427, -1.2647095),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.38555908, -2.9134083),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.11146164, -5.485382),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.4045639, -6.9429636),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.9297371, -9.698961),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.3108349, -11.7476),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.2438431, -11.065624),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.47594643, -6.7840996),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.07725906, -4.824709),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.2768097, -3.246233),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.26797676, -3.7820358),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.4279518, -7.3280315),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.8414726, -9.5319805),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.7877121, -8.937327),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.26334763, -5.9900913),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.5587349, -1.7912216),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3029938, 1.2072468),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.9115753, 3.021925),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.352951, 4.342226),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.559641, 5.101284),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.82226, 5.9277496),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.9144096, 6.951586),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.732298, 7.571375),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.34173, 7.991808),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.921957, -0.2613945),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.1055527, -0.90182114),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.2434654, -1.624649),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.84895134, -0.4902401),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.93178177, -1.0209427),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.4274864, -2.7500954),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.6204758, -3.6650524),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.8040695, -4.305481),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.9146557, -5.174753),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.0709267, -5.961628),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.1174698, -6.8492603),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.2921028, -7.7001753),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.3749332, -8.230877),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.0717888, -6.9316616),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.0619602, -6.1721153),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4107895, -7.3889256),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.557663, -7.901266),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.512415, -8.468688),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4031181, -9.054466),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.3395061, -9.557844),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4031181, -9.054466),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4295807, -7.9379845),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.640499, -8.43197),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.6409302, -8.916986),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4407005, -10.152588),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4321632, -10.848095),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.5149975, -11.378795),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4057045, -11.964574),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.4061317, -12.449594),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.8937912, -12.596467),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.6371899, -12.184887),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.133812, -12.121275),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.4262714, -11.690905),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.360508, -9.769192),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.920311, -8.717186),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.6726723, -8.095118),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.53476334, -7.3722878),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.30548477, -6.8142624),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.048883438, -6.4026833),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.16203308, -5.9087),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.098423004, -5.405325),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.19360733, -4.489934),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.41262627, -3.8033972),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.6329403, -4.571908),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.9061794, -3.107458),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.57614136, -2.4397087),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.4010811, -1.103775),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.45529747, -0.3258686),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.37203407, 0.68985176),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.04040718, 1.4032841),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.8277073, 1.7320309),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.92717934, 0.3867035),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.86227226, -0.5649719),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3289318, -0.6294441),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.5586395, 0.4135971),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.6965523, 1.1364269),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.8434277, 1.6487694),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.9540157, 2.5180435),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.4309292, 3.6981354),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.5415173, 4.5674095),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.6521015, 5.4366837),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(18.816765, 5.492342),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(19.183088, 5.1815224),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(19.586138, 4.7426224),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(19.668974, 4.211916),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(19.879889, 3.7179375),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(20.090809, 3.2239532),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(20.237682, 2.7116127),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(20.476357, 1.8790588),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(20.898193, 0.8910904),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(21.439148, -0.27064133),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": true,
-"fuerza": 0.6,
-"pos": Vector2(0.8189697, 6.102129),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(1.4020691, 6.0156097),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(2.0518303, 5.9509926),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.0472641, 6.3725243),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.58672714, 6.225563),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.8235092, 6.7020473),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(0.35416794, 6.3869495),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-0.121738434, 6.2682495),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": true,
-"fuerza": 0.6,
-"pos": Vector2(-2.0815353, 5.923933),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.5520344, 6.546236),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.2821007, 6.9419327),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": true,
-"fuerza": 0.6,
-"pos": Vector2(-1.6177063, 4.9670067),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.5485191, 5.4602146),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.8009567, 6.593508),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.0553055, 6.5373783),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.4731522, 7.144268),
-"radio": 1.7,
-"tipo": 3
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.3866901, 7.1607094),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.8987217, 6.7825813),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.5741577, 6.2580223),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3704033, 5.7911034),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.2597542, 4.4566193),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.3894653, 3.4513378),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.8359833, 4.076952),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.5876923, 5.60857),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.7927666, 6.139454),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.7343025, 6.8448277),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-2.3546066, 7.143265),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.820116, 6.965605),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.2593803, 6.1394653),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.1175823, 5.6619396),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.4452744, 6.1984234),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-1.6096268, 7.124048),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-3.5141735, 6.960264),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-3.3646297, 6.6639137),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-3.6772842, 6.915905),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": false,
-"fuerza": 0.6,
-"pos": Vector2(-3.8801193, 6.865366),
-"radio": 1.7,
-"tipo": 0
-}, {
-"borrar": true,
-"fuerza": 0.6,
-"pos": Vector2(2.2051163, 12.2862015),
-"radio": 1.7,
-"tipo": 3
-}])
-cantidad_rocas_satelite = 8
-incluir_arboles = false
-incluir_cristales = false
-margen_borde = 2.0
-radio_despeje_centro = 1.8
 
 [node name="IslaVivo2_Desvio" parent="Islas" unique_id=1504499532 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.6150719, 0, 0.7884711, 0, 1, 0, -0.7884711, 0, -0.6150719, -29.710474, 1.3012636, 23.333431)
@@ -1856,12 +472,13 @@ opacidad_inactiva = 0.6
 preset = 0
 ancho = 4.0
 largo = 4.0
-profundidad_roca = 3.5
+profundidad_roca = 2.0
 irregularidad_contorno = 0.18
 segmentos_perimetro = 14
 anillos_roca = 5
 anillos_superficie = 2
 intensidad_variacion = 0.52
+cantidad_picos_rocosos = 4
 dispersion_picos = 0.30000000000000004
 generar_pasto = false
 variacion_superficie = 0.7
@@ -1882,14 +499,14 @@ opacidad_inactiva = 0.5
 preset = 0
 ancho = 4.0
 largo = 4.0
-profundidad_roca = 3.5
+profundidad_roca = 2.5
 irregularidad_contorno = 0.18
 segmentos_perimetro = 14
 anillos_roca = 5
 anillos_superficie = 2
 intensidad_variacion = 0.52
 semilla = 919417849
-dispersion_picos = 0.30000000000000004
+dispersion_picos = 0.4
 generar_pasto = false
 variacion_superficie = 0.7
 generar_faldon_pasto = true
@@ -1971,7 +588,7 @@ segmentos_perimetro = 32
 anillos_roca = 8
 anillos_superficie = 4
 intensidad_variacion = 0.32
-semilla = 2305389168
+semilla = 4226089438
 cantidad_picos_rocosos = 4
 dispersion_picos = 0.42
 variacion_superficie = 1.0
@@ -2590,15 +1207,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5059676, 3.2243621, -30.614
 
 [node name="Peligros" type="Node3D" parent="." unique_id=896449448]
 
-[node name="EnemigoEspectral1" parent="Peligros" unique_id=208018234 node_paths=PackedStringArray("plataforma_asignada") instance=ExtResource("9_33yto")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.204926, 0.91138566, 21.604038)
-radio_zona_peligro = 6.0
-plataforma_asignada = NodePath("../../Islas/IslaVivo1_Inicio")
-tiempo_anticipacion_ataque = 0.75
-altura_flotacion = 0.85
-cantidad_enemigos = 8
-tiempo_entre_spawns = 1.0
-
 [node name="Torbellino1" parent="Peligros" unique_id=117995187 instance=ExtResource("3_b8igg")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.645044, 2.1325407, 10.932262)
 se_mueve = true
@@ -2710,7 +1318,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3980384, 0, -62.513897)
 [node name="PastoArea" parent="." unique_id=1863511703 instance=ExtResource("17_pasto_area")]
 transform = Transform3D(0.9506353, 0, -0.31031018, 0, 1, 0, 0.31031018, 0, 0.9506353, 9.139502, 0, 1.6056328)
 material_override = SubResource("ShaderMaterial_btu23")
-custom_aabb = AABB(-49.990585, -0.69754016, -82.01143, 62.565666, 7.194276, 129.22577)
 multimesh = SubResource("MultiMesh_h141t")
 modo_distribucion = 0
 activar_pincel = true
@@ -2718,11 +1325,119 @@ radio_pincel = 0.7999999999999987
 densidad_pincel = 200
 pendiente_maxima = 41.0
 evitar_repintar = true
-archivo_datos_pasto = "res://scenes/levels/pasto_nivel_1___el_despertar_separado_datos.res"
-solo_pintar_en_objetos = Array[NodePath]([NodePath("../Islas/IslaVivo1_Inicio"), NodePath("../Islas/IslaVivo2_Desvio"), NodePath("../Islas/IslaVivo3_MonedaLateral"), NodePath("../Islas/IslaVivo4_Salto"), NodePath("../Islas/IslaVivo5_Boton"), NodePath("../Islas/IslaVivo6_Espiritual1"), NodePath("../Islas/IslaVivo7_Descanso"), NodePath("../Islas/IslaVivo8_Espiritual2"), NodePath("../Islas/IslaVivo9_Espiritual3"), NodePath("../Islas/IslaFantasma1_Inicio"), NodePath("../Islas/IslaFantasma2_Espiritual1"), NodePath("../Islas/IslaFantasma3_Espiritual2"), NodePath("../Islas/IslaFantasma4_Interruptor1"), NodePath("../Islas/IslaFantasma5_Espiritual3"), NodePath("../Islas/IslaFantasma6_Interruptor2"), NodePath("../Islas/IslaMeta_Montana")])
+solo_pintar_en_objetos = Array[NodePath]([NodePath(""), NodePath("../Islas/IslaVivo2_Desvio"), NodePath("../Islas/IslaVivo3_MonedaLateral"), NodePath("../Islas/IslaVivo4_Salto"), NodePath("../Islas/IslaVivo5_Boton"), NodePath("../Islas/IslaVivo6_Espiritual1"), NodePath("../Islas/IslaVivo7_Descanso"), NodePath("../Islas/IslaVivo8_Espiritual2"), NodePath("../Islas/IslaVivo9_Espiritual3"), NodePath("../Islas/IslaFantasma1_Inicio"), NodePath("../Islas/IslaFantasma2_Espiritual1"), NodePath("../Islas/IslaFantasma3_Espiritual2"), NodePath("../Islas/IslaFantasma4_Interruptor1"), NodePath("../Islas/IslaFantasma5_Espiritual3"), NodePath("../Islas/IslaFantasma6_Interruptor2"), NodePath("../Islas/IslaMeta_Montana")])
 cantidad_instancias = 20000
 alto_pasto = 0.25
 ancho_pasto = 0.30000000000000004
 briznas_por_manojo = 1
 material_fisico = SubResource("ShaderMaterial_btu23")
 material_espiritual = SubResource("ShaderMaterial_vdlxj")
+
+[node name="Torbellino" parent="." unique_id=561050931 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8715866, 5.5620127, 36.29187)
+se_mueve = true
+desplazamiento = Vector3(7, 0, 4)
+
+[node name="Torbellino2" parent="." unique_id=383960415 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.210093, 10.308409, 51.64433)
+
+[node name="IslaFlotante2" parent="." unique_id=1874747314 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.035325, 14.647307, 58.741142)
+preset = 0
+ancho = 4.5
+largo = 3.5
+profundidad_roca = 2.0
+irregularidad_contorno = 0.08
+segmentos_perimetro = 18
+anillos_roca = 5
+anillos_superficie = 2
+intensidad_variacion = 0.46
+semilla = 4124969231
+cantidad_picos_rocosos = 2
+dispersion_picos = 0.28
+generar_pasto = false
+variacion_superficie = 1.0
+longitud_faldon_pasto = 0.5
+vuelo_faldon_pasto = 0.3
+cantidad_rocas_satelite = 2
+margen_borde = 1.0
+radio_despeje_centro = 0.8
+
+[node name="IslaFlotante" parent="." unique_id=2020533492 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.200833, 10.408921, 44.291782)
+preset = 0
+ancho = 6.5
+largo = 5.5
+profundidad_roca = 2.5
+irregularidad_contorno = 0.08
+segmentos_perimetro = 18
+anillos_roca = 5
+anillos_superficie = 2
+intensidad_variacion = 0.46
+semilla = 311633733
+cantidad_picos_rocosos = 2
+dispersion_picos = 0.28
+generar_pasto = false
+variacion_superficie = 1.0
+longitud_faldon_pasto = 0.5
+vuelo_faldon_pasto = 0.3
+cantidad_rocas_satelite = 2
+margen_borde = 1.0
+radio_despeje_centro = 0.8
+
+[node name="IslaFlotante3" parent="." unique_id=1059929256 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.182346, 17.772877, 67.51429)
+preset = 0
+ancho = 11.0
+largo = 10.0
+profundidad_roca = 6.5
+irregularidad_contorno = 0.1
+semilla = 1320944994
+cantidad_picos_rocosos = 4
+dispersion_picos = 0.30000000000000004
+generar_pasto = false
+pasto_distancia = false
+cantidad_rocas_satelite = 6
+
+[node name="Cristales" parent="." unique_id=1386079124 instance=ExtResource("16_r2ia1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.046731, 17.767172, 63.66263)
+
+[node name="CristalesClusterTrio" parent="." unique_id=978920699 instance=ExtResource("24_cristal_trio")]
+transform = Transform3D(0.018184211, 0, -0.99983466, 0, 1, 0, 0.99983466, 0, 0.018184211, 15.643232, 17.82599, 68.263054)
+
+[node name="CristalesFormacionBaja" parent="." unique_id=1041133601 instance=ExtResource("25_cristal_baja")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.203494, 17.732912, 70.9685)
+
+[node name="IslaFlotante4" parent="." unique_id=1525998752 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.871849, 0.66654205, 37.472984)
+preset = 0
+ancho = 26.0
+largo = 49.5
+profundidad_roca = 14.5
+irregularidad_contorno = 0.48
+segmentos_perimetro = 32
+anillos_roca = 8
+anillos_superficie = 4
+intensidad_variacion = 0.48
+semilla = 917931203
+cantidad_picos_rocosos = 4
+dispersion_picos = 0.42
+variacion_superficie = 0.12
+longitud_faldon_pasto = 0.8
+vuelo_faldon_pasto = 0.48
+cantidad_rocas_satelite = 6
+margen_borde = 2.0
+radio_despeje_centro = 1.8
+
+[node name="IslasLejanas" parent="." unique_id=1346686661 instance=ExtResource("25_btu23")]
+transform = Transform3D(-0.99842674, 0, 0.05607151, 0, 1, 0, -0.05607151, 0, -0.99842674, -46.306618, -2.4734726, 25.671284)
+cantidad_islas = 35
+radio_minimo = 5.0
+radio_maximo = 242.0
+zona_exclusion_centro = Vector2(-50, -5)
+altura_minima = -9.0
+altura_maxima = 55.0
+escala_minima = 0.75
+escala_maxima = 2.55
+amplitud_flotacion = 1.05
+semilla = 2967901834
