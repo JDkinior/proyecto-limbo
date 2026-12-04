@@ -24,7 +24,7 @@
 [ext_resource type="PackedScene" path="res://scenes/components/peligros/plataforma_coliseo.tscn" id="24_im14f"]
 [ext_resource type="PackedScene" uid="uid://bgge3u86gubjn" path="res://scenes/components/peligros/boss_espectral.tscn" id="25_mufuf"]
 [ext_resource type="PackedScene" uid="uid://qwtd7jdl1qc7" path="res://scenes/entorno/estructuras/coliseo_boss.tscn" id="26_coliseo_escenario"]
-[ext_resource type="PackedScene" uid="uid://co65ictc7idvl" path="res://assets/modelos/entorno/estructuras/columna.glb" id="26_gvvpk"]
+[ext_resource type="PackedScene" path="res://assets/modelos/interactivos/puerta_roca.glb" id="27_puerta_roca_glb"]
 
 [sub_resource type="Sky" id="Sky_nivel"]
 sky_material = ExtResource("6_cielo_limbo")
@@ -38,9 +38,12 @@ ambient_light_energy = 1.12
 tonemap_mode = 2
 tonemap_exposure = 1.04
 glow_enabled = true
-glow_intensity = 0.65
-glow_strength = 0.85
+glow_intensity = 0.8
+glow_strength = 1.0
 glow_bloom = 0.12
+glow_blend_mode = 0
+glow_hdr_threshold = 0.95
+glow_hdr_scale = 1.2
 fog_enabled = true
 fog_light_color = Color(0.93, 0.76, 0.5, 1)
 fog_density = 0.0085
@@ -243,8 +246,13 @@ condicion_combinacion = 1
 disparadores_objetivo = [NodePath("../PalancaArena"), NodePath("../AuraArena")]
 
 [node name="PuertaSalidaColiseo" parent="Mecanismos" unique_id=902945604 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("15_puerta")]
-transform = Transform3D(1.6, 0, 0, 0, 0.9, 0, 0, 0, 1, 0, 3.5, -88.5)
+transform = Transform3D(1.85, 0, 0, 0, 0.9, 0, 0, 0, 1.2, 0, 3.5, -88.5)
 disparador_objetivo = NodePath("../../ColiseoBoss/BossEspectral")
+
+[node name="MeshInstance3D" parent="Mecanismos/PuertaSalidaColiseo" index="1"]
+visible = false
+
+[node name="ModeloPuertaRoca" parent="Mecanismos/PuertaSalidaColiseo" instance=ExtResource("27_puerta_roca_glb")]
 
 [node name="Peligros" type="Node3D" parent="." unique_id=1072182209]
 
@@ -260,7 +268,7 @@ disparador_objetivo = NodePath("../../Mecanismos/InterruptorAuraDespeje")
 distancia_desplazamiento = 8.0
 
 [node name="EnemigoCentinela" parent="Peligros" unique_id=947237915 node_paths=PackedStringArray("plataforma_asignada") instance=ExtResource("19_enemigo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.95, -48)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.954253, -48)
 radio_zona_peligro = 7.5
 plataforma_asignada = NodePath("../../Islas/Isla8_ArenaCentinela")
 cantidad_enemigos = 2
@@ -367,6 +375,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, -75.5)
 [node name="Arquitectura" type="Node3D" parent="ColiseoBoss" unique_id=1632630386]
 
 [node name="EscenarioColiseo" parent="ColiseoBoss/Arquitectura" unique_id=1688468420 instance=ExtResource("26_coliseo_escenario")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.005552292, 0.027025223, -0.010169983)
 
 [node name="PlataformasCombate" type="Node3D" parent="ColiseoBoss" unique_id=457614816]
 
@@ -418,5 +427,4 @@ cantidad_rocas_satelite = 2
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="columna" parent="." unique_id=489693479 instance=ExtResource("26_gvvpk")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.857482, 3.492971, -66.141975)
+[editable path="Mecanismos/PuertaSalidaColiseo"]

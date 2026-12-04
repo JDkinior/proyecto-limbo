@@ -25,6 +25,7 @@
 [ext_resource type="PackedScene" uid="uid://crystltrio01" path="res://scenes/entorno/cristales/cristales_cluster_trio.tscn" id="24_cristal_trio"]
 [ext_resource type="PackedScene" path="res://scenes/entorno/islas_lejanas.tscn" id="25_btu23"]
 [ext_resource type="PackedScene" uid="uid://crystflow01" path="res://scenes/entorno/cristales/cristales_formacion_baja.tscn" id="25_cristal_baja"]
+[ext_resource type="PackedScene" uid="uid://kgwv6h80464g" path="res://assets/modelos/entorno/estructuras/ruina_isla.glb" id="28_22mwp"]
 
 [sub_resource type="Sky" id="Sky_limbo"]
 sky_material = ExtResource("18_cielo_mat")
@@ -39,16 +40,18 @@ tonemap_mode = 2
 tonemap_exposure = 1.04
 tonemap_white = 1.12
 glow_enabled = true
-glow_intensity = 0.65
-glow_strength = 0.85
+glow_intensity = 0.8
 glow_bloom = 0.12
+glow_blend_mode = 0
+glow_hdr_threshold = 0.95
+glow_hdr_scale = 1.2
 fog_enabled = true
 fog_light_color = Color(0.96, 0.8, 0.48, 1)
 fog_density = 0.008
 fog_sky_affect = 0.35
 fog_height_density = 1.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_btu23"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_33yto"]
 render_priority = 2
 shader = ExtResource("19_b8igg")
 shader_parameter/color_base = Color(0.56, 0.34, 0.14, 1)
@@ -81,23 +84,26 @@ shader_parameter/habilitar_caida_borde = true
 shader_parameter/caida_borde_vertical = 0.34
 shader_parameter/empuje_borde_exterior = 0.16
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_33yto"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_h141t"]
 _surfaces = [{
 "aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
-"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+AAAAAAAAAACamVk/KVyPPpqZGT4pXI8+AAAAAClcjz4AAIA/KVyPPpqZWT8pXA8/AAAAAClcjz6amVk/KVwPP5qZGT4pXA8/AAAAAClcDz8AAIA/KVwPP5qZWT/NzEw/AAAAAClcDz+amVk/zcxMP5qZGT7NzEw/mpkZPs3MTD+amVk/zcxMPwAAAD8AAIA/"),
-"format": 34359738391,
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
+"format": 34359742487,
+"index_count": 21,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsACwAKAAwA"),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 21,
-"vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+YKU2vAAAAADbLBm+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09XjbCOzyHlj0l6gS+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9ooIWPTyHFj75wsq9EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9sq6RPVYKVz5yMGe9EjWhPVYKVz6Gcjk9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT")
+"vertex_count": 13,
+"vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tM=")
 }]
 
-[sub_resource type="MultiMesh" id="MultiMesh_h141t"]
+[sub_resource type="MultiMesh" id="MultiMesh_vdlxj"]
 transform_format = 1
 use_custom_data = true
-mesh = SubResource("ArrayMesh_33yto")
+custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.65424)
+mesh = SubResource("ArrayMesh_h141t")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_vdlxj"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_g1pch"]
 render_priority = 2
 shader = ExtResource("19_b8igg")
 shader_parameter/color_base = Color(0.02, 0.16, 0.36, 1)
@@ -152,17 +158,38 @@ directional_shadow_blend_splits = true
 directional_shadow_max_distance = 45.0
 
 [node name="Jugador" parent="." unique_id=1660849217 instance=ExtResource("2_jugador")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.251717, 1, 60.765514)
+transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -19.172266, 1.276948, 62.872158)
 
 [node name="Fantasma" parent="." unique_id=880578793 instance=ExtResource("3_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.425306, 18.282396, 67.79175)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.987074, 18.761597, 67.79175)
 
 [node name="Controles_Tactiles" parent="." unique_id=837700757 instance=ExtResource("4_ui")]
 
 [node name="Islas" type="Node3D" parent="." unique_id=1083847011]
 
+[node name="IslaVivo1_Inicio" parent="Islas" unique_id=1525998752 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -18.109827, 0.66654205, 39.149624)
+preset = 0
+ancho = 26.0
+largo = 49.5
+profundidad_roca = 14.5
+irregularidad_contorno = 0.48
+segmentos_perimetro = 32
+anillos_roca = 8
+anillos_superficie = 4
+intensidad_variacion = 0.48
+semilla = 917931203
+cantidad_picos_rocosos = 4
+dispersion_picos = 0.42
+variacion_superficie = 0.12
+longitud_faldon_pasto = 0.8
+vuelo_faldon_pasto = 0.48
+cantidad_rocas_satelite = 6
+margen_borde = 2.0
+radio_despeje_centro = 1.8
+
 [node name="IslaVivo2_Desvio" parent="Islas" unique_id=1504499532 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(-0.6150719, 0, 0.7884711, 0, 1, 0, -0.7884711, 0, -0.6150719, -29.710474, 1.3012636, 23.333431)
+transform = Transform3D(-0.4095037, 0, 0.9123086, 0, 1, 0, -0.9123086, 0, -0.4095037, -30.12355, 1.3012636, 21.643642)
 preset = 0
 ancho = 2.0
 largo = 2.0
@@ -184,7 +211,7 @@ margen_borde = 1.0
 radio_despeje_centro = 0.8
 
 [node name="IslaVivo3_MonedaLateral" parent="Islas" unique_id=762570022 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(-0.9985479, 0, 0.053871363, 0, 1, 0, -0.053871363, 0, -0.9985479, -32.794174, 2.6227148, 15.541754)
+transform = Transform3D(-0.95695776, 0, 0.2902275, 0, 1, 0, -0.2902275, 0, -0.95695776, -31.262056, 2.6227148, 13.341639)
 preset = 0
 ancho = 5.0
 largo = 5.0
@@ -203,7 +230,7 @@ margen_borde = 1.0
 radio_despeje_centro = 0.8
 
 [node name="IslaVivo4_Salto" parent="Islas" unique_id=1212818058 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(-0.88400203, 0, -0.4674831, 0, 1, 0, 0.4674831, 0, -0.88400203, -9.03509, 1.5046937, 6.650133)
+transform = Transform3D(-0.88400203, 0, -0.4674831, 0, 1, 0, 0.4674831, 0, -0.88400203, -11.471061, 1.5046937, 4.7554874)
 preset = 0
 ancho = 5.0
 largo = 5.0
@@ -222,7 +249,7 @@ margen_borde = 1.0
 radio_despeje_centro = 0.8
 
 [node name="IslaVivo5_Boton" parent="Islas" unique_id=737052312 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.96617234, 0, 0.25789732, 0, 1, 0, -0.25789732, 0, 0.96617234, -9.757652, 4.831658, -2.1963902)
+transform = Transform3D(0.96617234, 0, 0.25789732, 0, 1, 0, -0.25789732, 0, 0.96617234, -14.217125, 4.831658, -4.0545063)
 preset = 0
 ancho = 7.0
 largo = 7.0
@@ -286,7 +313,7 @@ margen_borde = 1.0
 radio_despeje_centro = 0.8
 
 [node name="IslaVivo8_Espiritual2" parent="Islas" unique_id=609649029 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
-transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -7.798962, 1.8002627, -27.763247)
+transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -9.432083, 1.8002627, -29.532461)
 collision_layer = 4
 collision_mask = 4
 tipo_comportamiento = 2
@@ -311,7 +338,7 @@ margen_borde = 1.0
 radio_despeje_centro = 0.8
 
 [node name="IslaVivo9_Espiritual3" parent="Islas" unique_id=700861603 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
-transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -16.0822, 1.8002627, -37.30623)
+transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -15.19759, 1.8002627, -37.30623)
 collision_layer = 4
 collision_mask = 4
 tipo_comportamiento = 2
@@ -335,8 +362,66 @@ vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="IslaFantasma1_Inicio" parent="Islas" unique_id=28966886 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.91710246, 0, 0.39865232, 0, 1, 0, -0.39865232, 0, 0.91710246, 6.6033564, 0, 22.797836)
+[node name="IslaFantasma1_Inicio" parent="Islas" unique_id=1059929256 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.744114, 17.772877, 67.51429)
+preset = 0
+ancho = 11.0
+largo = 10.0
+profundidad_roca = 6.5
+irregularidad_contorno = 0.1
+semilla = 1320944994
+cantidad_picos_rocosos = 4
+dispersion_picos = 0.30000000000000004
+generar_pasto = false
+pasto_distancia = false
+cantidad_rocas_satelite = 6
+
+[node name="IslaFantasma2_Descenso1" parent="Islas" unique_id=1874747314 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.597092, 14.647307, 58.741142)
+preset = 0
+ancho = 4.5
+largo = 3.5
+profundidad_roca = 2.0
+irregularidad_contorno = 0.08
+segmentos_perimetro = 18
+anillos_roca = 5
+anillos_superficie = 2
+intensidad_variacion = 0.46
+semilla = 4124969231
+cantidad_picos_rocosos = 2
+dispersion_picos = 0.28
+generar_pasto = false
+variacion_superficie = 1.0
+longitud_faldon_pasto = 0.5
+vuelo_faldon_pasto = 0.3
+cantidad_rocas_satelite = 2
+margen_borde = 1.0
+radio_despeje_centro = 0.8
+
+[node name="IslaFantasma3_Descenso2" parent="Islas" unique_id=2020533492 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.7626, 10.408921, 44.291782)
+preset = 0
+ancho = 6.5
+largo = 5.5
+profundidad_roca = 2.5
+irregularidad_contorno = 0.08
+segmentos_perimetro = 18
+anillos_roca = 5
+anillos_superficie = 2
+intensidad_variacion = 0.46
+semilla = 311633733
+cantidad_picos_rocosos = 2
+dispersion_picos = 0.28
+generar_pasto = false
+variacion_superficie = 1.0
+longitud_faldon_pasto = 0.5
+vuelo_faldon_pasto = 0.3
+cantidad_rocas_satelite = 2
+margen_borde = 1.0
+radio_despeje_centro = 0.8
+
+[node name="IslaFantasma4_Pradera" parent="Islas" unique_id=28966886 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.91710246, 0, 0.39865232, 0, 1, 0, -0.39865232, 0, 0.91710246, 12.97432, 0, 22.797836)
 preset = 0
 ancho = 15.5
 largo = 14.5
@@ -462,8 +547,8 @@ deformaciones_escultura = Array[Dictionary]([{
 "radio": 3.5
 }])
 
-[node name="IslaFantasma2_Espiritual1" parent="Islas" unique_id=1921573475 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 8.057156, 2.221201, 6.7860317)
+[node name="IslaFantasma5_Espiritual1" parent="Islas" unique_id=1921573475 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 12.391792, 2.221201, 7.1831894)
 collision_layer = 4
 collision_mask = 4
 tipo_comportamiento = 2
@@ -489,8 +574,8 @@ estilo_montana = 0
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="IslaFantasma3_Espiritual2" parent="Islas" unique_id=1108238957 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 8.057156, 5.2362347, -0.92137754)
+[node name="IslaFantasma6_Espiritual2" parent="Islas" unique_id=1108238957 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 9.642242, 5.2362347, -0.92137754)
 collision_layer = 4
 collision_mask = 4
 tipo_comportamiento = 2
@@ -516,8 +601,8 @@ estilo_montana = 0
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="IslaFantasma4_Interruptor1" parent="Islas" unique_id=1230567480 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 7.580636, 1.7193696, -13.125851)
+[node name="IslaFantasma7_Interruptor1" parent="Islas" unique_id=1230567480 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 7.713025, 1.7193696, -14.317327)
 preset = 0
 ancho = 5.5
 largo = 5.5
@@ -535,8 +620,8 @@ vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="IslaFantasma5_Espiritual3" parent="Islas" unique_id=1972329482 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 12.589271, -1.4540732, -23.078794)
+[node name="IslaFantasma8_Espiritual3" parent="Islas" unique_id=1972329482 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 11.629874, -1.4540732, -23.078794)
 collision_layer = 4
 collision_mask = 4
 tipo_comportamiento = 2
@@ -558,8 +643,8 @@ vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
 
-[node name="IslaFantasma6_Interruptor2" parent="Islas" unique_id=575622633 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 4.6757393, 3.4638996, -30.615028)
+[node name="IslaFantasma9_Interruptor2" parent="Islas" unique_id=575622633 instance=ExtResource("22_qh0qo")]
+transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 4.6757393, 3.4638996, -31.335466)
 preset = 0
 ancho = 5.5
 largo = 5.5
@@ -1197,28 +1282,36 @@ radio_despeje_centro = 2.4
 [node name="Mecanismos" type="Node3D" parent="." unique_id=262988224]
 
 [node name="BotonPresion1" parent="Mecanismos" unique_id=2060207190 instance=ExtResource("5_boton")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.656605, 5.384995, -1.8988495)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.116077, 5.384995, -3.7569656)
 
 [node name="InterruptorAura1" parent="Mecanismos" unique_id=491294744 instance=ExtResource("6_interruptor")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.7, -13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.132389, 1.7, -14.191476)
 
 [node name="InterruptorAura2" parent="Mecanismos" unique_id=1386668463 instance=ExtResource("6_interruptor")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5059676, 3.2243621, -30.614365)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5059676, 3.2243621, -31.334803)
 
 [node name="Peligros" type="Node3D" parent="." unique_id=896449448]
 
-[node name="Torbellino1" parent="Peligros" unique_id=117995187 instance=ExtResource("3_b8igg")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.645044, 2.1325407, 10.932262)
+[node name="Torbellino1_Descenso1" parent="Peligros" unique_id=383960415 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.77186, 10.308409, 51.64433)
+
+[node name="Torbellino2_Descenso2" parent="Peligros" unique_id=561050931 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.433353, 5.5620127, 36.29187)
+se_mueve = true
+desplazamiento = Vector3(7, 0, 4)
+
+[node name="Torbellino3_Patrulla1" parent="Peligros" unique_id=117995187 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.791906, 2.1325407, 11.726578)
 se_mueve = true
 desplazamiento = Vector3(-9, 0, 0)
 
-[node name="Torbellino2" parent="Peligros" unique_id=284910291 instance=ExtResource("3_b8igg")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6015902, 4.116784, 3.382658)
+[node name="Torbellino4_Patrulla2" parent="Peligros" unique_id=284910291 instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.531781, 4.116784, 3.6142807)
 se_mueve = true
 desplazamiento = Vector3(9, 0, 0)
 
-[node name="Torbellino3_Puerta" parent="Peligros" unique_id=1421159694 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("3_b8igg")]
-transform = Transform3D(1, 0, 0, 0, 2.9164808, 0, 0, 0, 1, 8, 4.32148, -5.959622)
+[node name="Torbellino5_Puerta" parent="Peligros" unique_id=1421159694 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("3_b8igg")]
+transform = Transform3D(1, 0, 0, 0, 2.9164808, 0, 0, 0, 1, 9.919594, 4.32148, -7.4158683)
 desplazamiento = Vector3(8, 0, 0)
 velocidad_movimiento = 6.0
 tiempo_espera_extremos = 0.1
@@ -1227,209 +1320,112 @@ disparador_objetivo = NodePath("../../Mecanismos/BotonPresion1")
 [node name="Coleccionables" type="Node3D" parent="." unique_id=720165543]
 
 [node name="MonedaVivo1" parent="Coleccionables" unique_id=935568042 instance=ExtResource("8_moneda_vivo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.754547, 1.2, 14.17128)
+transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -11.472989, 1.2, 16.785141)
 
 [node name="MonedaVivo2" parent="Coleccionables" unique_id=148956923 instance=ExtResource("8_moneda_vivo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.196907, 2.7633646, 7.0112953)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.632877, 2.7633646, 5.1166496)
 
 [node name="MonedaVivo3" parent="Coleccionables" unique_id=1064851329 instance=ExtResource("8_moneda_vivo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6279335, 6.9076486, -2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.087406, 6.9076486, -3.8581161)
 
 [node name="MonedaVivo4" parent="Coleccionables" unique_id=2137979987 instance=ExtResource("8_moneda_vivo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 4.284584, -11)
 
 [node name="MonedaVivo5" parent="Coleccionables" unique_id=1921210106 instance=ExtResource("8_moneda_vivo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32.9197, 3.6419044, 15.699484)
+transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -31.421547, 3.6419044, 13.464919)
 
 [node name="MonedaFantasma1" parent="Coleccionables" unique_id=418483056 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.2, 18.401814)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.370964, 1.2, 18.401814)
 
 [node name="MonedaFantasma2" parent="Coleccionables" unique_id=1302292864 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3.5789642, 6.70671)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.334637, 3.5789642, 7.1038675)
 
 [node name="MonedaFantasma3" parent="Coleccionables" unique_id=1271059066 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 5.9523945, -0.92764914)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.585087, 5.9523945, -0.92764914)
 
 [node name="MonedaFantasma4" parent="Coleccionables" unique_id=2090390890 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3.6386592, -13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.132389, 3.6386592, -14.191476)
 
 [node name="MonedaFantasma5" parent="Coleccionables" unique_id=642708094 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.648987, 0.28124905, -23.165058)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.68959, 0.28124905, -23.165058)
 
 [node name="MonedaFantasma6" parent="Coleccionables" unique_id=759326780 instance=ExtResource("9_moneda_fantasma")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.631797, 5.2630367, -30.751972)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.631797, 5.2630367, -31.47241)
 
 [node name="Decoraciones" type="Node3D" parent="." unique_id=1083847012]
 
-[node name="Farol1" parent="Decoraciones" unique_id=193381668 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.89095795, 0, -0.4540859, 0, 1, 0, 0.4540859, 0, 0.89095795, -18.172667, 0.4983313, 28.118456)
+[node name="Estructuras" type="Node3D" parent="Decoraciones" unique_id=1083847101]
 
-[node name="Farol2" parent="Decoraciones" unique_id=535821072 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.95333654, -0.16092584, 0.25544575, 0.1554424, 0.9869665, 0.041650668, -0.25881907, 0, 0.96592593, -9.219687, 1.4144793, 25.651306)
+[node name="RuinaIslaInicioFantasma" parent="Decoraciones/Estructuras" unique_id=1923179377 instance=ExtResource("28_22mwp")]
+transform = Transform3D(-0.999703, 0, 0.024369001, 0, 1, 0, -0.024369001, 0, -0.999703, 27.840843, 17.704824, 67.43788)
 
-[node name="Farol3" parent="Decoraciones" unique_id=1573612018 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, -17.486172, 1.157411, 21.199188)
+[node name="Faroles" type="Node3D" parent="Decoraciones" unique_id=1083847102]
 
-[node name="Farol4" parent="Decoraciones" unique_id=467421392 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.99327093, -0.10140823, 0.05594136, 0.10124779, 0.9948449, 0.00570231, -0.056231234, 0, 0.99841785, -10.485453, 1.0234628, 15.961033)
+[node name="Farol1" parent="Decoraciones/Faroles" unique_id=193381668 instance=ExtResource("16_0m24d")]
+transform = Transform3D(0.7571135, 0, -0.65328336, 0, 1, 0, 0.65328336, 0, 0.7571135, -20.058046, 0.4983313, 29.039795)
 
-[node name="Farol5" parent="Decoraciones" unique_id=967621521 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, -10.824155, 1.934897, 6.3183093)
+[node name="Farol2" parent="Decoraciones/Faroles" unique_id=535821072 instance=ExtResource("16_0m24d")]
+transform = Transform3D(0.9875479, -0.15629166, 0.017954513, 0.15544242, 0.9869665, 0.04165068, -0.024230152, -0.03834114, 0.9989709, -10.775079, 1.4144793, 28.77677)
 
-[node name="Cristal1_FormacionBaja" parent="Decoraciones" unique_id=-1236676254 instance=ExtResource("25_cristal_baja")]
-transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 1.6568184, 0.008701205, 24.84123)
+[node name="Farol3" parent="Decoraciones/Faroles" unique_id=1573612018 instance=ExtResource("16_0m24d")]
+transform = Transform3D(0.87644565, 0, -0.48150104, 0, 1, 0, 0.48150104, 0, 0.87644565, -17.74278, 1.157411, 22.483341)
 
-[node name="Cristal2_Individual" parent="Decoraciones" unique_id=-1236676255 instance=ExtResource("23_cristal_indiv")]
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 12.819997, 0.5939934, 22.644684)
+[node name="Farol4" parent="Decoraciones/Faroles" unique_id=467421392 instance=ExtResource("16_0m24d")]
+transform = Transform3D(0.978065, -0.09848797, -0.18354607, 0.10124779, 0.9948449, 0.00570231, 0.18203828, -0.02416086, 0.9829946, -9.695652, 1.0234628, 19.063972)
 
-[node name="Cristal3_Trio" parent="Decoraciones" unique_id=2084611063 instance=ExtResource("24_cristal_trio")]
-transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 13, 0.66425073, 18.778988)
+[node name="Farol5" parent="Decoraciones/Faroles" unique_id=967621521 instance=ExtResource("16_0m24d")]
+transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, -13.260125, 1.934897, 4.4236636)
 
-[node name="Cristal4_Cluster" parent="Decoraciones" unique_id=1793408612 instance=ExtResource("16_r2ia1")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 4, 1, 17.778988)
+[node name="Cristales" type="Node3D" parent="Decoraciones" unique_id=1083847103]
+
+[node name="Cristal1_InicioCluster" parent="Decoraciones/Cristales" unique_id=1386079124 instance=ExtResource("16_r2ia1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.608498, 17.767172, 63.66263)
+
+[node name="Cristal2_InicioTrio" parent="Decoraciones/Cristales" unique_id=978920699 instance=ExtResource("24_cristal_trio")]
+transform = Transform3D(0.8867754, 0, -0.46220073, 0, 1, 0, 0.46220073, 0, 0.8867754, 32.025383, 17.82599, 65.52253)
+
+[node name="Cristal3_InicioFormacionBaja" parent="Decoraciones/Cristales" unique_id=1041133601 instance=ExtResource("25_cristal_baja")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.233242, 17.732912, 69.44791)
+
+[node name="Cristal4_FormacionBaja" parent="Decoraciones/Cristales" unique_id=-1236676254 instance=ExtResource("25_cristal_baja")]
+transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 8.027782, 0.008701205, 24.84123)
+
+[node name="Cristal5_Individual" parent="Decoraciones/Cristales" unique_id=-1236676255 instance=ExtResource("23_cristal_indiv")]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 19.19096, 0.5939934, 22.644684)
+
+[node name="Cristal6_Trio" parent="Decoraciones/Cristales" unique_id=2084611063 instance=ExtResource("24_cristal_trio")]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 19.370964, 0.66425073, 18.778988)
+
+[node name="Cristal7_Cluster" parent="Decoraciones/Cristales" unique_id=1793408612 instance=ExtResource("16_r2ia1")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 10.370964, 1, 17.778988)
 script = null
 
-[node name="Arbol1" parent="Decoraciones" unique_id=780048475 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(0.7606279, 0, 0.64918816, 0, 1, 0, -0.64918816, 0, 0.7606279, -17.994564, -0.015048742, 34.99108)
+[node name="Arboles" type="Node3D" parent="Decoraciones" unique_id=1083847104]
 
-[node name="Arbol2" parent="Decoraciones" unique_id=962204028 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(-0.62248534, 0, -0.9069245, 0, 1.1, 0, 0.9069245, 0, -0.62248534, -9.051935, 0.09794569, 33.290108)
+[node name="Arbol1" parent="Decoraciones/Arboles" unique_id=780048475 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.89339554, 0, 0.44927126, 0, 1, 0, -0.44927126, 0, 0.89339554, -21.5225, -0.015048742, 35.756943)
 
-[node name="Arbol3" parent="Decoraciones" unique_id=762732136 instance=ExtResource("20_l6yfi")]
-transform = Transform3D(0.8316468, 0, 0.55530506, 0, 1, 0, -0.55530506, 0, 0.8316468, -19.544125, 0.12170839, 27.06633)
+[node name="Arbol2" parent="Decoraciones/Arboles" unique_id=962204028 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(-0.8206376, 0, -0.7324985, 0, 1.1, 0, 0.7324985, 0, -0.8206376, -12.432128, 0.09794569, 36.235565)
 
-[node name="Arbol4" parent="Decoraciones" unique_id=1351562283 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(0.7387715, 0, 0.67395604, 0, 1, 0, -0.67395604, 0, 0.7387715, -7.576876, 1.377356, 23.996744)
+[node name="Arbol3" parent="Decoraciones/Arboles" unique_id=762732136 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.94000125, 0, 0.34117126, 0, 1, 0, -0.34117126, 0, 0.94000125, -21.139338, 0.12170839, 27.691212)
 
-[node name="Arbol5" parent="Decoraciones" unique_id=250460251 instance=ExtResource("21_l6yfi")]
-transform = Transform3D(0.68684417, 0, 0.98399454, 0, 1.2, 0, -0.98399454, 0, 0.68684417, -18.265835, 0.841115, 19.807423)
+[node name="Arbol4" parent="Decoraciones/Arboles" unique_id=1351562283 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.87806946, 0, 0.47853333, 0, 1, 0, -0.47853333, 0, 0.87806946, -8.78537, 1.377356, 27.561258)
 
-[node name="Arbol6" parent="Decoraciones" unique_id=2081343474 instance=ExtResource("21_eo0eg")]
-transform = Transform3D(1.2053837, 0, -0.48687786, 0, 1.3, 0, 0.48687786, 0, 1.2053837, -9.73756, 0.27947593, 14.454281)
+[node name="Arbol5" parent="Decoraciones/Arboles" unique_id=250460251 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(0.90150523, 0, 0.7920155, 0, 1.1999999, 0, -0.7920155, 0, 0.90150523, -18.1684, 0.841115, 20.945896)
 
-[node name="Arbol7" parent="Decoraciones" unique_id=1544037306 instance=ExtResource("20_l6yfi")]
-transform = Transform3D(1.1970356, 0, 0.5070562, 0, 1.3, 0, -0.5070562, 0, 1.1970356, -11.313765, 4.677419, -3.4504228)
+[node name="Arbol6" parent="Decoraciones/Arboles" unique_id=2081343474 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(1.054672, 0, -0.7600442, 0, 1.3, 0, 0.7600442, 0, 1.054672, -8.610309, 0.27947593, 17.7788)
 
-[node name="ZonaReunionFinal" type="Node3D" parent="." unique_id=822277863]
+[node name="Arbol7" parent="Decoraciones/Arboles" unique_id=1544037306 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(1.1970356, 0, 0.5070562, 0, 1.3, 0, -0.5070562, 0, 1.1970356, -15.773237, 4.677419, -5.308539)
 
-[node name="Goal" parent="ZonaReunionFinal" unique_id=1234241907 instance=ExtResource("11_goal")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3980384, 0, -62.513897)
+[node name="Fondo" type="Node3D" parent="Decoraciones" unique_id=1083847105]
 
-[node name="PastoArea" parent="." unique_id=1863511703 instance=ExtResource("17_pasto_area")]
-transform = Transform3D(0.9506353, 0, -0.31031018, 0, 1, 0, 0.31031018, 0, 0.9506353, 9.139502, 0, 1.6056328)
-material_override = SubResource("ShaderMaterial_btu23")
-multimesh = SubResource("MultiMesh_h141t")
-modo_distribucion = 0
-activar_pincel = true
-radio_pincel = 0.7999999999999987
-densidad_pincel = 200
-pendiente_maxima = 41.0
-evitar_repintar = true
-solo_pintar_en_objetos = Array[NodePath]([NodePath(""), NodePath("../Islas/IslaVivo2_Desvio"), NodePath("../Islas/IslaVivo3_MonedaLateral"), NodePath("../Islas/IslaVivo4_Salto"), NodePath("../Islas/IslaVivo5_Boton"), NodePath("../Islas/IslaVivo6_Espiritual1"), NodePath("../Islas/IslaVivo7_Descanso"), NodePath("../Islas/IslaVivo8_Espiritual2"), NodePath("../Islas/IslaVivo9_Espiritual3"), NodePath("../Islas/IslaFantasma1_Inicio"), NodePath("../Islas/IslaFantasma2_Espiritual1"), NodePath("../Islas/IslaFantasma3_Espiritual2"), NodePath("../Islas/IslaFantasma4_Interruptor1"), NodePath("../Islas/IslaFantasma5_Espiritual3"), NodePath("../Islas/IslaFantasma6_Interruptor2"), NodePath("../Islas/IslaMeta_Montana")])
-cantidad_instancias = 20000
-alto_pasto = 0.25
-ancho_pasto = 0.30000000000000004
-briznas_por_manojo = 1
-material_fisico = SubResource("ShaderMaterial_btu23")
-material_espiritual = SubResource("ShaderMaterial_vdlxj")
-
-[node name="Torbellino" parent="." unique_id=561050931 instance=ExtResource("3_b8igg")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8715866, 5.5620127, 36.29187)
-se_mueve = true
-desplazamiento = Vector3(7, 0, 4)
-
-[node name="Torbellino2" parent="." unique_id=383960415 instance=ExtResource("3_b8igg")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.210093, 10.308409, 51.64433)
-
-[node name="IslaFlotante2" parent="." unique_id=1874747314 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.035325, 14.647307, 58.741142)
-preset = 0
-ancho = 4.5
-largo = 3.5
-profundidad_roca = 2.0
-irregularidad_contorno = 0.08
-segmentos_perimetro = 18
-anillos_roca = 5
-anillos_superficie = 2
-intensidad_variacion = 0.46
-semilla = 4124969231
-cantidad_picos_rocosos = 2
-dispersion_picos = 0.28
-generar_pasto = false
-variacion_superficie = 1.0
-longitud_faldon_pasto = 0.5
-vuelo_faldon_pasto = 0.3
-cantidad_rocas_satelite = 2
-margen_borde = 1.0
-radio_despeje_centro = 0.8
-
-[node name="IslaFlotante" parent="." unique_id=2020533492 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.200833, 10.408921, 44.291782)
-preset = 0
-ancho = 6.5
-largo = 5.5
-profundidad_roca = 2.5
-irregularidad_contorno = 0.08
-segmentos_perimetro = 18
-anillos_roca = 5
-anillos_superficie = 2
-intensidad_variacion = 0.46
-semilla = 311633733
-cantidad_picos_rocosos = 2
-dispersion_picos = 0.28
-generar_pasto = false
-variacion_superficie = 1.0
-longitud_faldon_pasto = 0.5
-vuelo_faldon_pasto = 0.3
-cantidad_rocas_satelite = 2
-margen_borde = 1.0
-radio_despeje_centro = 0.8
-
-[node name="IslaFlotante3" parent="." unique_id=1059929256 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.182346, 17.772877, 67.51429)
-preset = 0
-ancho = 11.0
-largo = 10.0
-profundidad_roca = 6.5
-irregularidad_contorno = 0.1
-semilla = 1320944994
-cantidad_picos_rocosos = 4
-dispersion_picos = 0.30000000000000004
-generar_pasto = false
-pasto_distancia = false
-cantidad_rocas_satelite = 6
-
-[node name="Cristales" parent="." unique_id=1386079124 instance=ExtResource("16_r2ia1")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.046731, 17.767172, 63.66263)
-
-[node name="CristalesClusterTrio" parent="." unique_id=978920699 instance=ExtResource("24_cristal_trio")]
-transform = Transform3D(0.018184211, 0, -0.99983466, 0, 1, 0, 0.99983466, 0, 0.018184211, 15.643232, 17.82599, 68.263054)
-
-[node name="CristalesFormacionBaja" parent="." unique_id=1041133601 instance=ExtResource("25_cristal_baja")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.203494, 17.732912, 70.9685)
-
-[node name="IslaFlotante4" parent="." unique_id=1525998752 instance=ExtResource("22_qh0qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.871849, 0.66654205, 37.472984)
-preset = 0
-ancho = 26.0
-largo = 49.5
-profundidad_roca = 14.5
-irregularidad_contorno = 0.48
-segmentos_perimetro = 32
-anillos_roca = 8
-anillos_superficie = 4
-intensidad_variacion = 0.48
-semilla = 917931203
-cantidad_picos_rocosos = 4
-dispersion_picos = 0.42
-variacion_superficie = 0.12
-longitud_faldon_pasto = 0.8
-vuelo_faldon_pasto = 0.48
-cantidad_rocas_satelite = 6
-margen_borde = 2.0
-radio_despeje_centro = 1.8
-
-[node name="IslasLejanas" parent="." unique_id=1346686661 instance=ExtResource("25_btu23")]
+[node name="IslasLejanas" parent="Decoraciones/Fondo" unique_id=1346686661 instance=ExtResource("25_btu23")]
 transform = Transform3D(-0.99842674, 0, 0.05607151, 0, 1, 0, -0.05607151, 0, -0.99842674, -46.306618, -2.4734726, 25.671284)
 cantidad_islas = 35
 radio_minimo = 5.0
@@ -1441,3 +1437,22 @@ escala_minima = 0.75
 escala_maxima = 2.55
 amplitud_flotacion = 1.05
 semilla = 2967901834
+
+[node name="ZonaReunionFinal" type="Node3D" parent="." unique_id=822277863]
+
+[node name="Goal" parent="ZonaReunionFinal" unique_id=1234241907 instance=ExtResource("11_goal")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3980384, 0, -62.513897)
+
+[node name="PastoArea" parent="." unique_id=1863511703 instance=ExtResource("17_pasto_area")]
+transform = Transform3D(0.9506353, 0, -0.31031018, 0, 1, 0, 0.31031018, 0, 0.9506353, 9.139502, 0, 1.6056328)
+material_override = SubResource("ShaderMaterial_33yto")
+custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.65424)
+visibility_range_end_margin = 4.0
+multimesh = SubResource("MultiMesh_vdlxj")
+activar_pincel = true
+densidad_pincel = 100
+archivo_datos_pasto = "res://scenes/levels/pasto_nivel_1___el_despertar_separado_datos.res"
+solo_pintar_en_objetos = Array[NodePath]([NodePath("../Islas/IslaVivo1_Inicio"), NodePath("../Islas/IslaVivo2_Desvio"), NodePath("../Islas/IslaVivo3_MonedaLateral"), NodePath("../Islas/IslaVivo4_Salto"), NodePath("../Islas/IslaVivo5_Boton"), NodePath("../Islas/IslaVivo6_Espiritual1"), NodePath("../Islas/IslaVivo7_Descanso"), NodePath("../Islas/IslaVivo8_Espiritual2"), NodePath("../Islas/IslaVivo9_Espiritual3"), NodePath("../Islas/IslaFantasma1_Inicio"), NodePath("../Islas/IslaFantasma2_Descenso1"), NodePath("../Islas/IslaFantasma3_Descenso2"), NodePath("../Islas/IslaFantasma4_Pradera"), NodePath("../Islas/IslaFantasma5_Espiritual1"), NodePath("../Islas/IslaFantasma6_Espiritual2"), NodePath("../Islas/IslaFantasma7_Interruptor1"), NodePath("../Islas/IslaFantasma8_Espiritual3"), NodePath("../Islas/IslaFantasma9_Interruptor2"), NodePath("../Islas/IslaMeta_Montana")])
+cantidad_instancias = 20000
+material_fisico = SubResource("ShaderMaterial_33yto")
+material_espiritual = SubResource("ShaderMaterial_g1pch")
