@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.27` (Build Code `28`)  
+**Versión Actual:** `1.0.28` (Build Code `29`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 1 de Diciembre de 2026  
+**Última Actualización:** 3 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,21 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.28 (3 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Sistema de Vegetación, Pincel de Pasto y Shaders Arbóreos (`generador_pasto.gd`, `pasto_estilizado.gdshader`, `plugin.gd`)**:
+    *   Mejoras en la generación, edición y almacenamiento de datos de pasto (`recurso_datos_pasto.gd`, `pasto_area.tscn`) y herramientas del plugin `pincel-pasto`.
+    *   Nuevos shaders para árboles y hojas (`tronco_estilizado.gdshader`, `hoja_particula.gdshader`), junto con ajustes en `follaje_viento.gdshader` y materiales (`m_arbol_tronco.tres`, `m_follaje_base.tres`, `m_follaje_hojas.tres`, `m_hojas_particula.tres`).
+*   **Jefe Espectral, Coliseo y Red (`boss_espectral.gd`, `plataforma_coliseo.gd`, `coliseo_boss.gd`, `red_manager.gd`)**:
+    *   Evolución de la lógica de combate del Jefe Espectral, plataformas del coliseo y ampliación de `test_boss_espectral.gd`.
+    *   Nuevo script `coliseo_boss.gd`, ajustes en `controlador_entorno_visual.gd` y mejoras en `red_manager.gd`.
+*   **Modelos 3D, Fuentes Blender y Escenas de Entorno (`assets/modelos/`, `scenes/entorno/`)**:
+    *   Actualización y exportación de modelos `.glb` (árboles de otoño, caminos de rocas, rocas colosales/medianas, faroles, pilares, columnas, `coliseo_boss.glb`, `ruina_isla.glb`, `puerta_roca.glb`) y sus archivos fuente `.blend`.
+    *   Actualización de escenas modulares de caminos, rocas y estructuras en `scenes/entorno/`.
+*   **Actualización Integral de Niveles (`scenes/levels/`)**:
+    *   Sincronización de escenas desde `Nivel 1 _ El Despertar Separado.tscn` hasta `nivel_12_el_encuentro_en_el_limbo.tscn`, `plantilla_nivel.tscn`, `prueba_generador_islas.tscn` y `pasto_nivel_1___el_despertar_separado_datos.res`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.27 (1 de Diciembre de 2026)
 
