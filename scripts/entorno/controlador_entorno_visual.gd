@@ -18,27 +18,47 @@ const ENTORNO_FANTASMA = preload("res://assets/materiales/entorno/entorno_fantas
 		previsualizar_reino_espiritual = valor
 		if Engine.is_editor_hint():
 			_actualizar_previsualizacion()
+## Suaviza el bloom aditivo únicamente en el viewport del editor para evitar sobreexposición.
+@export var suavizar_bloom_en_editor: bool = true:
+	set(valor):
+		suavizar_bloom_en_editor = valor
+		if Engine.is_editor_hint():
+			_actualizar_previsualizacion()
 
 @export_group("Recursos del Nivel")
 ## Entorno asignado al Reino Vivo para este nivel. Si no se asigna, toma el actual.
 @export var entorno_vivo: Environment = null:
 	set(valor):
 		entorno_vivo = valor
+		_entorno_editor_vivo = null
 		if Engine.is_editor_hint() and not previsualizar_reino_espiritual and entorno_vivo != null:
-			environment = entorno_vivo
+			_actualizar_previsualizacion()
+
+var _entorno_editor_vivo: Environment = null
 
 func _ready() -> void:
 	_asegurar_entorno_vivo()
 	
-	if not Engine.is_editor_hint():
+	if Engine.is_editor_hint():
+		_actualizar_previsualizacion()
+	else:
 		# En runtime siempre arrancar de forma segura con el Reino Vivo
 		previsualizar_reino_espiritual = false
 		_restaurar_reino_vivo()
 		_conmutar_pasto(false)
 		_conmutar_islas(false)
 
+func _notification(what: int) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if what == NOTIFICATION_EDITOR_PRE_SAVE:
+		if not previsualizar_reino_espiritual and is_instance_valid(entorno_vivo):
+			environment = entorno_vivo
+	elif what == NOTIFICATION_EDITOR_POST_SAVE:
+		_actualizar_previsualizacion()
+
 func _asegurar_entorno_vivo() -> void:
-	if entorno_vivo == null and environment != null and environment != ENTORNO_FANTASMA:
+	if entorno_vivo == null and environment != null and environment != ENTORNO_FANTASMA and environment != _entorno_editor_vivo:
 		entorno_vivo = environment
 
 func _actualizar_previsualizacion() -> void:
@@ -49,9 +69,27 @@ func _actualizar_previsualizacion() -> void:
 		_conmutar_pasto(true)
 		_conmutar_islas(true)
 	else:
-		_restaurar_reino_vivo()
+		if Engine.is_editor_hint() and suavizar_bloom_en_editor:
+			_aplicar_entorno_editor_vivo()
+		else:
+			_restaurar_reino_vivo()
 		_conmutar_pasto(false)
 		_conmutar_islas(false)
+
+func _aplicar_entorno_editor_vivo() -> void:
+	if not is_instance_valid(entorno_vivo):
+		return
+	if _entorno_editor_vivo == null:
+		_entorno_editor_vivo = entorno_vivo.duplicate() as Environment
+		if _entorno_editor_vivo == null:
+			return
+		_entorno_editor_vivo.glow_bloom = 0.0
+		_entorno_editor_vivo.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		_entorno_editor_vivo.glow_intensity = 0.65
+		_entorno_editor_vivo.glow_strength = 0.85
+		_entorno_editor_vivo.glow_hdr_threshold = 1.05
+		_entorno_editor_vivo.glow_hdr_scale = 2.0
+	environment = _entorno_editor_vivo
 
 func _restaurar_reino_vivo() -> void:
 	if is_instance_valid(entorno_vivo):

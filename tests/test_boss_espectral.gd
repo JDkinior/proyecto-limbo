@@ -1379,6 +1379,87 @@ func test_aplastamiento_puno_en_suelo_contra_vivo() -> void:
 	assert_true(mat_c.emission_energy_multiplier >= 3.5 and mat_c.emission.r > 0.55 and mat_c.emission.b > 0.85 and mat_c.emission.g < 0.4, "Al invocar espectros los cristales deben completar el fade rápido a morado")
 
 
+func test_orbita_plataformas_fase_2_mismo_sentido_y_fase_3_intercalada() -> void:
+	var boss := _crear_boss()
+	boss.position = Vector3.ZERO
+	boss.tiempo_invulnerabilidad_golpe = 0.8
+	var p1 := _crear_plataforma(1.5, Vector3(-6.5, 0.06, 3.6))
+	var p2 := _crear_plataforma(3.0, Vector3(-6.8, 0.06, -2.9))
+	var p3 := _crear_plataforma(4.45, Vector3(-1.0, 0.06, -7.3))
+	var p4 := _crear_plataforma(5.85, Vector3(5.8, 0.06, -4.6))
+	var p5 := _crear_plataforma(6.55, Vector3(6.3, 0.06, 1.8))
+	boss.plataformas_combate = [p1, p2, p3, p4, p5]
+	boss._ready()
+	boss.iniciar_despertar()
+
+	var fantasma := track(CharacterBody3D.new())
+	fantasma.position = Vector3(8.5, 0.2, 0.0)
+	boss._fantasma_ref = fantasma
+	var vivo := track(CharacterBody3D.new())
+	boss._jugador_vivo_ref = vivo
+
+	# Fase 1: sin órbita
+	for p in [p1, p2, p3, p4, p5]:
+		assert_false(p.orbita_activa, "Fase 1 no debe activar rotación orbital")
+
+	# Pisotón 1 -> Fase 2: todas rotan en el mismo sentido
+	boss._establecer_tangibilidad(true)
+	vivo.position = Vector3(0.2, boss.obtener_altura_cabeza_global() + BossEspectral.ALTURA_PIES_VIVO_LOCAL + 0.1, 0.0)
+	vivo.velocity = Vector3(0.0, -5.0, 0.0)
+	assert_true(boss._verificar_pisoton_vivo(vivo))
+	vivo.position = Vector3(11.0, 0.0, 0.0)
+	boss.procesar_ciclo_boss(1.0)
+	assert_eq(boss.obtener_fase_actual(), 2)
+	for p in [p1, p2, p3, p4, p5]:
+		assert_true(p.orbita_activa, "Fase 2 debe activar órbita en todas las plataformas")
+		assert_gt(p.velocidad_angular_orbita, 0.0, "En Fase 2 todas deben rotar en el mismo sentido")
+
+	var pos_antes := p1.position
+	p1.procesar_isla(0.5)
+	assert_gt(Vector2(p1.position.x - pos_antes.x, p1.position.z - pos_antes.z).length(), 0.2, "La plataforma debe avanzar en órbita XZ durante Fase 2")
+
+	# Pisotón 2 -> Fase 3: rotación intercalada (una derecha, otra izquierda)
+	boss._establecer_tangibilidad(true)
+	vivo.position = Vector3(0.2, boss.obtener_altura_cabeza_global() + BossEspectral.ALTURA_PIES_VIVO_LOCAL + 0.1, 0.0)
+	vivo.velocity = Vector3(0.0, -5.0, 0.0)
+	assert_true(boss._verificar_pisoton_vivo(vivo))
+	vivo.position = Vector3(11.0, 0.0, 0.0)
+	boss.procesar_ciclo_boss(1.0)
+	assert_eq(boss.obtener_fase_actual(), 3)
+	assert_gt(p1.velocidad_angular_orbita, 0.0, "En Fase 3 la plataforma par debe rotar en un sentido")
+	assert_true(p2.velocidad_angular_orbita < 0.0, "En Fase 3 la plataforma impar debe rotar en sentido contrario")
+	assert_gt(p3.velocidad_angular_orbita, 0.0)
+	assert_true(p4.velocidad_angular_orbita < 0.0)
+	assert_gt(p5.velocidad_angular_orbita, 0.0)
+
+	# Derrota -> desactiva órbita
+	boss._ejecutar_derrota_inmediata()
+	for p in [p1, p2, p3, p4, p5]:
+		assert_false(p.orbita_activa, "Al derrotar al jefe debe detenerse la órbita")
+
+
+func test_impacto_aplastamiento_crea_crater_y_particulas_suelo() -> void:
+	var padre := Node3D.new()
+	track(padre)
+	var boss := BossEspectral.new()
+	boss.name = "BossEspectralTestCrater"
+	padre.add_child(boss)
+	boss._y_suelo_arena = 0.0
+	boss._pos_objetivo_aplastamiento_mundo = Vector3(2.5, 0.0, -1.5)
+
+	boss._ejecutar_impacto_aplastamiento_suelo(null, null)
+	assert_eq(boss._crateres_activos.size(), 1, "El golpe de mano en el suelo debe crear un cráter activo")
+	var crater := boss._crateres_activos[0]
+	assert_true(is_instance_valid(crater))
+	assert_ne(crater.get_node_or_null("FondoCrater"), null, "El cráter debe incluir su fondo agrietado")
+	assert_ne(crater.get_node_or_null("LosaCrater_0"), null, "El cráter debe incluir fragmentos de losas levantadas del suelo")
+	assert_ne(boss._malla_fragmento_suelo, null, "Debe generarse y cachearse la malla irregular de fragmentos del suelo")
+	assert_ne(boss._mat_fragmento_suelo, null, "Debe cachearse el material arenisca del suelo para las partículas")
+	boss._limpiar_crateres_activos()
+	assert_eq(boss._crateres_activos.size(), 0)
+
+
+
 
 
 

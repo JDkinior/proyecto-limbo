@@ -53,6 +53,11 @@ var oscilacion_vertical_activa: bool = false
 var amplitud_oscilacion: float = 0.0
 var velocidad_oscilacion: float = 1.6
 var fase_oscilacion: float = 0.0
+var orbita_activa: bool = false
+var centro_orbita_local: Vector3 = Vector3.ZERO
+var velocidad_angular_orbita: float = 0.0
+var _radio_orbita: float = 0.0
+var _angulo_orbita: float = 0.0
 @export var amplitud_levitacion_base: float = 0.14
 @export var velocidad_levitacion_base: float = 1.45
 @export var hundimiento_impacto_max: float = 0.28
@@ -137,10 +142,16 @@ func procesar_isla(delta: float) -> void:
 			visual.position = Vector3(sin(_tiempo_isla * 34.0) * 0.035, 0.0, cos(_tiempo_isla * 29.0) * 0.035)
 		_aplicar_alerta_visual(0.16 + 0.14 * (0.5 + 0.5 * sin(_tiempo_isla * 12.0)))
 
-	# 3. Levitación constante desde el inicio + oscilación ampliada en Fases 2 y 3 + hundimiento al saltar encima
+	# 3. Levitación constante desde el inicio + oscilación ampliada en Fases 2 y 3 + órbita + hundimiento al saltar encima
 	_actualizar_hundimiento_peso(delta)
 	var tween_activo: bool = _tween_mov != null and _tween_mov.is_valid()
 	if estado_isla == EstadoIsla.ACTIVA and esta_elevada and not tween_activo:
+		if orbita_activa and absf(velocidad_angular_orbita) > 0.0001 and _radio_orbita > 0.05:
+			_angulo_orbita = wrapf(_angulo_orbita + velocidad_angular_orbita * delta, -PI, PI)
+			_pos_base_local.x = centro_orbita_local.x + cos(_angulo_orbita) * _radio_orbita
+			_pos_base_local.z = centro_orbita_local.z + sin(_angulo_orbita) * _radio_orbita
+			position.x = _pos_base_local.x
+			position.z = _pos_base_local.z
 		var amp_actual: float = amplitud_oscilacion if oscilacion_vertical_activa else amplitud_levitacion_base
 		var vel_actual: float = velocidad_oscilacion if oscilacion_vertical_activa else velocidad_levitacion_base
 		var offset_bob := sin(_tiempo_isla * vel_actual + fase_oscilacion) * amp_actual
@@ -379,6 +390,18 @@ func configurar_oscilacion(activa: bool, amplitud: float, velocidad: float, fase
 		if _tween_mov == null or not _tween_mov.is_valid():
 			position.y = _pos_base_local.y + altura_elevada
 
+func _sincronizar_parametros_orbita() -> void:
+	var offset_xz := Vector2(_pos_base_local.x - centro_orbita_local.x, _pos_base_local.z - centro_orbita_local.z)
+	_radio_orbita = offset_xz.length()
+	if _radio_orbita > 0.001:
+		_angulo_orbita = atan2(offset_xz.y, offset_xz.x)
+
+func configurar_orbita(activa: bool, centro_local: Vector3, velocidad_angular: float) -> void:
+	orbita_activa = activa
+	centro_orbita_local = centro_local
+	velocidad_angular_orbita = velocidad_angular
+	_sincronizar_parametros_orbita()
+
 func contiene_jugador_encima(jugador: Node3D) -> bool:
 	if not is_instance_valid(jugador):
 		return false
@@ -457,6 +480,7 @@ func regenerar_en_posicion(nueva_pos_base_local: Vector3, animado: bool = true) 
 	_tween_mov = null
 	_pos_base_local = nueva_pos_base_local
 	_pos_base_capturada = true
+	_sincronizar_parametros_orbita()
 	_objetivo_marcado_boss = false
 	_timer_ruptura = 0.0
 	_tiempo_isla = 0.0
@@ -510,6 +534,7 @@ func reubicar_suavemente(nueva_pos_base_local: Vector3, duracion: float = 0.85, 
 
 	_pos_base_local = nueva_pos_base_local
 	_pos_base_capturada = true
+	_sincronizar_parametros_orbita()
 	var destino := obtener_posicion_elevada()
 	_aplicar_colision_activa(true)
 
@@ -596,6 +621,8 @@ func descender(animado: bool = true) -> void:
 	cancelar_ruptura()
 	oscilacion_vertical_activa = false
 	amplitud_oscilacion = 0.0
+	orbita_activa = false
+	velocidad_angular_orbita = 0.0
 	var destino := obtener_posicion_base()
 	esta_elevada = false
 

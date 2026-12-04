@@ -14,8 +14,8 @@ class_name BossEspectral
 ##     que salta; al romperse, las islas se regeneran en nuevas posiciones.
 ##   * Si el Fantasma usa su Aura cerca, congela al jefe (TANGIBLE_VULNERABLE),
 ##     interrumpe su ataque y permite al Vivo pisarle el copete descubierto.
-##   * Fase 2: islas oscilan arriba/abajo, nueva disposición y 2 tornados.
-##   * Fase 3: oscilación intensa, 3 tornados e invocación de mini espectros.
+##   * Fase 2: islas oscilan arriba/abajo, rotan en un mismo sentido, nueva disposición y 2 tornados.
+##   * Fase 3: oscilación intensa, rotación intercalada derecha/izquierda, 3 tornados e invocación de mini espectros.
 ## ==============================================================================
 
 signal estado_cambiado(nuevo_estado: int)
@@ -140,6 +140,8 @@ const ARMADURA_SUELO_DESPLAZAMIENTO: Dictionary = {
 @export_range(4.5, 9.5, 0.1) var radio_min_islas: float = 5.4
 @export_range(6.0, 10.5, 0.1) var radio_max_islas: float = 6.9
 @export var reubicar_islas_al_cambiar_fase: bool = true
+@export_range(0.05, 1.5, 0.05) var velocidad_orbita_fase_2: float = 0.28
+@export_range(0.05, 1.8, 0.05) var velocidad_orbita_fase_3: float = 0.38
 @export_range(0.8, 5.0, 0.1) var cooldown_aplastamiento_base: float = 2.6
 @export_range(1.0, 3.5, 0.05) var radio_aplastamiento_puno: float = 2.05
 
@@ -245,6 +247,16 @@ var _particulas_carga: CPUParticles3D = null
 var _particulas_congelado: CPUParticles3D = null
 var _rayo_ataque: MeshInstance3D = null
 var _mat_rayo_ataque: StandardMaterial3D = null
+var _crateres_activos: Array[Node3D] = []
+var _malla_fragmento_suelo: ArrayMesh = null
+var _mat_fragmento_suelo: StandardMaterial3D = null
+var _malla_crater_fondo: ArrayMesh = null
+var _mat_crater_fondo: StandardMaterial3D = null
+var _malla_crater_losa: ArrayMesh = null
+var _mat_crater_losa_clara: StandardMaterial3D = null
+var _mat_crater_losa_media: StandardMaterial3D = null
+var _malla_polvo_suelo: SphereMesh = null
+var _mat_polvo_suelo: StandardMaterial3D = null
 
 var _mat_cuerpo: ShaderMaterial = null
 var _mat_rojo: StandardMaterial3D = null
@@ -310,6 +322,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_limpiar_entidades_combate(true)
+	_limpiar_crateres_activos()
 	if is_instance_valid(_hud_canvas):
 		_hud_canvas.queue_free()
 		_hud_canvas = null
@@ -1351,8 +1364,7 @@ func _lanzar_aplastamiento_suelo() -> void:
 func _ejecutar_impacto_aplastamiento_suelo(vivo: Node3D, fantasma: Node3D) -> void:
 	if is_instance_valid(_indicador_aplastamiento):
 		_indicador_aplastamiento.visible = false
-	if is_inside_tree():
-		_crear_rafaga_particulas(_pos_objetivo_aplastamiento_mundo + Vector3.UP * 0.25, Color(1.0, 0.58, 0.20), 26, 2.8, 6.8, 0.55, 1.3)
+	_crear_crater_impacto_suelo(_pos_objetivo_aplastamiento_mundo)
 	_sacudir_camara(vivo, intensidad_shake_camara * 1.05)
 	_sacudir_camara(fantasma, intensidad_shake_camara * 0.7)
 
@@ -2073,11 +2085,20 @@ func _aplicar_configuracion_fase(fase: int, animado: bool) -> void:
 	var amp_bob := 0.45 if fase == 2 else (0.74 if fase >= 3 else 0.0)
 	var vel_bob := 1.65 if fase == 2 else (2.25 if fase >= 3 else 1.5)
 	var paso_fase := 1.15 if fase == 2 else 1.35
+	var centro_orbita := _obtener_centro_local_islas(_islas_ordenadas[0]) if not _islas_ordenadas.is_empty() else Vector3.ZERO
 
 	for i in range(_islas_ordenadas.size()):
 		var isla := _islas_ordenadas[i]
 		if is_instance_valid(isla) and isla.has_method("configurar_oscilacion"):
 			isla.configurar_oscilacion(osc_activa, amp_bob, vel_bob, float(i) * paso_fase)
+		if is_instance_valid(isla) and isla.has_method("configurar_orbita"):
+			if fase == 2:
+				isla.configurar_orbita(true, centro_orbita, velocidad_orbita_fase_2)
+			elif fase >= 3:
+				var dir_orb: float = 1.0 if (i % 2 == 0) else -1.0
+				isla.configurar_orbita(true, centro_orbita, velocidad_orbita_fase_3 * dir_orb)
+			else:
+				isla.configurar_orbita(false, centro_orbita, 0.0)
 
 	if fase >= 3:
 		_cooldown_invocacion = 0.35
@@ -2940,6 +2961,7 @@ func _ejecutar_derrota_inmediata() -> void:
 	_visible_vivo_actual = false
 	_en_compresion_pisoton = false
 	_limpiar_entidades_combate()
+	_limpiar_crateres_activos()
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0
@@ -3528,6 +3550,227 @@ func _crear_rafaga_particulas(pos: Vector3, color: Color, cantidad: int, vel_min
 	get_tree().create_timer(p.lifetime + 0.2, true, false, true).timeout.connect(func():
 		if is_instance_valid(p):
 			p.queue_free()
+	)
+
+func _crear_prisma_irregular_mesh(radios: Array[float], altura: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := radios.size()
+	var y_top := altura * 0.5
+	var y_bot := -altura * 0.5
+	var top_pts: Array[Vector3] = []
+	var bot_pts: Array[Vector3] = []
+	for i in range(n):
+		var a := TAU * (float(i) / float(n))
+		var r := radios[i]
+		top_pts.append(Vector3(cos(a) * r, y_top, sin(a) * r))
+		bot_pts.append(Vector3(cos(a) * (r * 1.08), y_bot, sin(a) * (r * 1.08)))
+	var c_top := Vector3(0.0, y_top, 0.0)
+	var c_bot := Vector3(0.0, y_bot, 0.0)
+	for i in range(n):
+		var j := (i + 1) % n
+		st.add_vertex(c_top)
+		st.add_vertex(top_pts[i])
+		st.add_vertex(top_pts[j])
+		st.add_vertex(c_bot)
+		st.add_vertex(bot_pts[j])
+		st.add_vertex(bot_pts[i])
+		st.add_vertex(bot_pts[i])
+		st.add_vertex(bot_pts[j])
+		st.add_vertex(top_pts[j])
+		st.add_vertex(bot_pts[i])
+		st.add_vertex(top_pts[j])
+		st.add_vertex(top_pts[i])
+	st.generate_normals()
+	return st.commit()
+
+func _asegurar_recursos_crater_suelo() -> void:
+	if _malla_fragmento_suelo == null:
+		_malla_fragmento_suelo = _crear_prisma_irregular_mesh([0.18, 0.14, 0.19, 0.12, 0.17, 0.15], 0.10)
+	if _mat_fragmento_suelo == null:
+		_mat_fragmento_suelo = StandardMaterial3D.new()
+		_mat_fragmento_suelo.albedo_color = Color(0.76, 0.63, 0.46, 1.0)
+		_mat_fragmento_suelo.roughness = 0.86
+		_mat_fragmento_suelo.vertex_color_use_as_albedo = true
+	if _malla_crater_losa == null:
+		_malla_crater_losa = _crear_prisma_irregular_mesh([0.46, 0.38, 0.48, 0.34, 0.44, 0.40], 0.16)
+	if _mat_crater_losa_clara == null:
+		_mat_crater_losa_clara = StandardMaterial3D.new()
+		_mat_crater_losa_clara.albedo_color = Color(0.76, 0.63, 0.46, 1.0)
+		_mat_crater_losa_clara.roughness = 0.85
+	if _mat_crater_losa_media == null:
+		_mat_crater_losa_media = StandardMaterial3D.new()
+		_mat_crater_losa_media.albedo_color = Color(0.62, 0.49, 0.34, 1.0)
+		_mat_crater_losa_media.roughness = 0.88
+	if _malla_crater_fondo == null:
+		_malla_crater_fondo = _crear_prisma_irregular_mesh([1.28, 1.12, 1.35, 1.18, 1.32, 1.15, 1.30, 1.10, 1.26, 1.20], 0.04)
+	if _mat_crater_fondo == null:
+		_mat_crater_fondo = StandardMaterial3D.new()
+		_mat_crater_fondo.albedo_color = Color(0.28, 0.21, 0.14, 0.92)
+		_mat_crater_fondo.roughness = 0.94
+		_mat_crater_fondo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if _malla_polvo_suelo == null:
+		_malla_polvo_suelo = SphereMesh.new()
+		_malla_polvo_suelo.radius = 0.18
+		_malla_polvo_suelo.height = 0.36
+		_malla_polvo_suelo.radial_segments = 6
+		_malla_polvo_suelo.rings = 3
+	if _mat_polvo_suelo == null:
+		_mat_polvo_suelo = StandardMaterial3D.new()
+		_mat_polvo_suelo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_polvo_suelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_polvo_suelo.vertex_color_use_as_albedo = true
+		_mat_polvo_suelo.albedo_color = Color(0.84, 0.72, 0.52, 0.82)
+
+func _limpiar_crateres_activos() -> void:
+	for c in _crateres_activos:
+		if is_instance_valid(c):
+			if c.is_inside_tree():
+				c.queue_free()
+			else:
+				c.free()
+	_crateres_activos.clear()
+
+func _crear_crater_impacto_suelo(pos_impacto: Vector3) -> void:
+	_asegurar_recursos_crater_suelo()
+	var padre: Node = (get_tree().current_scene if (is_inside_tree() and get_tree().current_scene != null) else get_parent())
+	if not is_instance_valid(padre):
+		return
+
+	while _crateres_activos.size() >= 4:
+		var viejo := _crateres_activos.pop_front() as Node3D
+		if is_instance_valid(viejo):
+			if viejo.is_inside_tree():
+				viejo.queue_free()
+			else:
+				viejo.free()
+
+	var crater := Node3D.new()
+	crater.name = "CraterImpactoSuelo"
+
+	var fondo := MeshInstance3D.new()
+	fondo.name = "FondoCrater"
+	fondo.mesh = _malla_crater_fondo
+	fondo.material_override = _mat_crater_fondo
+	fondo.layers = 1 | 4
+	fondo.position = Vector3(0.0, 0.055, 0.0)
+	crater.add_child(fondo)
+
+	for i in range(9):
+		var ang := TAU * (float(i) / 9.0) + randf_range(-0.18, 0.18)
+		var radio := randf_range(1.12, 1.54)
+		var losa := MeshInstance3D.new()
+		losa.name = "LosaCrater_%d" % i
+		losa.mesh = _malla_crater_losa
+		losa.material_override = _mat_crater_losa_clara if (i % 2 == 0) else _mat_crater_losa_media
+		losa.layers = 1 | 4
+		losa.position = Vector3(cos(ang) * radio, 0.04, sin(ang) * radio)
+		losa.rotation = Vector3(0.0, -ang + PI * 0.5, deg_to_rad(randf_range(24.0, 42.0)))
+		losa.scale = Vector3(randf_range(0.75, 1.25), randf_range(0.85, 1.3), randf_range(0.75, 1.2))
+		crater.add_child(losa)
+
+	padre.add_child(crater)
+	var pos_suelo := Vector3(pos_impacto.x, _y_suelo_arena + 0.02, pos_impacto.z)
+	if crater.is_inside_tree():
+		crater.global_position = pos_suelo
+	else:
+		crater.position = pos_suelo
+	_crateres_activos.append(crater)
+
+	if not is_inside_tree():
+		return
+
+	crater.scale = Vector3(0.25, 0.1, 0.25)
+	var tw := crater.create_tween()
+	tw.tween_property(crater, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(4.4)
+	tw.tween_property(crater, "position:y", pos_suelo.y - 0.35, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		_crateres_activos.erase(crater)
+		if is_instance_valid(crater):
+			crater.queue_free()
+	)
+
+	# 1. Partículas de fragmentos de losas del suelo (forma angular y color arenisca del coliseo)
+	var p_frags := CPUParticles3D.new()
+	p_frags.one_shot = true
+	p_frags.emitting = false
+	p_frags.amount = 30
+	p_frags.lifetime = 0.95
+	p_frags.explosiveness = 0.96
+	p_frags.layers = 1 | 4
+	p_frags.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p_frags.emission_ring_axis = Vector3.UP
+	p_frags.emission_ring_height = 0.12
+	p_frags.emission_ring_radius = 1.45
+	p_frags.emission_ring_inner_radius = 0.45
+	p_frags.direction = Vector3.UP
+	p_frags.spread = 68.0
+	p_frags.initial_velocity_min = 4.2
+	p_frags.initial_velocity_max = 9.0
+	p_frags.gravity = Vector3(0.0, -17.5, 0.0)
+	p_frags.angular_velocity_min = -320.0
+	p_frags.angular_velocity_max = 320.0
+	p_frags.scale_amount_min = 0.75
+	p_frags.scale_amount_max = 1.55
+	var c_frag := Curve.new()
+	c_frag.add_point(Vector2(0.0, 1.0))
+	c_frag.add_point(Vector2(0.75, 0.85))
+	c_frag.add_point(Vector2(1.0, 0.0))
+	p_frags.scale_amount_curve = c_frag
+	var g_frag := Gradient.new()
+	g_frag.colors = PackedColorArray([Color(0.84, 0.72, 0.54, 1.0), Color(0.68, 0.54, 0.38, 1.0), Color(0.45, 0.34, 0.23, 0.0)])
+	g_frag.offsets = PackedFloat32Array([0.0, 0.65, 1.0])
+	p_frags.color_ramp = g_frag
+	p_frags.mesh = _malla_fragmento_suelo
+	p_frags.material_override = _mat_fragmento_suelo
+	padre.add_child(p_frags)
+	p_frags.global_position = pos_suelo + Vector3(0.0, 0.10, 0.0)
+	p_frags.emitting = true
+	get_tree().create_timer(p_frags.lifetime + 0.25, true, false, true).timeout.connect(func():
+		if is_instance_valid(p_frags):
+			p_frags.queue_free()
+	)
+
+	# 2. Polvo arenisca del suelo expandiéndose al impacto
+	var p_polvo := CPUParticles3D.new()
+	p_polvo.one_shot = true
+	p_polvo.emitting = false
+	p_polvo.amount = 18
+	p_polvo.lifetime = 0.75
+	p_polvo.explosiveness = 0.95
+	p_polvo.layers = 1 | 4
+	p_polvo.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p_polvo.emission_ring_axis = Vector3.UP
+	p_polvo.emission_ring_height = 0.12
+	p_polvo.emission_ring_radius = 1.55
+	p_polvo.emission_ring_inner_radius = 0.65
+	p_polvo.direction = Vector3.UP
+	p_polvo.spread = 82.0
+	p_polvo.initial_velocity_min = 1.8
+	p_polvo.initial_velocity_max = 4.6
+	p_polvo.gravity = Vector3(0.0, 0.5, 0.0)
+	p_polvo.damping_min = 2.2
+	p_polvo.damping_max = 3.6
+	p_polvo.scale_amount_min = 0.9
+	p_polvo.scale_amount_max = 1.8
+	var c_polvo := Curve.new()
+	c_polvo.add_point(Vector2(0.0, 0.45))
+	c_polvo.add_point(Vector2(0.25, 1.1))
+	c_polvo.add_point(Vector2(1.0, 0.0))
+	p_polvo.scale_amount_curve = c_polvo
+	var g_polvo := Gradient.new()
+	g_polvo.colors = PackedColorArray([Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.60), Color(1, 1, 1, 0.0)])
+	g_polvo.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	p_polvo.color_ramp = g_polvo
+	p_polvo.mesh = _malla_polvo_suelo
+	p_polvo.material_override = _mat_polvo_suelo
+	padre.add_child(p_polvo)
+	p_polvo.global_position = pos_suelo + Vector3(0.0, 0.12, 0.0)
+	p_polvo.emitting = true
+	get_tree().create_timer(p_polvo.lifetime + 0.25, true, false, true).timeout.connect(func():
+		if is_instance_valid(p_polvo):
+			p_polvo.queue_free()
 	)
 
 func _crear_hud_boss() -> void:

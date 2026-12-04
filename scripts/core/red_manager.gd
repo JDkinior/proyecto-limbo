@@ -25,6 +25,10 @@ const VISTA_REINO_VIVO := "vivo"
 const VISTA_REINO_FANTASMA := "fantasma"
 const ENTORNO_FANTASMA_RECURSO: Environment = preload("res://assets/materiales/entorno/entorno_fantasma.tres")
 const CatalogoNiveles = preload("res://scripts/core/catalogo_niveles.gd")
+const MAT_ARBOL_TRONCO: Material = preload("res://assets/materiales/entorno/m_arbol_tronco.tres")
+const MAT_FOLLAJE_BASE: Material = preload("res://assets/materiales/entorno/m_follaje_base.tres")
+const MAT_FOLLAJE_HOJAS: Material = preload("res://assets/materiales/entorno/m_follaje_hojas.tres")
+const MAT_HOJAS_PARTICULA: Material = preload("res://assets/materiales/entorno/m_hojas_particula.tres")
 
 var NIVELES: Array[String]:
 	get:
@@ -255,6 +259,17 @@ func _ready():
 		_camara_transicion.current = false
 		_camara_transicion.cull_mask = 1048575 & ~(1 << 2)
 		add_child(_camara_transicion)
+
+	if not reino_cambiado.is_connected(_actualizar_materiales_arboles):
+		reino_cambiado.connect(_actualizar_materiales_arboles)
+	_actualizar_materiales_arboles(es_reino_espiritual_activo())
+
+
+func _actualizar_materiales_arboles(es_fantasma: bool) -> void:
+	var factor: float = 1.0 if es_fantasma else 0.0
+	for mat in [MAT_ARBOL_TRONCO, MAT_FOLLAJE_BASE, MAT_FOLLAJE_HOJAS, MAT_HOJAS_PARTICULA]:
+		if is_instance_valid(mat) and mat is ShaderMaterial:
+			mat.set_shader_parameter("factor_fantasma", factor)
 
 func _puede_procesar_input_juego_solo() -> bool:
 	if not is_inside_tree():
@@ -614,6 +629,7 @@ func desconectar(leave_lobby = true):
 	es_un_jugador = false
 	personaje_activo_solo = "jugador"
 	reino_espiritual_activo = false
+	_actualizar_materiales_arboles(false)
 	vista_reino_modo = VISTA_REINO_AUTO
 	_siguiente_vista_ciclo_pendiente = ""
 	vista_reino_modo_cambiado.emit(vista_reino_modo)
