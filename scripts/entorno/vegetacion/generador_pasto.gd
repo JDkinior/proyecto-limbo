@@ -12,7 +12,7 @@ const RecursoDatosPasto = preload("res://scripts/entorno/vegetacion/recurso_dato
 
 @export_group("Modo de Generación")
 ## Elige si deseas que el pasto cubra un área rectangular automáticamente o pintarlo a mano con el pincel.
-@export_enum("Pintado Manual con Pincel", "Área Rectangular Automática") var modo_distribucion: int = 1:
+@export_enum("Pintado Manual / Plataformas", "Área Rectangular Automática") var modo_distribucion: int = 0:
 	set(valor):
 		modo_distribucion = valor
 		_solicitar_regeneracion()
@@ -22,16 +22,16 @@ const RecursoDatosPasto = preload("res://scripts/entorno/vegetacion/recurso_dato
 @export var activar_pincel: bool = false
 
 ## Radio o tamaño del pincel en metros.
-@export_range(0.2, 30.0, 0.1, "or_greater") var radio_pincel: float = 1.5
+@export_range(0.2, 30.0, 0.1, "or_greater") var radio_pincel: float = 0.8
 
 ## Densidad o cantidad de briznas del pincel (se adapta proporcionalmente al radio para mantener una densidad constante).
-@export_range(1, 10000, 1, "or_greater") var densidad_pincel: int = 25
+@export_range(1, 10000, 1, "or_greater") var densidad_pincel: int = 200
 
 ## Alinea la inclinación de las briznas con la pendiente/inclinación de la superficie donde pintas.
 @export var alinear_con_superficie: bool = true
 
 ## Pendiente máxima en grados permitida para pintar pasto (evita que se pinte en paredes verticales, riscos y esquinas).
-@export_range(10.0, 85.0, 1.0) var pendiente_maxima: float = 55.0
+@export_range(10.0, 85.0, 1.0) var pendiente_maxima: float = 41.0
 
 ## Botón en el Inspector para limpiar automáticamente todas las briznas que hayan quedado en paredes, esquinas o riscos.
 @export var limpiar_pasto_en_paredes: bool = false:
@@ -44,7 +44,7 @@ const RecursoDatosPasto = preload("res://scripts/entorno/vegetacion/recurso_dato
 @export_enum("Circular (Redondo)", "Cuadrado", "Triangular", "Corona (Anillo)", "Sendero (Línea)") var forma_pincel: int = 0
 
 ## Si está activo, el pincel no colocará briznas en zonas donde ya se haya pintado pasto previamente.
-@export var evitar_repintar: bool = false
+@export var evitar_repintar: bool = true
 
 ## Distancia mínima de separación entre briznas para evitar repintar (en metros).
 ## Si se establece en 0.0, se calcula automáticamente según la densidad del pincel.
@@ -65,6 +65,9 @@ const RecursoDatosPasto = preload("res://scripts/entorno/vegetacion/recurso_dato
 ## Variables en memoria (NO exportadas para que Godot NUNCA las escriba en texto dentro del .tscn)
 var recurso_datos: Resource = null
 var datos_pasto_pintado: Array[Transform3D] = []
+var plataformas_pasto_pintado: PackedInt32Array = PackedInt32Array()
+var tabla_plataformas: PackedStringArray = PackedStringArray()
+var configuracion_plataformas: Dictionary = {}
 var _datos_modificados: bool = false
 var _inicializado: bool = false
 var _indices_por_isla: Dictionary = {}
@@ -94,6 +97,20 @@ func _cargar_recurso_datos() -> void:
 			recurso_datos = ResourceLoader.load(archivo_datos_pasto)
 		if recurso_datos != null:
 			_recurso_mtimes[archivo_datos_pasto] = mtime_disco
+			if not _datos_modificados:
+				_cargar_metadatos_plataformas_desde_recurso()
+
+func _cargar_metadatos_plataformas_desde_recurso() -> void:
+	if recurso_datos == null:
+		return
+	if "tabla_plataformas" in recurso_datos:
+		tabla_plataformas = recurso_datos.tabla_plataformas.duplicate()
+	else:
+		tabla_plataformas = PackedStringArray()
+	if "configuracion_plataformas" in recurso_datos and recurso_datos.configuracion_plataformas is Dictionary:
+		configuracion_plataformas = recurso_datos.configuracion_plataformas.duplicate(true)
+	else:
+		configuracion_plataformas = {}
 
 ## Obtiene el conjunto de transformaciones activas (prioriza memoria editada, luego recurso binario).
 func obtener_datos_pintados() -> Array[Transform3D]:
@@ -114,7 +131,23 @@ func _asegurar_datos_editables() -> void:
 		var datos = obtener_datos_pintados()
 		if not datos.is_empty():
 			datos_pasto_pintado = (datos as Array[Transform3D]).duplicate()
+			_cargar_metadatos_plataformas_desde_recurso()
+			if recurso_datos != null and "plataforma_ids" in recurso_datos and recurso_datos.plataforma_ids.size() == datos_pasto_pintado.size():
+				plataformas_pasto_pintado = recurso_datos.plataforma_ids.duplicate()
+			else:
+				_sincronizar_tamano_plataforma_ids()
 			_grid_valido = false
+	elif plataformas_pasto_pintado.size() != datos_pasto_pintado.size():
+		_sincronizar_tamano_plataforma_ids()
+
+func _sincronizar_tamano_plataforma_ids() -> void:
+	var n_datos: int = datos_pasto_pintado.size()
+	var n_prev: int = plataformas_pasto_pintado.size()
+	if n_prev == n_datos:
+		return
+	plataformas_pasto_pintado.resize(n_datos)
+	for i in range(n_prev, n_datos):
+		plataformas_pasto_pintado[i] = -1
 
 
 @export_group("Filtro de Objetos a Pintar")
@@ -126,6 +159,12 @@ func _asegurar_datos_editables() -> void:
 
 ## Capas de física permitidas para pintar (por defecto capas de suelo/estructuras).
 @export_flags_3d_physics var capas_colision_permitidas: int = 1
+
+## Si está activo, al rellenar automáticamente una plataforma evita colocar briznas dentro de la base de obstáculos sólidos apoyados en el suelo.
+@export var evitar_obstaculos_al_rellenar: bool = false
+
+## Margen extra en metros alrededor de la silueta real de cada obstáculo cuando "evitar_obstaculos_al_rellenar" está activo.
+@export_range(0.0, 1.0, 0.02) var margen_obstaculos: float = 0.08
 
 
 
@@ -150,19 +189,19 @@ func _asegurar_datos_editables() -> void:
 
 @export_group("Estilo y Tamaño de las Briznas")
 ## Altura promedio de las briznas de pasto.
-@export_range(0.1, 3.0, 0.05) var alto_pasto: float = 0.40:
+@export_range(0.1, 3.0, 0.05) var alto_pasto: float = 0.25:
 	set(valor):
 		alto_pasto = valor
 		_solicitar_regeneracion()
 
 ## Grosor o anchura de la base de cada brizna (menor = más fino y estilizado).
-@export_range(0.02, 0.8, 0.01) var ancho_pasto: float = 0.16:
+@export_range(0.02, 0.8, 0.01) var ancho_pasto: float = 0.30:
 	set(valor):
 		ancho_pasto = valor
 		_solicitar_regeneracion()
 
 ## Cantidad de briznas u hojas dentro de cada mechón (3 a 5 dan un aspecto muy orgánico).
-@export_range(1, 6) var briznas_por_manojo: int = 4:
+@export_range(1, 6) var briznas_por_manojo: int = 1:
 	set(valor):
 		briznas_por_manojo = valor
 		_solicitar_regeneracion()
@@ -251,8 +290,8 @@ func _asegurar_datos_editables() -> void:
 @export var interactuar_con_personajes: bool = true
 
 @export_group("Rendimiento y Visibilidad")
-## Distancia máxima en metros a la que se dibuja el pasto durante el juego (100m con fade continuo por brizna).
-@export_range(10.0, 300.0, 5.0) var distancia_visibilidad_juego: float = 100.0:
+## Distancia máxima en metros a la que se dibuja el pasto durante el juego (sincronizada con el fade del shader).
+@export_range(10.0, 300.0, 5.0) var distancia_visibilidad_juego: float = 64.0:
 	set(valor):
 		distancia_visibilidad_juego = valor
 		_aplicar_configuracion_visibilidad()
@@ -262,6 +301,38 @@ func _asegurar_datos_editables() -> void:
 	set(valor):
 		deshabilitar_culling_en_editor = valor
 		_aplicar_configuracion_visibilidad()
+
+@export_group("Optimización Móvil")
+## Multiplicador automático de densidad en dispositivos móviles (Android/iOS) para mantener 60 FPS.
+@export_range(0.2, 1.0, 0.05) var factor_densidad_movil: float = 0.65:
+	set(valor):
+		factor_densidad_movil = valor
+		if simular_modo_movil_en_editor:
+			_solicitar_regeneracion()
+
+## Segmentos verticales de cada brizna en PC (4 = máxima suavidad en curvas).
+@export_range(2, 4, 1) var segmentos_brizna_pc: int = 4:
+	set(valor):
+		segmentos_brizna_pc = valor
+		_solicitar_regeneracion()
+
+## Segmentos verticales de cada brizna en móvil (2 = mitad de triángulos con aspecto estilizado).
+@export_range(1, 4, 1) var segmentos_brizna_movil: int = 2:
+	set(valor):
+		segmentos_brizna_movil = valor
+		_solicitar_regeneracion()
+
+## Tamaño de cada chunk espacial en metros (12m reduce draw calls en móvil manteniendo buen frustum culling).
+@export_range(6.0, 24.0, 1.0) var tamano_chunk: float = 12.0
+
+## Sincroniza la distancia de culling de los chunks con distancia_fade_fin del shader para evitar dibujar briznas invisibles.
+@export var sincronizar_culling_con_fade: bool = true
+
+## Previsualiza en el editor el LOD geométrico y compensación de grosor de móvil.
+@export var simular_modo_movil_en_editor: bool = false:
+	set(valor):
+		simular_modo_movil_en_editor = valor
+		_solicitar_regeneracion()
 
 @export_group("Acciones")
 @export var forzar_regenerar: bool = false:
@@ -279,11 +350,30 @@ var _curvatura_borde_editor_sincronizada: bool = false
 var _curvatura_borde_editor_v2: bool = false
 var _curvatura_borde_editor_v3: bool = true
 var _ultima_firma_bordes: int = 0
-const TAMANO_CHUNK: float = 8.0
 
 static var _cache_bordes_runtime: Dictionary = {}
 static var _cache_chunks_runtime: Dictionary = {}
 static var _mesh_pasto_cache: Dictionary = {}
+
+func _es_entorno_movil() -> bool:
+	if simular_modo_movil_en_editor:
+		return true
+	if Engine.is_editor_hint():
+		return false
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+func _obtener_distancia_culling_efectiva() -> float:
+	var dist_cull: float = distancia_visibilidad_juego
+	if sincronizar_culling_con_fade:
+		var mat_ref: Material = material_override if material_override != null else material_fisico
+		if mat_ref is ShaderMaterial:
+			var sm := mat_ref as ShaderMaterial
+			var fade_on = sm.get_shader_parameter("desvanecimiento_distancia")
+			if fade_on is bool and fade_on:
+				var fade_fin = sm.get_shader_parameter("distancia_fade_fin")
+				if fade_fin is float or fade_fin is int:
+					dist_cull = minf(dist_cull, float(fade_fin) + 4.0)
+	return dist_cull
 
 func _actualizar_parametro_shader(param: String, valor: Variant) -> void:
 	if material_override is ShaderMaterial:
@@ -681,7 +771,7 @@ func _obtener_info_superficie_en(pos_mundo: Vector3, normal_defecto: Vector3) ->
 
 
 ## Agrega un conjunto de briznas con posiciones y normales ya verificadas en superficie
-func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mundo: Array[Vector3]) -> void:
+func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mundo: Array[Vector3], plataforma_ids_nuevas: PackedInt32Array = PackedInt32Array()) -> void:
 	if modo_distribucion != 0:
 		modo_distribucion = 0
 
@@ -697,6 +787,7 @@ func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mund
 
 	var inv_xf_pasto = global_transform.affine_inverse()
 	var inv_basis = global_transform.basis.inverse() if alinear_con_superficie else Basis()
+	var usar_plat_ids: bool = plataforma_ids_nuevas.size() == posiciones_mundo.size()
 
 	for i in range(posiciones_mundo.size()):
 		var norm_m = normales_mundo[i]
@@ -704,11 +795,21 @@ func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mund
 		if norm_m.dot(Vector3.UP) < cos_max:
 			continue
 
+		var plat_id: int = plataforma_ids_nuevas[i] if usar_plat_ids else -1
+		if plat_id >= 0 and _es_id_plataforma_bloqueado(plat_id):
+			continue
+
 		var pos_m = posiciones_mundo[i]
 		var info_sup = _obtener_info_superficie_en(pos_m, norm_m)
 		if info_sup.isla != null:
 			pos_m = info_sup.pos_mundo
 			norm_m = info_sup.normal_mundo
+			if plat_id == -1:
+				var ruta_isla := obtener_ruta_plataforma(info_sup.isla)
+				if not ruta_isla.is_empty():
+					if es_plataforma_bloqueada(ruta_isla):
+						continue
+					plat_id = obtener_o_crear_id_plataforma(ruta_isla)
 
 		var local_pos = inv_xf_pasto * pos_m
 		var local_norm = (inv_basis * norm_m).normalized() if alinear_con_superficie else Vector3.UP
@@ -730,6 +831,7 @@ func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mund
 		t.origin = local_pos - local_norm * enterramiento_raiz
 
 		datos_pasto_pintado.append(t)
+		plataformas_pasto_pintado.append(plat_id)
 		nuevas_instancias.append(t)
 
 	if not nuevas_instancias.is_empty():
@@ -1013,6 +1115,12 @@ func pintar_en_posicion(pos_mundo: Vector3, normal_mundo: Vector3) -> void:
 		t.origin = pos_instancia - local_normal * enterramiento_raiz
 
 		datos_pasto_pintado.append(t)
+		var plat_id_p: int = -1
+		if info_sup.isla != null:
+			var r_isla := obtener_ruta_plataforma(info_sup.isla)
+			if not r_isla.is_empty():
+				plat_id_p = obtener_o_crear_id_plataforma(r_isla)
+		plataformas_pasto_pintado.append(plat_id_p)
 		nuevas_instancias.append(t)
 
 		if evitar_repintar:
@@ -1064,6 +1172,8 @@ func borrar_en_posicion(pos_mundo: Vector3, radio_borrado: float) -> void:
 	for idx in candidatos_set.keys():
 		if idx >= total_actual:
 			continue
+		if idx < plataformas_pasto_pintado.size() and _es_id_plataforma_bloqueado(plataformas_pasto_pintado[idx]):
+			continue
 		var t: Transform3D = datos_pasto_pintado[idx]
 		var offset := Vector2(t.origin.x - local_center.x, t.origin.z - local_center.z)
 		if _esta_dentro_de_forma(offset, radio_borrado, forma_pincel):
@@ -1072,11 +1182,23 @@ func borrar_en_posicion(pos_mundo: Vector3, radio_borrado: float) -> void:
 	if indices_a_borrar.is_empty():
 		return
 
+	_eliminar_indices_swap_remove(indices_a_borrar)
+
+func _eliminar_indices_swap_remove(indices_a_borrar: Array[int]) -> void:
+	if indices_a_borrar.is_empty():
+		return
+	var total_actual: int = datos_pasto_pintado.size()
+	if _buffer_pintado.size() != total_actual * 16:
+		_sincronizar_buffer_desde_multimesh_o_datos()
+
 	indices_a_borrar.sort()
 	var current_count: int = total_actual
+	var tiene_plat_ids: bool = plataformas_pasto_pintado.size() == total_actual
 
 	for i in range(indices_a_borrar.size() - 1, -1, -1):
 		var idx: int = indices_a_borrar[i]
+		if idx < 0 or idx >= current_count:
+			continue
 		var last_idx: int = current_count - 1
 		var pos_borrada: Vector3 = datos_pasto_pintado[idx].origin
 		_remover_indice_de_grid(idx, pos_borrada)
@@ -1084,20 +1206,29 @@ func borrar_en_posicion(pos_mundo: Vector3, radio_borrado: float) -> void:
 		if idx < last_idx:
 			var t_last: Transform3D = datos_pasto_pintado[last_idx]
 			datos_pasto_pintado[idx] = t_last
-			_copiar_instancia_en_buffer(_buffer_pintado, idx, last_idx)
+			if tiene_plat_ids:
+				plataformas_pasto_pintado[idx] = plataformas_pasto_pintado[last_idx]
+			if _buffer_pintado.size() == total_actual * 16:
+				_copiar_instancia_en_buffer(_buffer_pintado, idx, last_idx)
 			_actualizar_indice_en_grid(last_idx, idx, t_last.origin)
 
 		current_count -= 1
 
 	datos_pasto_pintado.resize(current_count)
-	_buffer_pintado.resize(current_count * 16)
+	if tiene_plat_ids:
+		plataformas_pasto_pintado.resize(current_count)
+	if _buffer_pintado.size() >= current_count * 16:
+		_buffer_pintado.resize(current_count * 16)
 	_indices_por_isla.clear()
 	_datos_modificados = true
 
 	if multimesh != null:
 		multimesh.instance_count = current_count
 		if current_count > 0:
-			multimesh.buffer = _buffer_pintado
+			if _buffer_pintado.size() == current_count * 16:
+				multimesh.buffer = _buffer_pintado
+			else:
+				_actualizar_multimesh_pintado()
 		else:
 			multimesh.custom_aabb = AABB()
 			custom_aabb = AABB()
@@ -1112,6 +1243,8 @@ func limpiar_pasto_en_pendientes(angulo_max: float = -1.0) -> int:
 		return 0
 
 	var datos_filtrados: Array[Transform3D] = []
+	var plats_filtradas: PackedInt32Array = PackedInt32Array()
+	var tiene_plats: bool = plataformas_pasto_pintado.size() == datos_pasto_pintado.size()
 	var eliminadas = 0
 
 	# Buscar islas flotantes en la escena para comprobar cota de superficie superior
@@ -1135,7 +1268,8 @@ func limpiar_pasto_en_pendientes(angulo_max: float = -1.0) -> int:
 			if desc.has_method("calcular_altura_en") and not islas.has(desc):
 				islas.append(desc)
 
-	for t in datos_pasto_pintado:
+	for i_idx in range(datos_pasto_pintado.size()):
+		var t: Transform3D = datos_pasto_pintado[i_idx]
 		var es_invalida = false
 
 		# 1. Comprobar inclinación de la brizna (en espacio global)
@@ -1159,9 +1293,13 @@ func limpiar_pasto_en_pendientes(angulo_max: float = -1.0) -> int:
 			eliminadas += 1
 		else:
 			datos_filtrados.append(t)
+			if tiene_plats:
+				plats_filtradas.append(plataformas_pasto_pintado[i_idx])
 
 	if eliminadas > 0:
 		datos_pasto_pintado = datos_filtrados
+		if tiene_plats:
+			plataformas_pasto_pintado = plats_filtradas
 		_indices_por_isla.clear()
 		_datos_modificados = true
 		_actualizar_multimesh_pintado()
@@ -1577,6 +1715,9 @@ func _esta_dentro_de_forma(offset: Vector2, radio: float, forma: int) -> bool:
 func limpiar_pasto_pintado() -> void:
 	modo_distribucion = 0
 	datos_pasto_pintado.clear()
+	plataformas_pasto_pintado.clear()
+	tabla_plataformas.clear()
+	configuracion_plataformas.clear()
 	_buffer_pintado.clear()
 	_grid_instancias.clear()
 	_grid_valido = false
@@ -1618,10 +1759,24 @@ func guardar_snapshot_actual() -> int:
 	elif multimesh != null and multimesh.use_custom_data and multimesh.instance_count == total and multimesh.buffer.size() == total * 16:
 		buf_copy = multimesh.buffer.duplicate()
 
+	var plats_copy: PackedInt32Array
+	if _datos_modificados or not datos_pasto_pintado.is_empty():
+		_sincronizar_tamano_plataforma_ids()
+		plats_copy = plataformas_pasto_pintado.duplicate()
+	elif recurso_datos != null and "plataforma_ids" in recurso_datos and recurso_datos.plataforma_ids.size() == total:
+		plats_copy = recurso_datos.plataforma_ids.duplicate()
+	else:
+		plats_copy = PackedInt32Array()
+		plats_copy.resize(total)
+		plats_copy.fill(-1)
+
 	_snapshots_undo[id] = {
 		"transforms": datos_actuales.duplicate(),
 		"buffer": buf_copy,
-		"aabb": custom_aabb
+		"aabb": custom_aabb,
+		"plataforma_ids": plats_copy,
+		"tabla_plataformas": tabla_plataformas.duplicate(),
+		"configuracion_plataformas": configuracion_plataformas.duplicate(true)
 	}
 	_limpiar_historial_undo_viejo()
 	return id
@@ -1655,7 +1810,10 @@ func guardar_snapshot_undo(datos: Array) -> int:
 	_snapshots_undo[id] = {
 		"transforms": arr,
 		"buffer": buf_copy,
-		"aabb": custom_aabb
+		"aabb": custom_aabb,
+		"plataforma_ids": plataformas_pasto_pintado.duplicate() if plataformas_pasto_pintado.size() == arr.size() else PackedInt32Array(),
+		"tabla_plataformas": tabla_plataformas.duplicate(),
+		"configuracion_plataformas": configuracion_plataformas.duplicate(true)
 	}
 	_limpiar_historial_undo_viejo()
 	return id
@@ -1668,6 +1826,15 @@ func restaurar_snapshot_undo(id: int, ruta_archivo: String = "") -> void:
 	if snap is Dictionary and snap.has("transforms"):
 		var arr: Array[Transform3D] = (snap["transforms"] as Array[Transform3D]).duplicate()
 		datos_pasto_pintado = arr
+		if snap.has("tabla_plataformas"):
+			tabla_plataformas = (snap["tabla_plataformas"] as PackedStringArray).duplicate()
+		if snap.has("configuracion_plataformas"):
+			configuracion_plataformas = (snap["configuracion_plataformas"] as Dictionary).duplicate(true)
+		if snap.has("plataforma_ids") and (snap["plataforma_ids"] as PackedInt32Array).size() == arr.size():
+			plataformas_pasto_pintado = (snap["plataforma_ids"] as PackedInt32Array).duplicate()
+		else:
+			plataformas_pasto_pintado.clear()
+			_sincronizar_tamano_plataforma_ids()
 		_indices_por_isla.clear()
 		_datos_modificados = true
 		archivo_datos_pasto = ruta_archivo
@@ -1706,6 +1873,7 @@ func asignar_datos_pintados(nuevos_datos: Array, ruta_archivo: String = "") -> v
 		if item is Transform3D:
 			arr.append(item)
 	datos_pasto_pintado = arr
+	_sincronizar_tamano_plataforma_ids()
 	_indices_por_isla.clear()
 	_datos_modificados = true
 	archivo_datos_pasto = ruta_archivo
@@ -2180,6 +2348,15 @@ func guardar_a_recurso_binario(ruta_archivo: String = "", restaurar_multimesh_en
 	_datos_modificados = true
 	res.custom_bordes = _calcular_custom_data_bordes(res.transforms)
 	res.firma_bordes = _ultima_firma_bordes
+	_sincronizar_tamano_plataforma_ids()
+	if plataformas_pasto_pintado.size() == res.transforms.size():
+		res.plataforma_ids = plataformas_pasto_pintado.duplicate()
+	res.tabla_plataformas = tabla_plataformas.duplicate()
+	res.configuracion_plataformas = configuracion_plataformas.duplicate(true)
+	var h_pasto_horneado: float = alto_pasto if alto_pasto != null else 0.25
+	res.tamano_chunk_horneado = maxf(tamano_chunk, 4.0)
+	res.chunks_prehorneados = _generar_datos_chunks(res.transforms, res.custom_bordes, h_pasto_horneado, res.tamano_chunk_horneado)
+	res.firma_chunks = _ultima_firma_bordes
 	_datos_modificados = prev_mod
 	var err := ResourceSaver.save(res, ruta_archivo)
 	if err == OK:
@@ -2205,54 +2382,12 @@ func guardar_a_recurso_binario(ruta_archivo: String = "", restaurar_multimesh_en
 		push_error("[GeneradorPasto] Error al guardar recurso binario: ", err)
 		return false
 
-func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh) -> void:
-	for chunk in _chunks:
-		if is_instance_valid(chunk):
-			chunk.queue_free()
-	_chunks.clear()
-
-	if transforms.is_empty() or mesh_a_usar == null:
-		if multimesh:
-			multimesh.instance_count = 0
-		return
-
-	var h_pasto: float = alto_pasto if alto_pasto != null else 0.45
-	var mat_actual = material_override if material_override != null else material_fisico
-
-	# Verificar si existen chunks preconstruidos en caché para este recurso y firma de bordes
-	var puede_cachear: bool = (not _datos_modificados) and (not archivo_datos_pasto.is_empty())
-	if puede_cachear and _cache_chunks_runtime.has(archivo_datos_pasto):
-		var c_chunks: Dictionary = _cache_chunks_runtime[archivo_datos_pasto]
-		var islas_cache: Array[Node] = _obtener_islas_escena() if curvar_en_bordes_isla else ([] as Array[Node])
-		var firma_actual: int = _calcular_firma_bordes(transforms, islas_cache)
-		_ultima_firma_bordes = firma_actual
-		if int(c_chunks.get("firma", -1)) == firma_actual and int(c_chunks.get("total", -1)) == transforms.size() and is_equal_approx(float(c_chunks.get("h_pasto", -1.0)), h_pasto) and c_chunks.get("mesh") == mesh_a_usar:
-			var items: Array = c_chunks["items"]
-			for item in items:
-				var chunk_inst = MultiMeshInstance3D.new()
-				chunk_inst.name = item["name"]
-				chunk_inst.position = item["pos"]
-				chunk_inst.custom_aabb = item["aabb"]
-				chunk_inst.multimesh = item["mm"]
-				chunk_inst.material_override = mat_actual
-				chunk_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				chunk_inst.ignore_occlusion_culling = true
-				chunk_inst.extra_cull_margin = 0.5
-				chunk_inst.visibility_range_end = distancia_visibilidad_juego
-				chunk_inst.visibility_range_end_margin = 8.0
-				chunk_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-				add_child(chunk_inst)
-				_chunks.append(chunk_inst)
-			if multimesh:
-				multimesh.instance_count = 0
-				multimesh.custom_aabb = AABB()
-			custom_aabb = AABB()
-			return
-
-	# Agrupar índices por celda espacial (X, Z) de TAMANO_CHUNK evitando duplicar arrays de Transform3D y Color
-	var custom_bordes: PackedColorArray = _calcular_custom_data_bordes(transforms)
+func _generar_datos_chunks(transforms: Array[Transform3D], custom_bordes: PackedColorArray, h_pasto: float, tam_chunk: float) -> Array[Dictionary]:
+	var res_chunks: Array[Dictionary] = []
+	if transforms.is_empty():
+		return res_chunks
+	var inv_chunk: float = 1.0 / maxf(tam_chunk, 4.0)
 	var celdas_idx: Dictionary = {}
-	var inv_chunk: float = 1.0 / TAMANO_CHUNK
 	for idx_t in range(transforms.size()):
 		var orig: Vector3 = transforms[idx_t].origin
 		var key := Vector2i(int(floorf(orig.x * inv_chunk)), int(floorf(orig.z * inv_chunk)))
@@ -2264,7 +2399,6 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 			celdas_idx[key] = bucket
 		bucket.append(idx_t)
 
-	var items_cache: Array = []
 	for key in celdas_idx:
 		var idxs: Array = celdas_idx[key]
 		var total_chunk: int = idxs.size()
@@ -2293,17 +2427,6 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 		var half_size: Vector3 = (max_p - min_p) * 0.5
 		var aabb_local := AABB(-half_size, max_p - min_p)
 
-		var chunk_name := "PastoChunk_%d_%d" % [key.x, key.y]
-		var chunk_inst = MultiMeshInstance3D.new()
-		chunk_inst.name = chunk_name
-		chunk_inst.position = chunk_center
-
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = mesh_a_usar
-		mm.instance_count = total_chunk
-
 		var buf := PackedFloat32Array()
 		buf.resize(total_chunk * 16)
 		for i in range(total_chunk):
@@ -2311,29 +2434,140 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 			var t: Transform3D = transforms[idx_g]
 			t.origin -= chunk_center
 			_escribir_instancia_en_buffer(buf, i, t, custom_bordes[idx_g])
-		mm.buffer = buf
 
-		mm.custom_aabb = aabb_local
-		chunk_inst.custom_aabb = aabb_local
-		chunk_inst.multimesh = mm
-		chunk_inst.material_override = mat_actual
-		chunk_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		chunk_inst.ignore_occlusion_culling = true
-		chunk_inst.extra_cull_margin = 0.5
-		chunk_inst.visibility_range_end = distancia_visibilidad_juego
-		chunk_inst.visibility_range_end_margin = 8.0
-		chunk_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		res_chunks.append({
+			"name": "PastoChunk_%d_%d" % [key.x, key.y],
+			"pos": chunk_center,
+			"aabb": aabb_local,
+			"buffer": buf,
+			"count": total_chunk
+		})
+	return res_chunks
 
-		add_child(chunk_inst)
-		_chunks.append(chunk_inst)
+func _instanciar_chunk_node(chunk_name: String, pos: Vector3, aabb_local: AABB, mm: MultiMesh, mat_actual: Material, dist_culling: float) -> MultiMeshInstance3D:
+	var chunk_inst := MultiMeshInstance3D.new()
+	chunk_inst.name = chunk_name
+	chunk_inst.position = pos
+	chunk_inst.custom_aabb = aabb_local
+	chunk_inst.multimesh = mm
+	chunk_inst.material_override = mat_actual
+	chunk_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk_inst.ignore_occlusion_culling = true
+	chunk_inst.extra_cull_margin = 0.5
+	chunk_inst.visibility_range_end = dist_culling
+	chunk_inst.visibility_range_end_margin = 6.0
+	chunk_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(chunk_inst)
+	_chunks.append(chunk_inst)
+	return chunk_inst
 
+func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh) -> void:
+	for chunk in _chunks:
+		if is_instance_valid(chunk):
+			chunk.queue_free()
+	_chunks.clear()
+
+	if transforms.is_empty() or mesh_a_usar == null:
+		if multimesh:
+			multimesh.instance_count = 0
+		return
+
+	var h_pasto: float = alto_pasto if alto_pasto != null else 0.25
+	var mat_actual = material_override if material_override != null else material_fisico
+	var dist_culling: float = _obtener_distancia_culling_efectiva()
+	var tam_chunk: float = maxf(tamano_chunk, 4.0)
+	var es_movil: bool = _es_entorno_movil()
+	var factor_movil: float = clampf(factor_densidad_movil, 0.2, 1.0) if es_movil else 1.0
+	var reducir_densidad: bool = es_movil and factor_movil < 0.99
+
+	# Verificar si existen chunks preconstruidos en caché para este recurso y firma de bordes
+	var puede_cachear: bool = (not _datos_modificados) and (not archivo_datos_pasto.is_empty()) and (not reducir_densidad)
+	if puede_cachear and _cache_chunks_runtime.has(archivo_datos_pasto):
+		var c_chunks: Dictionary = _cache_chunks_runtime[archivo_datos_pasto]
+		var islas_cache: Array[Node] = _obtener_islas_escena() if curvar_en_bordes_isla else ([] as Array[Node])
+		var firma_actual: int = _calcular_firma_bordes(transforms, islas_cache)
+		_ultima_firma_bordes = firma_actual
+		if int(c_chunks.get("firma", -1)) == firma_actual and int(c_chunks.get("total", -1)) == transforms.size() and is_equal_approx(float(c_chunks.get("h_pasto", -1.0)), h_pasto) and is_equal_approx(float(c_chunks.get("tam_chunk", -1.0)), tam_chunk) and c_chunks.get("mesh") == mesh_a_usar:
+			var items: Array = c_chunks["items"]
+			for item in items:
+				_instanciar_chunk_node(item["name"], item["pos"], item["aabb"], item["mm"], mat_actual, dist_culling)
+			if multimesh:
+				multimesh.instance_count = 0
+				multimesh.custom_aabb = AABB()
+			custom_aabb = AABB()
+			return
+
+	# Camino rápido: usar chunks pre-horneados directamente desde el .res si coinciden
+	if not reducir_densidad and not _datos_modificados and recurso_datos != null and "chunks_prehorneados" in recurso_datos:
+		var pre_chunks: Array = recurso_datos.chunks_prehorneados
+		if not pre_chunks.is_empty() and is_equal_approx(float(recurso_datos.tamano_chunk_horneado), tam_chunk):
+			var islas_pre: Array[Node] = _obtener_islas_escena() if curvar_en_bordes_isla else ([] as Array[Node])
+			var firma_pre: int = _calcular_firma_bordes(transforms, islas_pre)
+			_ultima_firma_bordes = firma_pre
+			if int(recurso_datos.firma_chunks) == firma_pre:
+				var items_pre: Array = []
+				for pc in pre_chunks:
+					var count_pc: int = int(pc.get("count", 0))
+					var buf_pc: PackedFloat32Array = pc.get("buffer", PackedFloat32Array())
+					if count_pc <= 0 or buf_pc.size() != count_pc * 16:
+						continue
+					var mm_pc := MultiMesh.new()
+					mm_pc.transform_format = MultiMesh.TRANSFORM_3D
+					mm_pc.use_custom_data = true
+					mm_pc.mesh = mesh_a_usar
+					mm_pc.instance_count = count_pc
+					mm_pc.buffer = buf_pc
+					var aabb_pc: AABB = pc["aabb"]
+					mm_pc.custom_aabb = aabb_pc
+					_instanciar_chunk_node(pc["name"], pc["pos"], aabb_pc, mm_pc, mat_actual, dist_culling)
+					if puede_cachear:
+						items_pre.append({"name": pc["name"], "pos": pc["pos"], "aabb": aabb_pc, "mm": mm_pc})
+				if puede_cachear and not items_pre.is_empty():
+					if _cache_chunks_runtime.size() >= 16:
+						_cache_chunks_runtime.clear()
+					_cache_chunks_runtime[archivo_datos_pasto] = {
+						"firma": firma_pre,
+						"total": transforms.size(),
+						"h_pasto": h_pasto,
+						"tam_chunk": tam_chunk,
+						"mesh": mesh_a_usar,
+						"items": items_pre
+					}
+				if multimesh:
+					multimesh.instance_count = 0
+					multimesh.custom_aabb = AABB()
+				custom_aabb = AABB()
+				return
+
+	# Calcular custom_data de bordes y aplicar reducción determinista en móvil si corresponde
+	var custom_bordes: PackedColorArray = _calcular_custom_data_bordes(transforms)
+	var transforms_activos: Array[Transform3D] = transforms
+	var bordes_activos: PackedColorArray = custom_bordes
+
+	if reducir_densidad:
+		var umbral: int = int(round(factor_movil * 1000.0))
+		var t_filt: Array[Transform3D] = []
+		var b_filt := PackedColorArray()
+		for idx_f in range(transforms.size()):
+			if ((idx_f * 2654435761) & 0x7FFFFFFF) % 1000 < umbral:
+				t_filt.append(transforms[idx_f])
+				b_filt.append(custom_bordes[idx_f])
+		transforms_activos = t_filt
+		bordes_activos = b_filt
+
+	var datos_chunks: Array[Dictionary] = _generar_datos_chunks(transforms_activos, bordes_activos, h_pasto, tam_chunk)
+	var items_cache: Array = []
+	for dc in datos_chunks:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh_a_usar
+		mm.instance_count = dc["count"]
+		mm.buffer = dc["buffer"]
+		mm.custom_aabb = dc["aabb"]
+		_instanciar_chunk_node(dc["name"], dc["pos"], dc["aabb"], mm, mat_actual, dist_culling)
 		if puede_cachear:
-			items_cache.append({
-				"name": chunk_name,
-				"pos": chunk_center,
-				"aabb": aabb_local,
-				"mm": mm
-			})
+			items_cache.append({"name": dc["name"], "pos": dc["pos"], "aabb": dc["aabb"], "mm": mm})
 
 	if puede_cachear and _ultima_firma_bordes != 0:
 		if _cache_chunks_runtime.size() >= 16:
@@ -2342,6 +2576,7 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 			"firma": _ultima_firma_bordes,
 			"total": transforms.size(),
 			"h_pasto": h_pasto,
+			"tam_chunk": tam_chunk,
 			"mesh": mesh_a_usar,
 			"items": items_cache
 		}
@@ -2352,14 +2587,18 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 		multimesh.custom_aabb = AABB()
 	custom_aabb = AABB()
 
-## Crea una malla de briznas afiladas en punta con 4 tramos verticales para una curvatura suave y continua en bordes
+## Crea una malla de briznas afiladas en punta indexada con LOD adaptativo (PC vs Móvil)
 func _crear_malla_pasto_procedural() -> ArrayMesh:
-	var num_briznas: int = max(1, briznas_por_manojo if briznas_por_manojo != null else 4)
-	var h_cfg: float = alto_pasto if (alto_pasto != null and alto_pasto > 0.0) else 0.40
-	var w_cfg: float = ancho_pasto if (ancho_pasto != null and ancho_pasto > 0.0) else 0.16
+	var num_briznas: int = max(1, briznas_por_manojo if briznas_por_manojo != null else 1)
+	var h_cfg: float = alto_pasto if (alto_pasto != null and alto_pasto > 0.0) else 0.25
+	var w_cfg: float = ancho_pasto if (ancho_pasto != null and ancho_pasto > 0.0) else 0.30
 	var curva_cfg: float = curvatura_puntas if curvatura_puntas != null else 0.10
+	var es_movil: bool = _es_entorno_movil()
+	var segmentos: int = clampi(segmentos_brizna_movil if es_movil else segmentos_brizna_pc, 1, 4)
+	if es_movil and factor_densidad_movil < 0.99:
+		w_cfg *= lerpf(1.0, 1.18, 1.0 - factor_densidad_movil)
 
-	var m_key := "%d_%.4f_%.4f_%.4f" % [num_briznas, h_cfg, w_cfg, curva_cfg]
+	var m_key := "%d_%d_%.4f_%.4f_%.4f" % [num_briznas, segmentos, h_cfg, w_cfg, curva_cfg]
 	if _mesh_pasto_cache.has(m_key):
 		return _mesh_pasto_cache[m_key] as ArrayMesh
 
@@ -2369,8 +2608,21 @@ func _crear_malla_pasto_procedural() -> ArrayMesh:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 12345 # Semilla constante para que la forma base del mechón sea consistente
 
-	var niveles_t: Array[float] = [0.0, 0.28, 0.56, 0.80]
-	var anchos_rel: Array[float] = [0.50, 0.43, 0.32, 0.17]
+	var niveles_t: Array[float] = []
+	var anchos_rel: Array[float] = []
+	match segmentos:
+		1:
+			niveles_t = [0.0]
+			anchos_rel = [0.50]
+		2:
+			niveles_t = [0.0, 0.52]
+			anchos_rel = [0.50, 0.33]
+		3:
+			niveles_t = [0.0, 0.35, 0.70]
+			anchos_rel = [0.50, 0.40, 0.22]
+		_:
+			niveles_t = [0.0, 0.28, 0.56, 0.80]
+			anchos_rel = [0.50, 0.43, 0.32, 0.17]
 
 	for i in range(num_briznas):
 		var angulo_base: float = float(i) * (TAU / float(num_briznas))
@@ -2446,6 +2698,7 @@ func _crear_malla_pasto_procedural() -> ArrayMesh:
 		st.set_uv(Vector2(0.5, 1.0))
 		st.add_vertex(p_tip)
 
+	st.index()
 	var m_res := st.commit()
 	if _mesh_pasto_cache.size() >= 32:
 		_mesh_pasto_cache.clear()
@@ -2499,3 +2752,594 @@ func _process(_delta: float) -> void:
 	if pos_f.distance_squared_to(_pos_fantasma_ant) > 0.0004:
 		_pos_fantasma_ant = pos_f
 		_shader_mat.set_shader_parameter("posicion_fantasma", pos_f)
+
+# ==============================================================================
+# GESTIÓN DE PLATAFORMAS, RELLENO AUTOMÁTICO, RECONSTRUCCIÓN Y RALEO
+# ==============================================================================
+
+func obtener_ruta_plataforma(nodo: Node) -> String:
+	if not is_instance_valid(nodo):
+		return ""
+	if is_inside_tree() and nodo.is_inside_tree():
+		return String(get_path_to(nodo))
+	return nodo.name
+
+func obtener_o_crear_id_plataforma(ruta: String) -> int:
+	if ruta.is_empty():
+		return -1
+	var idx: int = tabla_plataformas.find(ruta)
+	if idx != -1:
+		return idx
+	tabla_plataformas.append(ruta)
+	return tabla_plataformas.size() - 1
+
+func _es_id_plataforma_bloqueado(plat_id: int) -> bool:
+	if plat_id < 0 or plat_id >= tabla_plataformas.size():
+		return false
+	return es_plataforma_bloqueada(tabla_plataformas[plat_id])
+
+func es_plataforma_bloqueada(nodo_o_ruta: Variant) -> bool:
+	var ruta: String = ""
+	if nodo_o_ruta is Node:
+		ruta = obtener_ruta_plataforma(nodo_o_ruta as Node)
+	elif nodo_o_ruta is String:
+		ruta = nodo_o_ruta as String
+	if ruta.is_empty() or not configuracion_plataformas.has(ruta):
+		return false
+	var cfg = configuracion_plataformas[ruta]
+	return bool(cfg.get("bloqueada", false)) if cfg is Dictionary else false
+
+func establecer_plataforma_bloqueada(nodo_o_ruta: Variant, bloqueada: bool) -> void:
+	var ruta: String = ""
+	if nodo_o_ruta is Node:
+		ruta = obtener_ruta_plataforma(nodo_o_ruta as Node)
+	elif nodo_o_ruta is String:
+		ruta = nodo_o_ruta as String
+	if ruta.is_empty():
+		return
+	obtener_o_crear_id_plataforma(ruta)
+	var cfg: Dictionary = {}
+	if configuracion_plataformas.has(ruta) and configuracion_plataformas[ruta] is Dictionary:
+		cfg = (configuracion_plataformas[ruta] as Dictionary).duplicate()
+	cfg["bloqueada"] = bloqueada
+	configuracion_plataformas[ruta] = cfg
+	_datos_modificados = true
+
+func _es_nodo_ignorado_plataforma(nodo: Node) -> bool:
+	if not is_instance_valid(nodo) or nodo == self:
+		return true
+	if nodo.name.begins_with("_GizmoPincelPasto") or nodo.name.begins_with("PastoChunk_"):
+		return true
+	var actual: Node = nodo
+	var root_node: Node = get_tree().root if is_inside_tree() else null
+	while actual != null and actual != root_node:
+		if actual == self or actual is CharacterBody3D:
+			return true
+		for g in ["vivos", "fantasmas", "personajes", "coleccionables", "interactivos", "faroles", "monedas", "botones", "generador_pasto"]:
+			if actual.is_in_group(g):
+				return true
+		var n: String = actual.name.to_lower()
+		if n.begins_with("jugador") or n.begins_with("fantasma") or n.begins_with("farol") \
+		   or n.begins_with("moneda") or n.begins_with("cristal") or n.begins_with("boton") \
+		   or n.begins_with("interruptor") or n.begins_with("goal") or n.begins_with("puerta") \
+		   or n.begins_with("caja_empujable") or n.begins_with("arbol") or n.begins_with("islaslejanas"):
+			return true
+		actual = actual.get_parent()
+	return false
+
+func obtener_plataformas_disponibles() -> Array[Node]:
+	var resultado: Array[Node] = []
+	var visitados: Dictionary = {}
+	var raiz: Node = get_tree().edited_scene_root if (Engine.is_editor_hint() and is_inside_tree()) else (get_tree().current_scene if is_inside_tree() else get_parent())
+	if not is_instance_valid(raiz):
+		raiz = get_parent()
+	if not is_instance_valid(raiz):
+		return resultado
+
+	# 1. Primero todas las IslaFlotante
+	var islas: Array[Node] = _obtener_islas_escena()
+	for isla in islas:
+		if is_instance_valid(isla) and not visitados.has(isla) and not _es_nodo_ignorado_plataforma(isla):
+			visitados[isla] = true
+			resultado.append(isla)
+
+	# 2. Plataformas StaticBody3D / CSGShape3D que no estén dentro de una IslaFlotante ya listada
+	var cola: Array[Node] = [raiz]
+	while not cola.is_empty():
+		var cur: Node = cola.pop_front()
+		for hijo in cur.get_children():
+			cola.append(hijo)
+		if visitados.has(cur) or _es_nodo_ignorado_plataforma(cur):
+			continue
+		var dentro_de_isla := false
+		var p: Node = cur.get_parent()
+		while is_instance_valid(p):
+			if visitados.has(p) and p.has_method("calcular_altura_en"):
+				dentro_de_isla = true
+				break
+			p = p.get_parent()
+		if dentro_de_isla:
+			continue
+		if cur is StaticBody3D or cur is CSGShape3D:
+			visitados[cur] = true
+			resultado.append(cur)
+	return resultado
+
+func obtener_estadisticas_plataformas() -> Dictionary:
+	var conteos: Dictionary = {}
+	var datos: Array[Transform3D] = obtener_datos_pintados()
+	var total: int = datos.size()
+	var plat_ids: PackedInt32Array
+	if _datos_modificados or not datos_pasto_pintado.is_empty():
+		plat_ids = plataformas_pasto_pintado
+	elif recurso_datos != null and "plataforma_ids" in recurso_datos:
+		plat_ids = recurso_datos.plataforma_ids
+		_cargar_metadatos_plataformas_desde_recurso()
+	var n_ids: int = plat_ids.size()
+	for i in range(mini(total, n_ids)):
+		var pid: int = plat_ids[i]
+		if pid >= 0 and pid < tabla_plataformas.size():
+			var ruta: String = tabla_plataformas[pid]
+			conteos[ruta] = int(conteos.get(ruta, 0)) + 1
+	return conteos
+
+func obtener_estadisticas_rendimiento() -> Dictionary:
+	var total: int = obtener_datos_pintados().size()
+	var num_briznas: int = max(1, briznas_por_manojo if briznas_por_manojo != null else 1)
+	var seg_pc: int = clampi(segmentos_brizna_pc, 2, 4)
+	var seg_mov: int = clampi(segmentos_brizna_movil, 1, 4)
+	var tris_por_brizna_pc: int = (seg_pc * 2 - 1) * num_briznas
+	var tris_por_brizna_mov: int = (seg_mov * 2 - 1) * num_briznas
+	var inst_movil: int = int(round(float(total) * clampf(factor_densidad_movil, 0.2, 1.0)))
+	var estado: String = "optimo"
+	if inst_movil > 70000:
+		estado = "alto"
+	elif inst_movil > 35000:
+		estado = "moderado"
+	return {
+		"total_instancias": total,
+		"instancias_movil": inst_movil,
+		"triangulos_pc": total * tris_por_brizna_pc,
+		"triangulos_movil": inst_movil * tris_por_brizna_mov,
+		"estado_movil": estado
+	}
+
+func limpiar_plataforma(nodo_plataforma: Node, forzar: bool = false) -> int:
+	if not is_instance_valid(nodo_plataforma):
+		return 0
+	var ruta: String = obtener_ruta_plataforma(nodo_plataforma)
+	if not forzar and es_plataforma_bloqueada(ruta):
+		return 0
+	if modo_distribucion != 0:
+		modo_distribucion = 0
+	_asegurar_datos_editables()
+	if datos_pasto_pintado.is_empty():
+		return 0
+
+	var target_id: int = tabla_plataformas.find(ruta)
+	var a_borrar_set: Dictionary = {}
+	if target_id != -1:
+		for i in range(plataformas_pasto_pintado.size()):
+			if plataformas_pasto_pintado[i] == target_id:
+				a_borrar_set[i] = true
+
+	# Compatibilidad con briznas legadas (id == -1) sobre IslaFlotante
+	if nodo_plataforma.has_method("calcular_altura_en"):
+		_indices_por_isla.erase(nodo_plataforma)
+		var idxs_isla: Array = _obtener_indices_de_isla(nodo_plataforma)
+		for idx_v in idxs_isla:
+			var idx_i: int = int(idx_v)
+			if idx_i < plataformas_pasto_pintado.size() and plataformas_pasto_pintado[idx_i] == -1:
+				a_borrar_set[idx_i] = true
+
+	if a_borrar_set.is_empty():
+		return 0
+
+	var indices_borrar: Array[int] = []
+	for k in a_borrar_set.keys():
+		indices_borrar.append(int(k))
+	_eliminar_indices_swap_remove(indices_borrar)
+	return indices_borrar.size()
+
+func _aabb_local_de_shape(shape: Shape3D) -> Dictionary:
+	if shape is BoxShape3D:
+		var ext: Vector3 = (shape as BoxShape3D).size * 0.5
+		return {"aabb": AABB(-ext, ext * 2.0), "es_cilindro": false}
+	elif shape is CylinderShape3D:
+		var cyl := shape as CylinderShape3D
+		var r: float = cyl.radius
+		var hh: float = cyl.height * 0.5
+		return {"aabb": AABB(Vector3(-r, -hh, -r), Vector3(r * 2.0, hh * 2.0, r * 2.0)), "es_cilindro": true}
+	elif shape is CapsuleShape3D:
+		var cap := shape as CapsuleShape3D
+		var r: float = cap.radius
+		var hh: float = cap.height * 0.5
+		return {"aabb": AABB(Vector3(-r, -hh, -r), Vector3(r * 2.0, hh * 2.0, r * 2.0)), "es_cilindro": true}
+	elif shape is SphereShape3D:
+		var sph := shape as SphereShape3D
+		var r: float = sph.radius
+		return {"aabb": AABB(Vector3(-r, -r, -r), Vector3(r * 2.0, r * 2.0, r * 2.0)), "es_cilindro": true}
+	var dbg_mesh: Mesh = shape.get_debug_mesh() if shape != null else null
+	if dbg_mesh != null:
+		return {"aabb": dbg_mesh.get_aabb(), "es_cilindro": false}
+	return {"aabb": AABB(Vector3(-0.25, -0.25, -0.25), Vector3(0.5, 0.5, 0.5)), "es_cilindro": false}
+
+func _es_hijo_de_area(nodo: Node, raiz_obs: Node) -> bool:
+	var actual: Node = nodo.get_parent()
+	while actual != null and actual != raiz_obs:
+		if actual is Area3D:
+			return true
+		actual = actual.get_parent()
+	return raiz_obs is Area3D and nodo != raiz_obs
+
+func _extraer_huella_obstaculo(nodo_obs: Node3D) -> Array[Dictionary]:
+	var huellas: Array[Dictionary] = []
+	var cola: Array[Node] = [nodo_obs]
+	var col_shapes: Array[CollisionShape3D] = []
+	var visuales: Array[VisualInstance3D] = []
+
+	while not cola.is_empty():
+		var cur: Node = cola.pop_front()
+		for h in cur.get_children():
+			cola.append(h)
+		if cur is CollisionShape3D:
+			var cs := cur as CollisionShape3D
+			if not cs.disabled and cs.shape != null and not _es_hijo_de_area(cs, nodo_obs):
+				col_shapes.append(cs)
+		elif cur is VisualInstance3D and cur.is_visible_in_tree():
+			visuales.append(cur as VisualInstance3D)
+
+	if not col_shapes.is_empty():
+		for cs in col_shapes:
+			var info_s: Dictionary = _aabb_local_de_shape(cs.shape)
+			var aabb_loc: AABB = info_s["aabb"]
+			var xf: Transform3D = cs.global_transform
+			var aabb_g: AABB = xf * aabb_loc
+			var rx: float = maxf(0.05, aabb_g.size.x * 0.5)
+			var rz: float = maxf(0.05, aabb_g.size.z * 0.5)
+			huellas.append({
+				"min_x": aabb_g.position.x,
+				"max_x": aabb_g.end.x,
+				"min_z": aabb_g.position.z,
+				"max_z": aabb_g.end.z,
+				"min_y": aabb_g.position.y,
+				"max_y": aabb_g.end.y,
+				"es_cilindro": bool(info_s["es_cilindro"]),
+				"cx": aabb_g.position.x + rx,
+				"cz": aabb_g.position.z + rz,
+				"rx": rx,
+				"rz": rz
+			})
+		return huellas
+
+	# Si el objeto es un Area3D puro sin cuerpo sólido (ej. moneda/cristal flotante), no bloquear el pasto debajo
+	if nodo_obs is Area3D:
+		return huellas
+
+	if not visuales.is_empty():
+		var aabb_v := AABB()
+		var tiene_v := false
+		for vi in visuales:
+			var ab: AABB = vi.global_transform * vi.get_aabb()
+			if not tiene_v:
+				aabb_v = ab
+				tiene_v = true
+			else:
+				aabb_v = aabb_v.merge(ab)
+		if tiene_v:
+			var rx_v: float = maxf(0.05, aabb_v.size.x * 0.5)
+			var rz_v: float = maxf(0.05, aabb_v.size.z * 0.5)
+			huellas.append({
+				"min_x": aabb_v.position.x,
+				"max_x": aabb_v.end.x,
+				"min_z": aabb_v.position.z,
+				"max_z": aabb_v.end.z,
+				"min_y": aabb_v.position.y,
+				"max_y": aabb_v.end.y,
+				"es_cilindro": false,
+				"cx": aabb_v.position.x + rx_v,
+				"cz": aabb_v.position.z + rz_v,
+				"rx": rx_v,
+				"rz": rz_v
+			})
+	return huellas
+
+func _recolectar_obstaculos_escena() -> Array[Dictionary]:
+	var obs: Array[Dictionary] = []
+	if not is_inside_tree():
+		return obs
+	var raiz: Node = get_tree().edited_scene_root if Engine.is_editor_hint() else get_tree().current_scene
+	if not is_instance_valid(raiz):
+		raiz = get_parent()
+	if not is_instance_valid(raiz):
+		return obs
+	var visitados: Dictionary = {}
+	var cola: Array[Node] = [raiz]
+	while not cola.is_empty():
+		var cur: Node = cola.pop_front()
+		if not (cur is Node3D) or cur == self:
+			for h in cur.get_children():
+				cola.append(h)
+			continue
+		var es_obs := false
+		for g in ["interactivos", "faroles", "botones"]:
+			if cur.is_in_group(g):
+				es_obs = true
+				break
+		if not es_obs:
+			var n: String = cur.name.to_lower()
+			if n.begins_with("arbol") or n.begins_with("farol") \
+			   or n.begins_with("boton") or n.begins_with("interruptor") or n.begins_with("ruina") \
+			   or n.begins_with("puerta") or n.begins_with("goal") or n.begins_with("caja_empujable"):
+				es_obs = true
+		if es_obs and not visitados.has(cur):
+			visitados[cur] = true
+			for huella in _extraer_huella_obstaculo(cur as Node3D):
+				obs.append(huella)
+			# No descender dentro de este obstáculo para evitar duplicar sus partes internas
+			continue
+		for h in cur.get_children():
+			cola.append(h)
+	return obs
+
+func _punto_en_obstaculo(pos_mundo: Vector3, obs_lista: Array[Dictionary], margen: float) -> bool:
+	for obs in obs_lista:
+		# Ignorar objetos flotando por encima del suelo o enterrados muy por debajo
+		if float(obs["min_y"]) > pos_mundo.y + 0.25 or float(obs["max_y"]) < pos_mundo.y - 0.5:
+			continue
+		if bool(obs["es_cilindro"]):
+			var rx: float = float(obs["rx"]) + margen
+			var rz: float = float(obs["rz"]) + margen
+			if rx <= 0.001 or rz <= 0.001:
+				continue
+			var dx: float = (pos_mundo.x - float(obs["cx"])) / rx
+			var dz: float = (pos_mundo.z - float(obs["cz"])) / rz
+			if (dx * dx + dz * dz) <= 1.0:
+				return true
+		else:
+			if pos_mundo.x >= float(obs["min_x"]) - margen and pos_mundo.x <= float(obs["max_x"]) + margen \
+			   and pos_mundo.z >= float(obs["min_z"]) - margen and pos_mundo.z <= float(obs["max_z"]) + margen:
+				return true
+	return false
+
+func _pertenece_a_plataforma(collider: Object, plataforma: Node) -> bool:
+	if not (collider is Node) or not is_instance_valid(plataforma):
+		return false
+	var actual: Node = collider as Node
+	while actual != null:
+		if actual == plataforma:
+			return true
+		actual = actual.get_parent()
+	return plataforma.is_ancestor_of(collider as Node)
+
+func _calcular_aabb_global_plataforma(nodo: Node) -> AABB:
+	var aabb_total := AABB()
+	var tiene := false
+	var cola: Array[Node] = [nodo]
+	while not cola.is_empty():
+		var cur: Node = cola.pop_front()
+		for h in cur.get_children():
+			cola.append(h)
+		if cur is VisualInstance3D and (cur as VisualInstance3D).is_inside_tree():
+			var vi := cur as VisualInstance3D
+			var ab: AABB = vi.global_transform * vi.get_aabb()
+			if not tiene:
+				aabb_total = ab
+				tiene = true
+			else:
+				aabb_total = aabb_total.merge(ab)
+	if not tiene and nodo is Node3D:
+		var gp: Vector3 = (nodo as Node3D).global_position
+		aabb_total = AABB(gp - Vector3(5.0, 2.0, 5.0), Vector3(10.0, 4.0, 10.0))
+	return aabb_total
+
+func rellenar_plataforma(nodo_plataforma: Node, config: Dictionary = {}) -> int:
+	if not is_instance_valid(nodo_plataforma):
+		return 0
+	var ruta: String = obtener_ruta_plataforma(nodo_plataforma)
+	if ruta.is_empty():
+		return 0
+	if es_plataforma_bloqueada(ruta):
+		return 0
+
+	if modo_distribucion != 0:
+		modo_distribucion = 0
+	_asegurar_datos_editables()
+
+	var cfg_prev: Dictionary = configuracion_plataformas.get(ruta, {}) if configuracion_plataformas.has(ruta) else {}
+	var cfg_final: Dictionary = {
+		"densidad": float(config.get("densidad", cfg_prev.get("densidad", float(densidad_pincel)))),
+		"semilla": int(config.get("semilla", cfg_prev.get("semilla", hash(ruta) & 0x7FFFFFFF))),
+		"margen_borde": float(config.get("margen_borde", cfg_prev.get("margen_borde", 0.08))),
+		"pendiente_maxima": float(config.get("pendiente_maxima", cfg_prev.get("pendiente_maxima", pendiente_maxima))),
+		"evitar_obstaculos": bool(config.get("evitar_obstaculos", cfg_prev.get("evitar_obstaculos", evitar_obstaculos_al_rellenar))),
+		"radio_obstaculos": float(config.get("radio_obstaculos", cfg_prev.get("radio_obstaculos", margen_obstaculos))),
+		"escala_min": float(config.get("escala_min", cfg_prev.get("escala_min", variacion_escala.x))),
+		"escala_max": float(config.get("escala_max", cfg_prev.get("escala_max", variacion_escala.y))),
+		"bloqueada": false
+	}
+	if config.has("preset"):
+		cfg_final["preset"] = config["preset"]
+	elif cfg_prev.has("preset"):
+		cfg_final["preset"] = cfg_prev["preset"]
+
+	limpiar_plataforma(nodo_plataforma, true)
+	var plat_id: int = obtener_o_crear_id_plataforma(ruta)
+	configuracion_plataformas[ruta] = cfg_final
+
+	var densidad: float = maxf(1.0, float(cfg_final["densidad"]))
+	var paso: float = 1.0 / sqrt(densidad)
+	var margen_borde: float = float(cfg_final["margen_borde"])
+	var pend_max: float = float(cfg_final["pendiente_maxima"])
+	var cos_max: float = cos(deg_to_rad(pend_max))
+	var rad_max_pend: float = deg_to_rad(pend_max)
+	var esc_min: float = float(cfg_final["escala_min"])
+	var esc_max: float = maxf(esc_min, float(cfg_final["escala_max"]))
+	var evitar_obs: bool = bool(cfg_final["evitar_obstaculos"])
+	var margen_obs: float = clampf(float(cfg_final["radio_obstaculos"]), 0.0, 1.5)
+	var obstaculos: Array[Dictionary] = _recolectar_obstaculos_escena() if evitar_obs else ([] as Array[Dictionary])
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg_final["semilla"])
+
+	var inv_xf_pasto: Transform3D = global_transform.affine_inverse()
+	var inv_basis: Basis = global_transform.basis.inverse() if alinear_con_superficie else Basis()
+	var nuevas: Array[Transform3D] = []
+
+	if nodo_plataforma.has_method("evaluar_punto_malla_superficie"):
+		if "_perimetro_pts_cache" in nodo_plataforma and nodo_plataforma._perimetro_pts_cache.is_empty() and nodo_plataforma.has_method("regenerar"):
+			nodo_plataforma.regenerar()
+		var ancho_i: float = float(nodo_plataforma.ancho) if ("ancho" in nodo_plataforma) else 10.0
+		var largo_i: float = float(nodo_plataforma.largo) if ("largo" in nodo_plataforma) else 10.0
+		var rx: float = ancho_i * 0.5 * 1.15
+		var rz: float = largo_i * 0.5 * 1.15
+		if "_perimetro_pts_cache" in nodo_plataforma:
+			for p_per in nodo_plataforma._perimetro_pts_cache:
+				rx = maxf(rx, absf(p_per.x) + 0.5)
+				rz = maxf(rz, absf(p_per.z) + 0.5)
+		var xf_isla: Transform3D = nodo_plataforma.global_transform
+		var basis_isla: Basis = xf_isla.basis
+		var cols: int = maxi(1, int(ceil((rx * 2.0) / paso)))
+		var rows: int = maxi(1, int(ceil((rz * 2.0) / paso)))
+
+		for r in range(rows):
+			for c in range(cols):
+				var lx: float = -rx + (float(c) + 0.5 + rng.randf_range(-0.42, 0.42)) * paso
+				var lz: float = -rz + (float(r) + 0.5 + rng.randf_range(-0.42, 0.42)) * paso
+				var pos_xz := Vector2(lx, lz)
+				if nodo_plataforma.has_method("tiene_punto_en_superficie") and not nodo_plataforma.tiene_punto_en_superficie(pos_xz):
+					continue
+				var info: Dictionary = nodo_plataforma.evaluar_punto_malla_superficie(pos_xz)
+				var d_borde: float = float(info.get("dist_borde", 999.0))
+				if d_borde < margen_borde:
+					continue
+				var norm_mundo: Vector3 = (basis_isla * (info.get("normal", Vector3.UP) as Vector3)).normalized()
+				if norm_mundo.dot(Vector3.UP) < cos_max:
+					continue
+				var pos_mundo: Vector3 = xf_isla * Vector3(lx, float(info.get("altura", 0.0)), lz)
+				if evitar_obs and not obstaculos.is_empty() and _punto_en_obstaculo(pos_mundo, obstaculos, margen_obs):
+					continue
+				var t_brizna: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_mundo, norm_mundo, rng, esc_min, esc_max, rad_max_pend)
+				nuevas.append(t_brizna)
+	elif is_inside_tree() and get_world_3d() != null:
+		var aabb_g: AABB = _calcular_aabb_global_plataforma(nodo_plataforma)
+		var space_state := get_world_3d().direct_space_state
+		var query := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO)
+		query.collide_with_bodies = true
+		query.collide_with_areas = true
+		query.collision_mask = capas_colision_permitidas if capas_colision_permitidas > 0 else 0xFFFFFFFF
+		var y_top: float = aabb_g.end.y + 1.5
+		var y_bot: float = aabb_g.position.y - 1.5
+		var cols_g: int = maxi(1, int(ceil(aabb_g.size.x / paso)))
+		var rows_g: int = maxi(1, int(ceil(aabb_g.size.z / paso)))
+
+		for r in range(rows_g):
+			for c in range(cols_g):
+				var wx: float = aabb_g.position.x + (float(c) + 0.5 + rng.randf_range(-0.42, 0.42)) * paso
+				var wz: float = aabb_g.position.z + (float(r) + 0.5 + rng.randf_range(-0.42, 0.42)) * paso
+				query.from = Vector3(wx, y_top, wz)
+				query.to = Vector3(wx, y_bot, wz)
+				var hit: Dictionary = space_state.intersect_ray(query)
+				if hit.is_empty():
+					continue
+				if not _pertenece_a_plataforma(hit.collider, nodo_plataforma):
+					continue
+				var norm_m: Vector3 = hit.normal
+				if norm_m.dot(Vector3.UP) < cos_max:
+					continue
+				var pos_m: Vector3 = hit.position
+				if evitar_obs and not obstaculos.is_empty() and _punto_en_obstaculo(pos_m, obstaculos, margen_obs):
+					continue
+				var t_g: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_m, norm_m, rng, esc_min, esc_max, rad_max_pend)
+				nuevas.append(t_g)
+
+	if not nuevas.is_empty():
+		for t in nuevas:
+			datos_pasto_pintado.append(t)
+			plataformas_pasto_pintado.append(plat_id)
+		_datos_modificados = true
+		_anadir_instancias_incrementales(nuevas)
+
+	return nuevas.size()
+
+func _crear_transform_brizna(inv_xf_pasto: Transform3D, inv_basis: Basis, pos_mundo: Vector3, norm_mundo: Vector3, rng: RandomNumberGenerator, esc_min: float, esc_max: float, rad_max_pend: float) -> Transform3D:
+	var local_pos: Vector3 = inv_xf_pasto * pos_mundo
+	var local_norm: Vector3 = (inv_basis * norm_mundo).normalized() if alinear_con_superficie else Vector3.UP
+	var rot_y: float = rng.randf_range(0.0, TAU)
+	var factor_esc: float = rng.randf_range(esc_min, esc_max)
+	var t := Transform3D()
+	if alinear_con_superficie and absf(local_norm.dot(Vector3.UP)) < 0.999:
+		var norm_suave: Vector3 = local_norm.lerp(Vector3.UP, 0.35).normalized()
+		var eje_rot: Vector3 = Vector3.UP.cross(norm_suave).normalized()
+		var angulo_rot: float = minf(Vector3.UP.angle_to(norm_suave), rad_max_pend * 0.65)
+		if eje_rot.length_squared() > 0.001:
+			t = t.rotated(eje_rot, angulo_rot)
+	t = t.rotated_local(Vector3.UP, rot_y)
+	t = t.scaled_local(Vector3(factor_esc, factor_esc, factor_esc))
+	t.origin = local_pos - local_norm * enterramiento_raiz
+	return t
+
+func reconstruir_plataforma(nodo_plataforma: Node, overrides: Dictionary = {}) -> int:
+	if not is_instance_valid(nodo_plataforma):
+		return 0
+	var ruta: String = obtener_ruta_plataforma(nodo_plataforma)
+	if es_plataforma_bloqueada(ruta):
+		return 0
+	var cfg: Dictionary = (configuracion_plataformas[ruta] as Dictionary).duplicate() if (configuracion_plataformas.has(ruta) and configuracion_plataformas[ruta] is Dictionary) else {}
+	for k in overrides.keys():
+		cfg[k] = overrides[k]
+	return rellenar_plataforma(nodo_plataforma, cfg)
+
+func reconstruir_todas_las_plataformas(overrides: Dictionary = {}) -> int:
+	var total_gen: int = 0
+	for plat in obtener_plataformas_disponibles():
+		var ruta: String = obtener_ruta_plataforma(plat)
+		if configuracion_plataformas.has(ruta) and not es_plataforma_bloqueada(ruta):
+			total_gen += reconstruir_plataforma(plat, overrides)
+	return total_gen
+
+func ralear_en_posicion(pos_mundo: Vector3, radio: float, intensidad: float = 0.35) -> int:
+	if modo_distribucion != 0:
+		return 0
+	_asegurar_datos_editables()
+	var total_actual: int = datos_pasto_pintado.size()
+	if total_actual == 0:
+		return 0
+	if not _grid_valido:
+		_reconstruir_grid_espacial()
+
+	var local_center: Vector3 = to_local(pos_mundo)
+	var min_cx: int = int(floor((local_center.x - radio) / GRID_CELL_SIZE))
+	var max_cx: int = int(floor((local_center.x + radio) / GRID_CELL_SIZE))
+	var min_cz: int = int(floor((local_center.z - radio) / GRID_CELL_SIZE))
+	var max_cz: int = int(floor((local_center.z + radio) / GRID_CELL_SIZE))
+
+	var candidatos_set: Dictionary = {}
+	for cx in range(min_cx, max_cx + 1):
+		for cz in range(min_cz, max_cz + 1):
+			var key := Vector2i(cx, cz)
+			if _grid_instancias.has(key):
+				for idx in _grid_instancias[key]:
+					candidatos_set[idx] = true
+
+	if candidatos_set.is_empty():
+		return 0
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var prob: float = clampf(intensidad, 0.05, 0.95)
+	var indices_a_borrar: Array[int] = []
+	for idx in candidatos_set.keys():
+		if idx >= total_actual:
+			continue
+		if idx < plataformas_pasto_pintado.size() and _es_id_plataforma_bloqueado(plataformas_pasto_pintado[idx]):
+			continue
+		var t: Transform3D = datos_pasto_pintado[idx]
+		var offset := Vector2(t.origin.x - local_center.x, t.origin.z - local_center.z)
+		if _esta_dentro_de_forma(offset, radio, forma_pincel) and rng.randf() < prob:
+			indices_a_borrar.append(idx)
+
+	if indices_a_borrar.is_empty():
+		return 0
+	_eliminar_indices_swap_remove(indices_a_borrar)
+	return indices_a_borrar.size()

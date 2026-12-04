@@ -20,16 +20,26 @@ var _ultima_pos_pintada: Vector3 = Vector3.INF
 const RUTA_PINCELES_JSON = "res://addons/pincel-pasto/pinceles.json"
 
 const PINCELES_PREDETERMINADOS = {
-	"🌱 Césped Suave": {"radio": 1.5, "densidad": 25, "forma": 0},
-	"🌿 Pradera Densa": {"radio": 2.2, "densidad": 200, "forma": 0},
-	"🌾 Pasto Silvestre": {"radio": 2.8, "densidad": 60, "forma": 0},
-	"🍃 Detalle Fino": {"radio": 0.7, "densidad": 120, "forma": 0},
-	"🚜 Relleno Masivo": {"radio": 6.0, "densidad": 500, "forma": 0},
-	"🍩 Corona Perimetral": {"radio": 2.0, "densidad": 180, "forma": 3},
-	"➖ Sendero / Borde": {"radio": 1.2, "densidad": 150, "forma": 4}
+	"🏆 Nivel 1 (Base)": {"radio": 0.8, "densidad": 200, "forma": 0, "escala_min": 0.65, "escala_max": 1.25, "margen_borde": 0.08, "evitar_obstaculos": false},
+	"🌱 Césped Suave": {"radio": 1.5, "densidad": 25, "forma": 0, "escala_min": 0.65, "escala_max": 1.25, "margen_borde": 0.08, "evitar_obstaculos": false},
+	"🌿 Pradera Densa": {"radio": 2.2, "densidad": 200, "forma": 0, "escala_min": 0.70, "escala_max": 1.30, "margen_borde": 0.08, "evitar_obstaculos": false},
+	"🌾 Pasto Silvestre": {"radio": 2.8, "densidad": 60, "forma": 0, "escala_min": 0.75, "escala_max": 1.40, "margen_borde": 0.12, "evitar_obstaculos": false},
+	"🍃 Detalle Fino": {"radio": 0.7, "densidad": 120, "forma": 0, "escala_min": 0.55, "escala_max": 1.05, "margen_borde": 0.05, "evitar_obstaculos": false},
+	"🚜 Relleno Masivo": {"radio": 6.0, "densidad": 500, "forma": 0, "escala_min": 0.65, "escala_max": 1.25, "margen_borde": 0.10, "evitar_obstaculos": false},
+	"🍩 Corona Perimetral": {"radio": 2.0, "densidad": 180, "forma": 3, "escala_min": 0.65, "escala_max": 1.25, "margen_borde": 0.05, "evitar_obstaculos": false},
+	"➖ Sendero / Borde": {"radio": 1.2, "densidad": 150, "forma": 4, "escala_min": 0.65, "escala_max": 1.25, "margen_borde": 0.08, "evitar_obstaculos": false}
 }
 
 var _pinceles_personalizados: Dictionary = {}
+
+# Modo de herramienta: 0 = Pintar, 1 = Borrar, 2 = Ralear, 3 = Elegir Plataforma
+var _modo_herramienta: int = 0
+var _intensidad_raleo: float = 0.35
+var _margen_borde_plat: float = 0.08
+var _evitar_obstaculos_plat: bool = false
+var _radio_obstaculos_plat: float = 0.08
+var _escala_min_plat: float = 0.65
+var _escala_max_plat: float = 1.25
 
 # Control de trazo para Deshacer / Rehacer (Ctrl+Z)
 var _trazo_en_curso: bool = false
@@ -41,8 +51,11 @@ var _era_borrado: bool = false
 # Barra de herramientas en el encabezado del visor 3D (ultra-compacta)
 var _toolbar: HBoxContainer = null
 var _btn_activar_pincel: Button = null
+var _opt_modo: OptionButton = null
 var _opt_pincel: OptionButton = null
 var _btn_ajustes: Button = null
+var _btn_plataformas: Button = null
+var _lbl_budget: Label = null
 
 # Menú flotante / Panel de configuración detallada del pincel
 var _popup_ajustes: PopupPanel = null
@@ -58,6 +71,20 @@ var _btn_limpiar: Button = null
 var _spin_pendiente: SpinBox = null
 var _slider_pendiente: HSlider = null
 var _btn_limpiar_paredes: Button = null
+var _spin_raleo: SpinBox = null
+var _slider_raleo: HSlider = null
+var _spin_margen_borde: SpinBox = null
+var _chk_evitar_obstaculos: CheckBox = null
+var _spin_radio_obs: SpinBox = null
+var _chk_vista_movil: CheckBox = null
+
+# Gestor de plataformas
+var _popup_plataformas: PopupPanel = null
+var _input_filtro_plat: LineEdit = null
+var _chk_auto_rellenar: CheckBox = null
+var _chk_evitar_obs_plat: CheckBox = null
+var _spin_margen_obs_plat: SpinBox = null
+var _vbox_lista_plataformas: VBoxContainer = null
 
 # Diálogo para guardar nuevo preset
 var _dialog_guardar_pincel: ConfirmationDialog = null
@@ -69,6 +96,7 @@ var _grid_cell_size: float = 0.20
 
 # Cursor visual 3D (Disco / Caja / Triángulo / Corona / Línea)
 var _gizmo_cursor: MeshInstance3D = null
+var _mat_gizmo_cursor: StandardMaterial3D = null
 var _forma_actual_gizmo: int = -1
 
 func _enter_tree() -> void:
@@ -80,6 +108,7 @@ func _exit_tree() -> void:
 	if _trazo_en_curso:
 		_finalizar_trazo()
 	_destruir_dialogo_guardar_pincel()
+	_destruir_popup_plataformas()
 	_destruir_popup_ajustes()
 	_destruir_toolbar()
 	_destruir_gizmo_cursor()
@@ -109,6 +138,8 @@ func _make_visible(visible: bool) -> void:
 	if not visible:
 		if is_instance_valid(_popup_ajustes):
 			_popup_ajustes.hide()
+		if is_instance_valid(_popup_plataformas):
+			_popup_plataformas.hide()
 		if _trazo_en_curso:
 			_finalizar_trazo()
 		_nodo_pasto = null
@@ -215,6 +246,7 @@ func _finalizar_trazo() -> void:
 
 	_datos_antes_del_trazo = []
 	_id_snapshot_antes_del_trazo = -1
+	_actualizar_budget_ui()
 
 # ==============================================================================
 # PROCESAMIENTO DE ENTRADA EN EL VISOR 3D
@@ -258,6 +290,14 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 			_posicionar_cursor(hit.position, hit.normal, radio)
 
 			if _pintando:
+				if _modo_herramienta == 2:
+					var dist_r = _ultima_pos_pintada.distance_to(hit.position)
+					var dist_paso_r = clampf(radio * 0.25, 0.12, 0.6)
+					if _ultima_pos_pintada == Vector3.INF or dist_r >= dist_paso_r:
+						if _nodo_pasto.has_method("ralear_en_posicion"):
+							_nodo_pasto.ralear_en_posicion(hit.position, radio, _intensidad_raleo)
+						_ultima_pos_pintada = hit.position
+					return AFTER_GUI_INPUT_STOP
 				var dist = _ultima_pos_pintada.distance_to(hit.position)
 				var dist_paso = clampf(radio * 0.30, 0.15, 0.75)
 				if dist >= dist_paso:
@@ -286,14 +326,14 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 		# --- Atajos de Rueda del Ratón: Shift+Rueda (Radio) y Shift+Ctrl+Rueda (Densidad) ---
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.shift_pressed:
 			if mb.ctrl_pressed:
-				var cur_d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 25
+				var cur_d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 200
 				_on_densidad_changed(cur_d + 5)
 			else:
 				_on_radio_changed(radio + 0.2)
 			return AFTER_GUI_INPUT_STOP
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.shift_pressed:
 			if mb.ctrl_pressed:
-				var cur_d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 25
+				var cur_d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 200
 				_on_densidad_changed(maxi(1, cur_d - 5))
 			else:
 				_on_radio_changed(maxf(0.1, radio - 0.2))
@@ -301,15 +341,44 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 
 		var hit = _hacer_raycast(camera, mb.position)
 
+		if _modo_herramienta == 3:
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				if not hit.is_empty():
+					var plat := _encontrar_plataforma_desde_collider(hit.get("collider", null))
+					if is_instance_valid(plat):
+						if mb.shift_pressed:
+							_accion_limpiar_plataforma(plat)
+						elif mb.ctrl_pressed:
+							_accion_reconstruir_plataforma(plat)
+						else:
+							_accion_rellenar_plataforma(plat)
+				return AFTER_GUI_INPUT_STOP
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+				if not hit.is_empty():
+					var plat_r := _encontrar_plataforma_desde_collider(hit.get("collider", null))
+					if is_instance_valid(plat_r):
+						_accion_limpiar_plataforma(plat_r)
+				return AFTER_GUI_INPUT_STOP
+			return AFTER_GUI_INPUT_PASS
+
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				if mb.shift_pressed:
-					# Shift + Clic Izquierdo = Borrar
+				if mb.shift_pressed or _modo_herramienta == 1:
+					# Shift + Clic Izquierdo o Modo Borrar = Borrar
 					_iniciar_trazo(true)
 					_borrando = true
 					_pintando = false
 					if not hit.is_empty() and _nodo_pasto.has_method("borrar_en_posicion"):
 						_nodo_pasto.borrar_en_posicion(hit.position, radio)
+						_ultima_pos_pintada = hit.position
+					return AFTER_GUI_INPUT_STOP
+				elif _modo_herramienta == 2:
+					# Modo Ralear
+					_iniciar_trazo(true)
+					_pintando = true
+					_borrando = false
+					if not hit.is_empty() and _nodo_pasto.has_method("ralear_en_posicion"):
+						_nodo_pasto.ralear_en_posicion(hit.position, radio, _intensidad_raleo)
 						_ultima_pos_pintada = hit.position
 					return AFTER_GUI_INPUT_STOP
 				else:
@@ -792,6 +861,19 @@ func _on_pincel_selected(idx: int) -> void:
 			_opt_forma.select(f)
 		_on_forma_selected(f)
 
+	if datos.has("escala_min"):
+		_escala_min_plat = float(datos["escala_min"])
+	if datos.has("escala_max"):
+		_escala_max_plat = float(datos["escala_max"])
+	if datos.has("margen_borde"):
+		_margen_borde_plat = float(datos["margen_borde"])
+		if is_instance_valid(_spin_margen_borde):
+			_spin_margen_borde.set_value_no_signal(_margen_borde_plat)
+	if datos.has("evitar_obstaculos"):
+		_evitar_obstaculos_plat = bool(datos["evitar_obstaculos"])
+		if is_instance_valid(_chk_evitar_obstaculos):
+			_chk_evitar_obstaculos.set_pressed_no_signal(_evitar_obstaculos_plat)
+
 	_actualizar_texto_boton_ajustes()
 
 func _on_guardar_pincel_pressed() -> void:
@@ -839,14 +921,18 @@ func _on_guardar_pincel_confirmado() -> void:
 	if is_instance_valid(_dialog_guardar_pincel):
 		_dialog_guardar_pincel.hide()
 
-	var r = _spin_radio.value if is_instance_valid(_spin_radio) else 1.5
-	var d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 25
+	var r = _spin_radio.value if is_instance_valid(_spin_radio) else 0.8
+	var d = int(_spin_densidad.value) if is_instance_valid(_spin_densidad) else 200
 	var f = _opt_forma.selected if is_instance_valid(_opt_forma) else 0
 
 	_pinceles_personalizados[nom] = {
 		"radio": r,
 		"densidad": d,
-		"forma": f
+		"forma": f,
+		"escala_min": _escala_min_plat,
+		"escala_max": _escala_max_plat,
+		"margen_borde": _margen_borde_plat,
+		"evitar_obstaculos": _evitar_obstaculos_plat
 	}
 	_guardar_pinceles_a_disco()
 	_actualizar_opciones_selector_pinceles()
@@ -893,33 +979,58 @@ func _crear_toolbar() -> void:
 	_btn_activar_pincel = Button.new()
 	_btn_activar_pincel.text = "🌿 Pasto"
 	_btn_activar_pincel.toggle_mode = true
-	_btn_activar_pincel.tooltip_text = "Activar / Desactivar Pincel de Pasto 3D\n(Clic izq. = Pintar, Shift+Clic o Clic der. = Borrar)"
+	_btn_activar_pincel.tooltip_text = "Activar / Desactivar Herramienta de Pasto 3D\n(Clic izq. = Acción del modo, Shift+Clic o Clic der. = Borrar/Vaciar)"
 	_btn_activar_pincel.toggled.connect(_on_pincel_toggled)
 	_toolbar.add_child(_btn_activar_pincel)
 
+	# 1b. Selector de modo de herramienta
+	_opt_modo = OptionButton.new()
+	_opt_modo.add_item("🖌️ Pintar", 0)
+	_opt_modo.add_item("🧹 Borrar", 1)
+	_opt_modo.add_item("🌾 Ralear", 2)
+	_opt_modo.add_item("🏝️ Elegir Plat.", 3)
+	_opt_modo.tooltip_text = "Modo activo en el visor 3D:\n• Pintar: añade briznas\n• Borrar: elimina briznas\n• Ralear: aclara densidad suavemente\n• Elegir Plat.: clic en plataforma para llenarla (Shift+clic = vaciar, Ctrl+clic = reconstruir)"
+	_opt_modo.item_selected.connect(_on_modo_selected)
+	_toolbar.add_child(_opt_modo)
+
 	# 2. Selector compacto de presets de pincel
 	_opt_pincel = OptionButton.new()
-	_opt_pincel.custom_minimum_size = Vector2(110, 0)
+	_opt_pincel.custom_minimum_size = Vector2(115, 0)
 	_opt_pincel.fit_to_longest_item = false
-	_opt_pincel.tooltip_text = "Elige un pincel predeterminado o personalizado"
+	_opt_pincel.tooltip_text = "Elige un preset de pasto predeterminado o personalizado"
 	_opt_pincel.item_selected.connect(_on_pincel_selected)
 	_toolbar.add_child(_opt_pincel)
 	_actualizar_opciones_selector_pinceles()
 
 	# 3. Botón indicador y desplegable de configuración detallada
 	_btn_ajustes = Button.new()
-	_btn_ajustes.text = "⚙️ R: 1.5m | D: 25"
-	_btn_ajustes.tooltip_text = "Configuración del Pincel (Radio, Densidad, Forma, No Repintar, Presets, Limpiar)"
+	_btn_ajustes.text = "⚙️ R: 0.8m | D: 200"
+	_btn_ajustes.tooltip_text = "Configuración del Pincel (Radio, Densidad, Forma, Raleo, Móvil, Presets)"
 	_btn_ajustes.pressed.connect(_on_ajustes_pressed)
 	_toolbar.add_child(_btn_ajustes)
+
+	# 4. Botón Gestor de Plataformas
+	_btn_plataformas = Button.new()
+	_btn_plataformas.text = "🏝️ Plataformas"
+	_btn_plataformas.tooltip_text = "Abrir Gestor de Plataformas (seleccionar, rellenar, reconstruir, vaciar y bloquear)"
+	_btn_plataformas.pressed.connect(_on_plataformas_pressed)
+	_toolbar.add_child(_btn_plataformas)
+
+	# 5. Indicador de presupuesto móvil
+	_lbl_budget = Label.new()
+	_lbl_budget.text = "0 briznas"
+	_lbl_budget.tooltip_text = "Presupuesto de rendimiento para móviles"
+	_toolbar.add_child(_lbl_budget)
 
 	var sep2 = VSeparator.new()
 	_toolbar.add_child(sep2)
 
 	_crear_popup_ajustes()
+	_crear_popup_plataformas()
 	add_control_to_container(EditorPlugin.CONTAINER_SPATIAL_EDITOR_MENU, _toolbar)
 
 func _destruir_toolbar() -> void:
+	_destruir_popup_plataformas()
 	_destruir_popup_ajustes()
 	if is_instance_valid(_toolbar):
 		remove_control_from_container(EditorPlugin.CONTAINER_SPATIAL_EDITOR_MENU, _toolbar)
@@ -1059,6 +1170,63 @@ func _crear_popup_ajustes() -> void:
 	_chk_no_repintar.toggled.connect(_on_no_repintar_toggled)
 	vbox.add_child(_chk_no_repintar)
 
+	# --- Intensidad de Raleo ---
+	var hbox_ral = HBoxContainer.new()
+	var lbl_ral = Label.new()
+	lbl_ral.text = "Intensidad Raleo:"
+	lbl_ral.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_ral.add_child(lbl_ral)
+	_spin_raleo = SpinBox.new()
+	_spin_raleo.min_value = 5
+	_spin_raleo.max_value = 90
+	_spin_raleo.step = 5
+	_spin_raleo.value = 35
+	_spin_raleo.suffix = "%"
+	_spin_raleo.value_changed.connect(func(v): _intensidad_raleo = clampf(float(v) / 100.0, 0.05, 0.95))
+	hbox_ral.add_child(_spin_raleo)
+	vbox.add_child(hbox_ral)
+
+	# --- Opciones de Relleno de Plataformas ---
+	var hbox_mb = HBoxContainer.new()
+	var lbl_mb = Label.new()
+	lbl_mb.text = "Margen borde plat.:"
+	lbl_mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_mb.add_child(lbl_mb)
+	_spin_margen_borde = SpinBox.new()
+	_spin_margen_borde.min_value = 0.0
+	_spin_margen_borde.max_value = 1.5
+	_spin_margen_borde.step = 0.02
+	_spin_margen_borde.value = _margen_borde_plat
+	_spin_margen_borde.suffix = " m"
+	_spin_margen_borde.value_changed.connect(func(v): _margen_borde_plat = float(v))
+	hbox_mb.add_child(_spin_margen_borde)
+	vbox.add_child(hbox_mb)
+
+	var hbox_obs = HBoxContainer.new()
+	_chk_evitar_obstaculos = CheckBox.new()
+	_chk_evitar_obstaculos.text = "Evitar obstáculos"
+	_chk_evitar_obstaculos.tooltip_text = "Si se activa, rodea la base real de objetos apoyados en el suelo (ignora objetos flotantes)."
+	_chk_evitar_obstaculos.button_pressed = _evitar_obstaculos_plat
+	_chk_evitar_obstaculos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chk_evitar_obstaculos.toggled.connect(_on_evitar_obstaculos_toggled)
+	hbox_obs.add_child(_chk_evitar_obstaculos)
+	_spin_radio_obs = SpinBox.new()
+	_spin_radio_obs.min_value = 0.0
+	_spin_radio_obs.max_value = 1.0
+	_spin_radio_obs.step = 0.02
+	_spin_radio_obs.value = _radio_obstaculos_plat
+	_spin_radio_obs.suffix = " m"
+	_spin_radio_obs.tooltip_text = "Margen extra alrededor de la base del objeto"
+	_spin_radio_obs.value_changed.connect(_on_margen_obstaculos_changed)
+	hbox_obs.add_child(_spin_radio_obs)
+	vbox.add_child(hbox_obs)
+
+	_chk_vista_movil = CheckBox.new()
+	_chk_vista_movil.text = "📱 Vista previa Móvil (LOD)"
+	_chk_vista_movil.tooltip_text = "Previsualiza en el editor la malla optimizada de móvil."
+	_chk_vista_movil.toggled.connect(_on_vista_movil_toggled)
+	vbox.add_child(_chk_vista_movil)
+
 	# --- Gestión de Presets ---
 	var hbox_presets = HBoxContainer.new()
 	_btn_guardar_pincel = Button.new()
@@ -1165,7 +1333,87 @@ func _sincronizar_toolbar_con_nodo() -> void:
 			_slider_pendiente.set_value_no_signal(p)
 	if "evitar_repintar" in _nodo_pasto and is_instance_valid(_chk_no_repintar):
 		_chk_no_repintar.set_pressed_no_signal(_nodo_pasto.evitar_repintar)
+	if "evitar_obstaculos_al_rellenar" in _nodo_pasto:
+		_evitar_obstaculos_plat = bool(_nodo_pasto.evitar_obstaculos_al_rellenar)
+		if is_instance_valid(_chk_evitar_obstaculos):
+			_chk_evitar_obstaculos.set_pressed_no_signal(_evitar_obstaculos_plat)
+		if is_instance_valid(_chk_evitar_obs_plat):
+			_chk_evitar_obs_plat.set_pressed_no_signal(_evitar_obstaculos_plat)
+	if "margen_obstaculos" in _nodo_pasto:
+		_radio_obstaculos_plat = float(_nodo_pasto.margen_obstaculos)
+		if is_instance_valid(_spin_radio_obs):
+			_spin_radio_obs.set_value_no_signal(_radio_obstaculos_plat)
+		if is_instance_valid(_spin_margen_obs_plat):
+			_spin_margen_obs_plat.set_value_no_signal(_radio_obstaculos_plat)
+	if "simular_modo_movil_en_editor" in _nodo_pasto and is_instance_valid(_chk_vista_movil):
+		_chk_vista_movil.set_pressed_no_signal(_nodo_pasto.simular_modo_movil_en_editor)
 	_actualizar_texto_boton_ajustes()
+	_actualizar_budget_ui()
+	_actualizar_color_cursor()
+
+func _on_evitar_obstaculos_toggled(activo: bool) -> void:
+	_evitar_obstaculos_plat = activo
+	if is_instance_valid(_chk_evitar_obstaculos):
+		_chk_evitar_obstaculos.set_pressed_no_signal(activo)
+	if is_instance_valid(_chk_evitar_obs_plat):
+		_chk_evitar_obs_plat.set_pressed_no_signal(activo)
+	if is_instance_valid(_nodo_pasto) and "evitar_obstaculos_al_rellenar" in _nodo_pasto:
+		_nodo_pasto.evitar_obstaculos_al_rellenar = activo
+
+func _on_margen_obstaculos_changed(val: float) -> void:
+	_radio_obstaculos_plat = float(val)
+	if is_instance_valid(_spin_radio_obs):
+		_spin_radio_obs.set_value_no_signal(_radio_obstaculos_plat)
+	if is_instance_valid(_spin_margen_obs_plat):
+		_spin_margen_obs_plat.set_value_no_signal(_radio_obstaculos_plat)
+	if is_instance_valid(_nodo_pasto) and "margen_obstaculos" in _nodo_pasto:
+		_nodo_pasto.margen_obstaculos = _radio_obstaculos_plat
+
+func _on_modo_selected(idx: int) -> void:
+	_modo_herramienta = idx
+	_actualizar_color_cursor()
+
+func _on_vista_movil_toggled(activo: bool) -> void:
+	if is_instance_valid(_nodo_pasto) and "simular_modo_movil_en_editor" in _nodo_pasto:
+		_nodo_pasto.simular_modo_movil_en_editor = activo
+	_actualizar_budget_ui()
+
+func _on_plataformas_pressed() -> void:
+	if not is_instance_valid(_popup_plataformas):
+		_crear_popup_plataformas()
+	if not is_instance_valid(_popup_plataformas):
+		return
+	if _popup_plataformas.visible:
+		_popup_plataformas.hide()
+		return
+	_refrescar_lista_plataformas()
+	var rect = _btn_plataformas.get_global_rect() if is_instance_valid(_btn_plataformas) else _btn_ajustes.get_global_rect()
+	var pos = Vector2i(int(rect.position.x), int(rect.position.y + rect.size.y + 4))
+	_popup_plataformas.popup(Rect2i(pos, Vector2i(390, 440)))
+
+func _actualizar_budget_ui() -> void:
+	if not is_instance_valid(_lbl_budget):
+		return
+	if not is_instance_valid(_nodo_pasto) or not _nodo_pasto.has_method("obtener_estadisticas_rendimiento"):
+		_lbl_budget.text = "0 briznas"
+		return
+	var stats: Dictionary = _nodo_pasto.obtener_estadisticas_rendimiento()
+	var total: int = int(stats.get("total_instancias", 0))
+	var inst_mov: int = int(stats.get("instancias_movil", 0))
+	var tris_pc: int = int(stats.get("triangulos_pc", 0))
+	var tris_mov: int = int(stats.get("triangulos_movil", 0))
+	var estado: String = String(stats.get("estado_movil", "optimo"))
+	var icono: String = "🟢"
+	var col := Color(0.45, 0.95, 0.55)
+	if estado == "alto":
+		icono = "🔴"
+		col = Color(1.0, 0.42, 0.42)
+	elif estado == "moderado":
+		icono = "🟡"
+		col = Color(1.0, 0.85, 0.35)
+	_lbl_budget.text = "%s %d (📱%d)" % [icono, total, inst_mov]
+	_lbl_budget.add_theme_color_override("font_color", col)
+	_lbl_budget.tooltip_text = "PC: %d briznas (%d tris)\nMóvil: %d briznas (%d tris)\nEstado móvil: %s" % [total, tris_pc, inst_mov, tris_mov, estado.to_upper()]
 
 func _on_pincel_toggled(activo: bool) -> void:
 	if is_instance_valid(_nodo_pasto) and "activar_pincel" in _nodo_pasto:
@@ -1257,6 +1505,7 @@ func _on_limpiar_pressed() -> void:
 		ur.commit_action(true)
 	else:
 		_nodo_pasto.limpiar_pasto_pintado()
+	_actualizar_budget_ui()
 
 func _on_optimizar_binario_pressed() -> void:
 	if not is_instance_valid(_nodo_pasto):
@@ -1265,6 +1514,240 @@ func _on_optimizar_binario_pressed() -> void:
 		var ok: bool = _nodo_pasto.guardar_a_recurso_binario()
 		if ok:
 			print("[PincelPasto] ¡Pasto optimizado y guardado en archivo binario (.res)!")
+	_actualizar_budget_ui()
+
+# ==============================================================================
+# GESTOR DE PLATAFORMAS (SELECCIÓN, RELLENO, RECONSTRUCCIÓN Y BLOQUEO)
+# ==============================================================================
+
+func _crear_popup_plataformas() -> void:
+	if _popup_plataformas != null:
+		return
+	_popup_plataformas = PopupPanel.new()
+	_popup_plataformas.name = "PopupGestorPlataformasPasto"
+
+	var margin = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.custom_minimum_size = Vector2(370, 410)
+
+	var vbox = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+
+	var lbl_t = Label.new()
+	lbl_t.text = "🏝️ Gestor de Plataformas de Pasto"
+	lbl_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(lbl_t)
+
+	_input_filtro_plat = LineEdit.new()
+	_input_filtro_plat.placeholder_text = "Filtrar plataforma por nombre..."
+	_input_filtro_plat.text_changed.connect(func(_t): _refrescar_lista_plataformas())
+	vbox.add_child(_input_filtro_plat)
+
+	var hbox_top = HBoxContainer.new()
+	_chk_auto_rellenar = CheckBox.new()
+	_chk_auto_rellenar.text = "Auto-rellenar al marcar"
+	_chk_auto_rellenar.button_pressed = true
+	_chk_auto_rellenar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_top.add_child(_chk_auto_rellenar)
+
+	var btn_rec_todas = Button.new()
+	btn_rec_todas.text = "🔄 Reconstruir todas"
+	btn_rec_todas.pressed.connect(_accion_reconstruir_todas)
+	hbox_top.add_child(btn_rec_todas)
+
+	var btn_ref = Button.new()
+	btn_ref.text = "↻"
+	btn_ref.tooltip_text = "Actualizar lista"
+	btn_ref.pressed.connect(_refrescar_lista_plataformas)
+	hbox_top.add_child(btn_ref)
+	vbox.add_child(hbox_top)
+
+	var hbox_obs_plat = HBoxContainer.new()
+	_chk_evitar_obs_plat = CheckBox.new()
+	_chk_evitar_obs_plat.text = "Evitar objetos del suelo"
+	_chk_evitar_obs_plat.tooltip_text = "Si se activa, deja libre la base real de los objetos apoyados en la plataforma."
+	_chk_evitar_obs_plat.button_pressed = _evitar_obstaculos_plat
+	_chk_evitar_obs_plat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chk_evitar_obs_plat.toggled.connect(_on_evitar_obstaculos_toggled)
+	hbox_obs_plat.add_child(_chk_evitar_obs_plat)
+
+	_spin_margen_obs_plat = SpinBox.new()
+	_spin_margen_obs_plat.min_value = 0.0
+	_spin_margen_obs_plat.max_value = 1.0
+	_spin_margen_obs_plat.step = 0.02
+	_spin_margen_obs_plat.value = _radio_obstaculos_plat
+	_spin_margen_obs_plat.suffix = " m"
+	_spin_margen_obs_plat.tooltip_text = "Margen extra alrededor de la silueta del objeto"
+	_spin_margen_obs_plat.value_changed.connect(_on_margen_obstaculos_changed)
+	hbox_obs_plat.add_child(_spin_margen_obs_plat)
+	vbox.add_child(hbox_obs_plat)
+
+	vbox.add_child(HSeparator.new())
+
+	var scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+	_vbox_lista_plataformas = VBoxContainer.new()
+	_vbox_lista_plataformas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vbox_lista_plataformas.add_theme_constant_override("separation", 4)
+	scroll.add_child(_vbox_lista_plataformas)
+	vbox.add_child(scroll)
+
+	margin.add_child(vbox)
+	_popup_plataformas.add_child(margin)
+	EditorInterface.get_base_control().add_child(_popup_plataformas)
+
+func _destruir_popup_plataformas() -> void:
+	if is_instance_valid(_popup_plataformas):
+		_popup_plataformas.queue_free()
+		_popup_plataformas = null
+		_vbox_lista_plataformas = null
+
+func _refrescar_lista_plataformas() -> void:
+	if not is_instance_valid(_vbox_lista_plataformas):
+		return
+	for ch in _vbox_lista_plataformas.get_children():
+		ch.queue_free()
+	if not is_instance_valid(_nodo_pasto) or not _nodo_pasto.has_method("obtener_plataformas_disponibles"):
+		return
+
+	var filtro: String = _input_filtro_plat.text.strip_edges().to_lower() if is_instance_valid(_input_filtro_plat) else ""
+	var plats: Array = _nodo_pasto.obtener_plataformas_disponibles()
+	var stats: Dictionary = _nodo_pasto.obtener_estadisticas_plataformas() if _nodo_pasto.has_method("obtener_estadisticas_plataformas") else {}
+
+	for plat in plats:
+		if not is_instance_valid(plat):
+			continue
+		var nombre: String = plat.name
+		if not filtro.is_empty() and not nombre.to_lower().contains(filtro):
+			continue
+		var ruta: String = _nodo_pasto.obtener_ruta_plataforma(plat)
+		var count: int = int(stats.get(ruta, 0))
+		var bloqueada: bool = _nodo_pasto.es_plataforma_bloqueada(ruta)
+
+		var fila = HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 4)
+
+		var chk = CheckBox.new()
+		chk.set_pressed_no_signal(count > 0)
+		chk.text = "%s (%d)" % [nombre, count]
+		chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chk.disabled = bloqueada
+		chk.toggled.connect(func(activo: bool):
+			if activo:
+				if not is_instance_valid(_chk_auto_rellenar) or _chk_auto_rellenar.button_pressed:
+					_accion_rellenar_plataforma(plat)
+			else:
+				_accion_limpiar_plataforma(plat)
+		)
+		fila.add_child(chk)
+
+		var btn_rec = Button.new()
+		btn_rec.text = "🔄"
+		btn_rec.tooltip_text = "Reconstruir pasto de " + nombre
+		btn_rec.disabled = bloqueada
+		btn_rec.pressed.connect(func(): _accion_reconstruir_plataforma(plat))
+		fila.add_child(btn_rec)
+
+		var btn_del = Button.new()
+		btn_del.text = "🗑️"
+		btn_del.tooltip_text = "Vaciar pasto de " + nombre
+		btn_del.disabled = bloqueada or count == 0
+		btn_del.pressed.connect(func(): _accion_limpiar_plataforma(plat))
+		fila.add_child(btn_del)
+
+		var btn_lock = Button.new()
+		btn_lock.text = "🔒" if bloqueada else "🔓"
+		btn_lock.tooltip_text = "Bloquear / Desbloquear ediciones en " + nombre
+		btn_lock.pressed.connect(func():
+			_nodo_pasto.establecer_plataforma_bloqueada(ruta, not bloqueada)
+			_refrescar_lista_plataformas()
+		)
+		fila.add_child(btn_lock)
+
+		_vbox_lista_plataformas.add_child(fila)
+
+func _encontrar_plataforma_desde_collider(collider: Object) -> Node:
+	if not is_instance_valid(_nodo_pasto) or not (collider is Node):
+		return null
+	var disponibles: Array = _nodo_pasto.obtener_plataformas_disponibles() if _nodo_pasto.has_method("obtener_plataformas_disponibles") else []
+	var actual: Node = collider as Node
+	while actual != null:
+		if actual in disponibles or actual.has_method("calcular_altura_en"):
+			return actual
+		actual = actual.get_parent()
+	return null
+
+func _construir_config_relleno_actual() -> Dictionary:
+	var dens: float = _spin_densidad.value if is_instance_valid(_spin_densidad) else 200.0
+	var pend: float = _spin_pendiente.value if is_instance_valid(_spin_pendiente) else 41.0
+	return {
+		"densidad": dens,
+		"pendiente_maxima": pend,
+		"margen_borde": _margen_borde_plat,
+		"evitar_obstaculos": _evitar_obstaculos_plat,
+		"radio_obstaculos": _radio_obstaculos_plat,
+		"escala_min": _escala_min_plat,
+		"escala_max": _escala_max_plat
+	}
+
+func _ejecutar_accion_plataforma_con_undo(titulo: String, fn: Callable) -> void:
+	if not is_instance_valid(_nodo_pasto):
+		return
+	var id_undo: int = _nodo_pasto.guardar_snapshot_actual() if _nodo_pasto.has_method("guardar_snapshot_actual") else -1
+	fn.call()
+	var archivo_actual = _nodo_pasto.archivo_datos_pasto if "archivo_datos_pasto" in _nodo_pasto else ""
+	var ur = get_undo_redo()
+	if ur != null and id_undo != -1 and _nodo_pasto.has_method("guardar_snapshot_actual") and _nodo_pasto.has_method("restaurar_snapshot_undo"):
+		var id_do: int = _nodo_pasto.guardar_snapshot_actual()
+		ur.create_action(titulo)
+		ur.add_do_method(_nodo_pasto, "restaurar_snapshot_undo", id_do, archivo_actual)
+		ur.add_undo_method(_nodo_pasto, "restaurar_snapshot_undo", id_undo, archivo_actual)
+		ur.commit_action(false)
+	_actualizar_budget_ui()
+	if is_instance_valid(_popup_plataformas) and _popup_plataformas.visible:
+		_refrescar_lista_plataformas()
+
+func _accion_rellenar_plataforma(plat: Node) -> void:
+	if not is_instance_valid(_nodo_pasto) or not is_instance_valid(plat):
+		return
+	var cfg := _construir_config_relleno_actual()
+	_ejecutar_accion_plataforma_con_undo("Rellenar Pasto: " + plat.name, func():
+		_nodo_pasto.rellenar_plataforma(plat, cfg)
+	)
+
+func _accion_reconstruir_plataforma(plat: Node) -> void:
+	if not is_instance_valid(_nodo_pasto) or not is_instance_valid(plat):
+		return
+	var overrides := {
+		"evitar_obstaculos": _evitar_obstaculos_plat,
+		"radio_obstaculos": _radio_obstaculos_plat
+	}
+	_ejecutar_accion_plataforma_con_undo("Reconstruir Pasto: " + plat.name, func():
+		_nodo_pasto.reconstruir_plataforma(plat, overrides)
+	)
+
+func _accion_limpiar_plataforma(plat: Node) -> void:
+	if not is_instance_valid(_nodo_pasto) or not is_instance_valid(plat):
+		return
+	_ejecutar_accion_plataforma_con_undo("Vaciar Pasto: " + plat.name, func():
+		_nodo_pasto.limpiar_plataforma(plat)
+	)
+
+func _accion_reconstruir_todas() -> void:
+	if not is_instance_valid(_nodo_pasto):
+		return
+	var overrides := {
+		"evitar_obstaculos": _evitar_obstaculos_plat,
+		"radio_obstaculos": _radio_obstaculos_plat
+	}
+	_ejecutar_accion_plataforma_con_undo("Reconstruir Todas las Plataformas", func():
+		_nodo_pasto.reconstruir_todas_las_plataformas(overrides)
+	)
 
 # ==============================================================================
 # GIZMO VISUAL 3D (Círculo, Cuadrado, Triángulo)
@@ -1283,12 +1766,27 @@ func _crear_gizmo_cursor() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.no_depth_test = true
+	_mat_gizmo_cursor = mat
 
 	_gizmo_cursor.material_override = mat
 	_gizmo_cursor.visible = false
 	_gizmo_cursor.top_level = true
 	_forma_actual_gizmo = -1
 	_actualizar_forma_gizmo()
+	_actualizar_color_cursor()
+
+func _actualizar_color_cursor() -> void:
+	if not is_instance_valid(_mat_gizmo_cursor):
+		return
+	match _modo_herramienta:
+		1:
+			_mat_gizmo_cursor.albedo_color = Color(0.95, 0.25, 0.25, 0.45)
+		2:
+			_mat_gizmo_cursor.albedo_color = Color(0.98, 0.82, 0.20, 0.45)
+		3:
+			_mat_gizmo_cursor.albedo_color = Color(0.20, 0.78, 0.98, 0.45)
+		_:
+			_mat_gizmo_cursor.albedo_color = Color(0.15, 0.95, 0.35, 0.45)
 
 func _actualizar_forma_gizmo() -> void:
 	if not is_instance_valid(_gizmo_cursor):

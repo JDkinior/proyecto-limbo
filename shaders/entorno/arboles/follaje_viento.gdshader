@@ -20,12 +20,20 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 // ====================================================================
 
 group_uniforms Apariencia;
+uniform bool usar_textura = true;
 uniform sampler2D textura_albedo : source_color, filter_linear;
 uniform vec4 color_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 color_sombra : source_color = vec4(0.84, 0.56, 0.12, 1.0);
 uniform float brillo_autiluminado : hint_range(0.0, 0.20) = 0.0;
 uniform float umbral_alfa : hint_range(0.0, 1.0) = 0.35;
 uniform float rugosidad : hint_range(0.0, 1.0) = 0.90;
 uniform float especular : hint_range(0.0, 1.0) = 0.50;
+
+group_uniforms ReinoFantasma;
+uniform float factor_fantasma : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 color_albedo_fantasma : source_color = vec4(0.18, 0.78, 1.0, 1.0);
+uniform vec4 color_sombra_fantasma : source_color = vec4(0.04, 0.24, 0.62, 1.0);
+uniform float brillo_fantasma : hint_range(0.0, 0.40) = 0.08;
 
 group_uniforms Viento;
 // Vector de dirección horizontal del viento en espacio de mundo.
@@ -106,14 +114,27 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tex = texture(textura_albedo, UV);
-	vec4 albedo_final = tex * color_albedo;
+	vec3 col_albedo_actual = mix(color_albedo.rgb, color_albedo_fantasma.rgb, factor_fantasma);
+	vec3 col_sombra_actual = mix(color_sombra.rgb, color_sombra_fantasma.rgb, factor_fantasma);
+	float brillo_actual = mix(brillo_autiluminado, brillo_fantasma, factor_fantasma);
 
-	ALPHA = albedo_final.a;
-	ALPHA_SCISSOR_THRESHOLD = umbral_alfa;
+	vec3 albedo_rgb;
+	if (usar_textura) {
+		vec4 tex = texture(textura_albedo, UV);
+		vec4 albedo_vivo = tex * color_albedo;
+		float lum = clamp(dot(tex.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+		vec3 albedo_fant = mix(color_sombra_fantasma.rgb, color_albedo_fantasma.rgb, smoothstep(0.25, 0.90, lum));
+		ALPHA = albedo_vivo.a;
+		ALPHA_SCISSOR_THRESHOLD = umbral_alfa;
+		albedo_rgb = mix(albedo_vivo.rgb, albedo_fant, factor_fantasma);
+	} else {
+		ALPHA = 1.0;
+		float factor_luz = clamp(UV.y * 0.68 + UV.x * 0.40 - 0.08, 0.0, 1.0);
+		albedo_rgb = mix(col_sombra_actual, col_albedo_actual, smoothstep(0.0, 1.0, factor_luz));
+	}
 
-	ALBEDO = albedo_final.rgb;
-	EMISSION = albedo_final.rgb * brillo_autiluminado;
+	ALBEDO = albedo_rgb;
+	EMISSION = albedo_rgb * brillo_actual;
 	ROUGHNESS = rugosidad;
 	SPECULAR = especular;
 }

@@ -1,15 +1,14 @@
-[gd_resource type="StandardMaterial3D" load_steps=2 format=3 uid="uid://bhojasparticula01"]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bhojasparticula01"]
 
-[ext_resource type="Texture2D" uid="uid://7pqappsw3lk8" path="res://assets/texturas/entorno/Hoja.png" id="1_tex"]
+[ext_resource type="Shader" path="res://shaders/entorno/arboles/hoja_particula.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://7pqappsw3lk8" path="res://assets/texturas/entorno/Hoja.png" id="2_tex"]
 
 [resource]
 resource_name = "M_Hojas_Particula"
-transparency = 1
-cull_mode = 0
-depth_draw_mode = 2
-vertex_color_use_as_albedo = true
-albedo_texture = ExtResource("1_tex")
-roughness = 0.9
-texture_filter = 1
-billboard_mode = 3
-billboard_keep_scale = true
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/textura_hoja = ExtResource("2_tex")
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/color_albedo_fantasma = Color(0.22, 0.82, 1, 1)
+shader_parameter/color_sombra_fantasma = Color(0.05, 0.28, 0.68, 1)
+shader_parameter/brillo_fantasma = 0.12
