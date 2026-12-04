@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://assets/modelos/entorno/rocas/roca_colosal_acantilado.glb" id="1_mesh"]
-[ext_resource type="Material" uid="uid://caminorocas01" path="res://assets/materiales/entorno/m_camino_rocas.tres" id="2_mat"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_tier1"]
 size = Vector3(1.6, 1.3, 1.5)
@@ -15,9 +14,6 @@ size = Vector3(1.5, 3.4, 1.4)
 [node name="RocaColosalAcantilado" type="Node3D"]
 
 [node name="roca_colosal_acantilado" parent="." instance=ExtResource("1_mesh")]
-
-[node name="roca_colosal_acantilado" parent="roca_colosal_acantilado" index="0"]
-material_override = ExtResource("2_mat")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="."]
 collision_mask = 0
@@ -33,5 +29,3 @@ shape = SubResource("BoxShape3D_tier2")
 [node name="ColTier3" type="CollisionShape3D" parent="StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.7, 0.0)
 shape = SubResource("BoxShape3D_tier3")
-
-[editable path="roca_colosal_acantilado"]

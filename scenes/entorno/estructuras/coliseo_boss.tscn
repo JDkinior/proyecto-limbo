@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://qwtd7jdl1qc7"]
 
 [ext_resource type="PackedScene" uid="uid://dr0u6ybd2uyug" path="res://assets/modelos/entorno/estructuras/coliseo_boss.glb" id="1_coliseo_glb"]
+[ext_resource type="Script" path="res://scripts/entorno/coliseo_boss.gd" id="2_coliseo_script"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_suelo_arena"]
 height = 0.4
@@ -30,6 +31,7 @@ radius = 1.35
 size = Vector3(5.6, 2, 6)
 
 [node name="ColiseoBossEscenario" type="Node3D" unique_id=1157168103]
+script = ExtResource("2_coliseo_script")
 
 [node name="ModeloColiseo" parent="." unique_id=1864172321 instance=ExtResource("1_coliseo_glb")]
 
