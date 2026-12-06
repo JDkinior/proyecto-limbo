@@ -1,0 +1,83 @@
+{
+  "slug": "practica_concat_kinior",
+  "project_name": "Kinior_Practica_Concat",
+  "description": "Short de práctica editado íntegramente con Concat MCP replicando el estilo de Kinior Labs (GXYQ5dNts4I).",
+  "aspect": "9:16",
+  "fps": 60,
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+8%",
+  "subtitle_highlight_color": "yellow",
+  "subtitle_offset_y": 0.295,
+  "top_hook": {
+    "line1": "EL VIVO ERA",
+    "line2": "DE CEMENTO",
+    "accent_color": "orange_red",
+    "duration_sec": 3.5
+  },
+  "beats": [
+    {
+      "id": "antes_caida",
+      "voice_text": "El Vivo antes se movía tan tieso que hasta caerse le daba flojera.",
+      "highlight_words": ["Vivo", "tieso", "flojera"],
+      "external_clip": "scratch/drive_before/vivo_antes_cayendo.mp4",
+      "source_start_sec": 11.0,
+      "external_crop_top_px": 58,
+      "external_crop_bottom_px": 18,
+      "transition": "Zoom recto",
+      "sfx": "pop",
+      "punch_in": true
+    },
+    {
+      "id": "antes_caminar",
+      "voice_text": "Caminaba derecho como tabla y al frenar se congelaba sin chiste.",
+      "highlight_words": ["tabla", "congelaba"],
+      "external_clip": "scratch/drive_before/vivo_antes_caminando.mp4",
+      "source_start_sec": 6.5,
+      "external_crop_top_px": 58,
+      "external_crop_bottom_px": 18,
+      "transition": "Cambio con zoom",
+      "sfx": "woosh",
+      "punch_in": false
+    },
+    {
+      "id": "salto_nuevo",
+      "voice_text": "Así que lo volví caricatura: ahora hasta un salto normal estira el cuerpo.",
+      "highlight_words": ["caricatura", "salto", "estira"],
+      "external_clip": "recordings/20261130_002417_salto_vivo/clip_01_salto_normal_perfil_paneo.mp4",
+      "source_start_sec": 0.0,
+      "transition": "Zoom recto",
+      "sfx": "cartoon_run",
+      "punch_in": true
+    },
+    {
+      "id": "doble_salto",
+      "voice_text": "En el aire mete doble salto con giro para salvarse del abismo.",
+      "highlight_words": ["doble", "salto", "abismo"],
+      "external_clip": "recordings/20261130_002417_salto_vivo/clip_02_doble_salto_orbita.mp4",
+      "source_start_sec": 0.0,
+      "transition": "Sacudida y cambio",
+      "sfx": "swish",
+      "punch_in": false
+    },
+    {
+      "id": "dive_orilla",
+      "voice_text": "Y si no llega a la orilla, se avienta de cabeza sin pensarlo.",
+      "highlight_words": ["orilla", "cabeza"],
+      "external_clip": "recordings/20261130_002417_salto_vivo/clip_03_salto_y_dive_seguimiento.mp4",
+      "source_start_sec": 0.0,
+      "transition": "Cambio con zoom",
+      "sfx": "woosh",
+      "punch_in": true
+    },
+    {
+      "id": "senton_rebote_loop",
+      "voice_text": "Si cae de sentón, rebota el doble de alto. Todo porque...",
+      "highlight_words": ["sentón", "rebota"],
+      "external_clip": "recordings/20261130_002417_salto_vivo/clip_04_ground_pound_super_rebote.mp4",
+      "source_start_sec": 0.0,
+      "sfx": "tada",
+      "sfx_offset_sec": 1.35,
+      "punch_in": true
+    }
+  ]
+}

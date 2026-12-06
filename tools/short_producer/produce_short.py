@@ -4,8 +4,8 @@
 Une las 3 etapas en un solo flujo:
 1. Voz en off neuronal + timestamps palabra por palabra (edge-tts).
 2. Grabación automática en Godot 4 sincronizada a la duración de cada beat.
-3. Montaje completo en CapCut Desktop (clips, transiciones, voz, SFX, música,
-   top hook y subtítulos Kinior) + render de storyboard_qa.png.
+3. Montaje completo en Concat (`concat.exe --mcp`) (clips, transiciones, voz, SFX,
+   música, top hook y subtítulos Kinior) + render de storyboard_qa.png y MP4 opcional.
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "short_producer"))
-sys.path.insert(0, str(REPO_ROOT / "tools" / "capcut_mcp"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "concat_mcp"))
 
 import generate_voice as gv  # noqa: E402
-import server as capcut_srv  # noqa: E402
+from client import assemble_concat_project  # noqa: E402
 
 RECORD_SCENE_PY = REPO_ROOT / "tools" / "scene_recorder" / "record_scene.py"
 
@@ -327,6 +327,7 @@ def main() -> int:
     parser.add_argument("--brief", required=True, help="Ruta al brief JSON de producción")
     parser.add_argument("--out", help="Directorio de salida personalizado")
     parser.add_argument("--skip-record", action="store_true", help="Reutilizar clips ya grabados en --out/clips")
+    parser.add_argument("--export", action="store_true", help="Exportar también el MP4 final desde Concat")
     parser.add_argument("--voice", help="Sobrescribe voz edge-tts (ej. es-MX-JorgeNeural)")
     parser.add_argument("--rate", help="Sobrescribe velocidad de voz (ej. +8%%)")
     args = parser.parse_args()
@@ -394,8 +395,8 @@ def main() -> int:
         manifest["clips"].append(ext_rec)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print("[produce_short] 3/3 Ensamblando proyecto en CapCut Desktop...", flush=True)
-    capcut_info = assemble_capcut_project(brief, voice_timing, manifest, prod_dir)
+    print("[produce_short] 3/3 Ensamblando proyecto en Concat...", flush=True)
+    concat_info = assemble_concat_project(brief, voice_timing, manifest, prod_dir, export_mp4=args.export)
 
     summary = {
         "brief": str(brief_path),
@@ -403,15 +404,17 @@ def main() -> int:
         "voiceover": voice_timing["voiceover_path"],
         "total_duration_sec": voice_timing["total_duration_sec"],
         "clips_manifest": str(manifest_path),
-        "capcut": capcut_info,
+        "concat": concat_info,
     }
     summary_path = prod_dir / "production_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("\n[produce_short] Producción completada:", flush=True)
-    print(f"  CapCut Project : {capcut_info['project_name']}", flush=True)
+    print(f"  Concat Project : {concat_info['project_path']}", flush=True)
     print(f"  Duración       : {voice_timing['total_duration_sec']}s", flush=True)
-    print(f"  Storyboard QA  : {capcut_info['storyboard']}", flush=True)
+    print(f"  Storyboard QA  : {concat_info['storyboard']}", flush=True)
+    if concat_info.get("exported_mp4"):
+        print(f"  MP4 Exportado  : {concat_info['exported_mp4']}", flush=True)
     print(f"  Resumen        : {summary_path}", flush=True)
     return 0
 

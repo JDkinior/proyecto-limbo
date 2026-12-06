@@ -80,7 +80,7 @@ def _chunk_words_into_subtitles(
     beat_start_sec: float,
     beat_duration_sec: float,
     beat_highlights: list[str],
-    max_words_per_chunk: int = 3,
+    max_words_per_chunk: int = 4,
 ) -> list[dict[str, Any]]:
     if not words:
         return []
@@ -106,11 +106,25 @@ def _chunk_words_into_subtitles(
             if len(_clean_word(longest)) >= 5:
                 matched_hl = [longest]
 
+        word_timings = []
+        for j, w in enumerate(group):
+            w_start = beat_start_sec + float(w["offset_sec"])
+            if j + 1 < len(group):
+                w_end = beat_start_sec + float(group[j + 1]["offset_sec"])
+            else:
+                w_end = beat_start_sec + end_rel
+            word_timings.append({
+                "text": str(w["text"]),
+                "start_sec": round(w_start, 4),
+                "end_sec": round(max(w_end, w_start + 0.06), 4),
+            })
+
         chunks.append({
             "text": " ".join(chunk_words),
             "start_us": int(round((beat_start_sec + start_rel) * 1_000_000)),
             "duration_us": int(round(dur_sec * 1_000_000)),
             "highlight_words": matched_hl,
+            "words": word_timings,
         })
         i += max_words_per_chunk
     return chunks
