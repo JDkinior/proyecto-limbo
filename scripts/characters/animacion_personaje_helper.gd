@@ -1,0 +1,1607 @@
+extends RefCounted
+class_name AnimacionPersonajeHelper
+
+## Helper compartido de parpadeo ocular, micro-animaciones de reposo (fidgets)
+## y animaciones esqueléticas procedurales (salto, caída, planeo, aterrizaje)
+## para El Vivo y El Fantasma.
+
+const SHADER_OJOS_PARPADEO: Shader = preload("res://shaders/characters/ojos_parpadeo.gdshader")
+
+const DURACION_CIERRE_PARPADEO: float = 0.055
+const DURACION_MANTEN_PARPADEO: float = 0.030
+const DURACION_APERTURA_PARPADEO: float = 0.085
+const DURACION_TOTAL_PARPADEO: float = DURACION_CIERRE_PARPADEO + DURACION_MANTEN_PARPADEO + DURACION_APERTURA_PARPADEO
+const PAUSA_DOBLE_PARPADEO: float = 0.10
+
+const HUESOS_POSICION_ANIMADA: Array[String] = ["Cuerpo", "Brazo.L", "Brazo.R"]
+
+const INTERACCIONES_PAREJA: Array[String] = [
+	"pareja_saludo",
+	"pareja_susto_risa",
+	"pareja_baile",
+	"pareja_reverencia"
+]
+
+const DURACIONES_INTERACCION_PAREJA: Dictionary = {
+	"corazon_inicio": 2.40,
+	"pareja_saludo": 2.80,
+	"pareja_susto_risa": 3.00,
+	"pareja_baile": 3.20,
+	"pareja_reverencia": 2.60
+}
+
+var factor_parpadeo: float = 0.0
+
+var _modelo: Node3D = null
+var _skeleton: Skeleton3D = null
+var _mesh_personaje: MeshInstance3D = null
+
+var _superficie_ojos: int = 0
+var _centro_ojos_rest: Vector3 = Vector3(0.0, -0.075, 0.855)
+var _separacion_media_ojos: float = 0.307
+var _peso_cuerpo: float = 0.5
+var _peso_cadera: float = 0.5
+var _idx_cuerpo: int = -1
+var _idx_cadera: int = -1
+var _inv_rest_cuerpo: Transform3D = Transform3D.IDENTITY
+var _inv_rest_cadera: Transform3D = Transform3D.IDENTITY
+
+var _tiempo_proximo_parpadeo: float = 2.5
+var _en_parpadeo: bool = false
+var _tiempo_parpadeo: float = 0.0
+var _parpadeo_doble_pendiente: bool = false
+var _pausa_doble_restante: float = 0.0
+
+var _fidgets_disponibles: Array[String] = []
+var _fidget_actual: String = ""
+var _ultimo_fidget: String = ""
+var _tiempo_quieto_para_fidget: float = 4.5
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PARPADEO OCULAR 3D (SHADER SINCRONIZADO CON ESQUELETO)
+# ─────────────────────────────────────────────────────────────────────────────
+
+func configurar_parpadeo(
+	modelo: Node3D,
+	superficie_ojos: int,
+	centro_ojos_rest: Vector3,
+	separacion_media: float,
+	peso_cuerpo: float,
+	peso_cadera: float
+) -> void:
+	_modelo = modelo
+	_superficie_ojos = superficie_ojos
+	_centro_ojos_rest = centro_ojos_rest
+	_separacion_media_ojos = separacion_media
+	_peso_cuerpo = peso_cuerpo
+	_peso_cadera = peso_cadera
+	_tiempo_proximo_parpadeo = randf_range(1.6, 3.8)
+	_tiempo_quieto_para_fidget = randf_range(3.5, 6.2)
+
+	if not is_instance_valid(_modelo):
+		return
+
+	_skeleton = _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
+	if not is_instance_valid(_skeleton):
+		return
+
+	for hijo in _skeleton.get_children():
+		if hijo is MeshInstance3D and hijo.mesh != null:
+			_mesh_personaje = hijo as MeshInstance3D
+			break
+	if not is_instance_valid(_mesh_personaje):
+		_mesh_personaje = _modelo.find_child("*", true, false) as MeshInstance3D
+
+	_idx_cuerpo = _skeleton.find_bone("Cuerpo")
+	_idx_cadera = _skeleton.find_bone("Cadera")
+	if _idx_cuerpo >= 0:
+		_inv_rest_cuerpo = _skeleton.get_bone_global_rest(_idx_cuerpo).affine_inverse()
+	if _idx_cadera >= 0:
+		_inv_rest_cadera = _skeleton.get_bone_global_rest(_idx_cadera).affine_inverse()
+
+	if is_instance_valid(_mesh_personaje) and _mesh_personaje.mesh != null:
+		if _superficie_ojos >= 0 and _superficie_ojos < _mesh_personaje.mesh.get_surface_count():
+			var mat := ShaderMaterial.new()
+			mat.shader = SHADER_OJOS_PARPADEO
+			mat.set_shader_parameter("centro_ojos", _centro_ojos_rest)
+			mat.set_shader_parameter("separacion_media_ojos", _separacion_media_ojos)
+			mat.set_shader_parameter("eje_arriba_ojos", Vector3.UP)
+			mat.set_shader_parameter("eje_derecho_ojos", Vector3.RIGHT)
+			mat.set_shader_parameter("factor_parpadeo", 0.0)
+			_mesh_personaje.set_surface_override_material(_superficie_ojos, mat)
+
+func _obtener_material_ojos() -> ShaderMaterial:
+	if not is_instance_valid(_mesh_personaje):
+		return null
+	var mat := _mesh_personaje.get_surface_override_material(_superficie_ojos)
+	if mat is ShaderMaterial:
+		return mat as ShaderMaterial
+	return null
+
+func forzar_parpadeo(doble: bool = false) -> void:
+	_en_parpadeo = true
+	_tiempo_parpadeo = 0.0
+	_pausa_doble_restante = 0.0
+	_parpadeo_doble_pendiente = doble
+
+func resetear_parpadeo() -> void:
+	_en_parpadeo = false
+	_tiempo_parpadeo = 0.0
+	_parpadeo_doble_pendiente = false
+	_pausa_doble_restante = 0.0
+	factor_parpadeo = 0.0
+	_tiempo_proximo_parpadeo = randf_range(1.6, 3.8)
+	var mat := _obtener_material_ojos()
+	if is_instance_valid(mat):
+		mat.set_shader_parameter("factor_parpadeo", 0.0)
+
+func actualizar_parpadeo(delta: float) -> void:
+	if _en_parpadeo:
+		_tiempo_parpadeo += delta
+		if _tiempo_parpadeo < DURACION_CIERRE_PARPADEO:
+			factor_parpadeo = _tiempo_parpadeo / DURACION_CIERRE_PARPADEO
+		elif _tiempo_parpadeo < (DURACION_CIERRE_PARPADEO + DURACION_MANTEN_PARPADEO):
+			factor_parpadeo = 1.0
+		elif _tiempo_parpadeo < DURACION_TOTAL_PARPADEO:
+			var t_ap := (_tiempo_parpadeo - DURACION_CIERRE_PARPADEO - DURACION_MANTEN_PARPADEO) / DURACION_APERTURA_PARPADEO
+			factor_parpadeo = 1.0 - t_ap
+		else:
+			factor_parpadeo = 0.0
+			_en_parpadeo = false
+			_tiempo_parpadeo = 0.0
+			if _parpadeo_doble_pendiente:
+				_parpadeo_doble_pendiente = false
+				_pausa_doble_restante = PAUSA_DOBLE_PARPADEO
+			else:
+				_tiempo_proximo_parpadeo = randf_range(2.4, 5.2)
+	elif _pausa_doble_restante > 0.0:
+		_pausa_doble_restante -= delta
+		factor_parpadeo = 0.0
+		if _pausa_doble_restante <= 0.0:
+			_pausa_doble_restante = 0.0
+			_en_parpadeo = true
+			_tiempo_parpadeo = 0.0
+	else:
+		factor_parpadeo = 0.0
+		_tiempo_proximo_parpadeo -= delta
+		if _tiempo_proximo_parpadeo <= 0.0:
+			forzar_parpadeo(randf() < 0.22)
+
+	var mat := _obtener_material_ojos()
+	if not is_instance_valid(mat):
+		return
+
+	mat.set_shader_parameter("factor_parpadeo", factor_parpadeo)
+
+	if is_instance_valid(_skeleton) and (_idx_cuerpo >= 0 or _idx_cadera >= 0):
+		var m_cuerpo: Transform3D = (_skeleton.get_bone_global_pose(_idx_cuerpo) * _inv_rest_cuerpo) if _idx_cuerpo >= 0 else Transform3D.IDENTITY
+		var m_cadera: Transform3D = (_skeleton.get_bone_global_pose(_idx_cadera) * _inv_rest_cadera) if _idx_cadera >= 0 else Transform3D.IDENTITY
+		var centro: Vector3 = (m_cuerpo * _centro_ojos_rest) * _peso_cuerpo + (m_cadera * _centro_ojos_rest) * _peso_cadera
+		var eje_arriba: Vector3 = ((m_cuerpo.basis * Vector3.UP) * _peso_cuerpo + (m_cadera.basis * Vector3.UP) * _peso_cadera)
+		var eje_derecho: Vector3 = ((m_cuerpo.basis * Vector3.RIGHT) * _peso_cuerpo + (m_cadera.basis * Vector3.RIGHT) * _peso_cadera)
+		if not eje_arriba.is_zero_approx():
+			eje_arriba = eje_arriba.normalized()
+		else:
+			eje_arriba = Vector3.UP
+		if not eje_derecho.is_zero_approx():
+			eje_derecho = eje_derecho.normalized()
+		else:
+			eje_derecho = Vector3.RIGHT
+		mat.set_shader_parameter("centro_ojos", centro)
+		mat.set_shader_parameter("eje_arriba_ojos", eje_arriba)
+		mat.set_shader_parameter("eje_derecho_ojos", eje_derecho)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MICRO-ANIMACIONES DE REPOSO (IDLE FIDGETS)
+# ─────────────────────────────────────────────────────────────────────────────
+
+func configurar_fidgets(nombres: Array[String]) -> void:
+	_fidgets_disponibles = nombres.duplicate()
+	_fidget_actual = ""
+	_ultimo_fidget = ""
+	_tiempo_quieto_para_fidget = randf_range(3.5, 6.2)
+
+func esta_en_fidget() -> bool:
+	return not _fidget_actual.is_empty()
+
+func obtener_fidget_actual() -> String:
+	return _fidget_actual
+
+func cancelar_fidget() -> void:
+	_fidget_actual = ""
+	_tiempo_quieto_para_fidget = randf_range(3.5, 6.2)
+
+func actualizar_fidget_idle(delta: float, anim_player: AnimationPlayer) -> String:
+	if _fidgets_disponibles.is_empty() or not is_instance_valid(anim_player):
+		return ""
+
+	if not _fidget_actual.is_empty():
+		if anim_player.current_animation == _fidget_actual and anim_player.is_playing():
+			return _fidget_actual
+		_fidget_actual = ""
+		_tiempo_quieto_para_fidget = randf_range(3.8, 6.8)
+		return ""
+
+	_tiempo_quieto_para_fidget -= delta
+	if _tiempo_quieto_para_fidget <= 0.0:
+		var candidatos: Array[String] = []
+		for nom in _fidgets_disponibles:
+			if anim_player.has_animation(nom) and (nom != _ultimo_fidget or _fidgets_disponibles.size() == 1):
+				candidatos.append(nom)
+		if candidatos.is_empty():
+			for nom in _fidgets_disponibles:
+				if anim_player.has_animation(nom):
+					candidatos.append(nom)
+		if candidatos.is_empty():
+			_tiempo_quieto_para_fidget = randf_range(3.8, 6.8)
+			return ""
+
+		var elegido: String = candidatos[randi() % candidatos.size()]
+		_fidget_actual = elegido
+		_ultimo_fidget = elegido
+		if elegido == "idle_mirar":
+			forzar_parpadeo(false)
+		return _fidget_actual
+
+	return ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CONSTRUCCIÓN DE ANIMACIONES ESQUELÉTICAS EN ESPACIO DEL MODELO
+# ─────────────────────────────────────────────────────────────────────────────
+
+static func calcular_rotacion_hueso_modelo(skel: Skeleton3D, bone_idx: int, rot_deg: Vector3) -> Quaternion:
+	var rest_local_q: Quaternion = skel.get_bone_rest(bone_idx).basis.get_rotation_quaternion()
+	var rest_global_q: Quaternion = skel.get_bone_global_rest(bone_idx).basis.get_rotation_quaternion()
+	var delta_model_q := Quaternion.from_euler(Vector3(
+		deg_to_rad(rot_deg.x),
+		deg_to_rad(rot_deg.y),
+		deg_to_rad(rot_deg.z)
+	))
+	var delta_local_q: Quaternion = rest_global_q.inverse() * delta_model_q * rest_global_q
+	return (rest_local_q * delta_local_q).normalized()
+
+static func construir_animacion_huesos(
+	anim_player: AnimationPlayer,
+	skel: Skeleton3D,
+	duracion: float,
+	loop_mode: Animation.LoopMode,
+	keyframes: Array[Dictionary]
+) -> Animation:
+	var anim := Animation.new()
+	anim.length = duracion
+	anim.loop_mode = loop_mode
+
+	var root_node: Node = anim_player.get_node_or_null(anim_player.root_node)
+	var skel_path: String = String(root_node.get_path_to(skel)) if is_instance_valid(root_node) else skel.name
+	var scale_inv: float = (1.0 / skel.motion_scale) if skel.motion_scale != 0.0 else 1.0
+
+	var bone_count: int = skel.get_bone_count()
+	for i in range(bone_count):
+		var bone_name: String = skel.get_bone_name(i)
+		var track_idx: int = anim.add_track(Animation.TYPE_ROTATION_3D)
+		anim.track_set_path(track_idx, NodePath("%s:%s" % [skel_path, bone_name]))
+		anim.track_set_interpolation_type(track_idx, Animation.INTERPOLATION_CUBIC)
+
+		for kf in keyframes:
+			var t: float = float(kf["t"])
+			var rot_dict: Dictionary = kf.get("rot", {})
+			var rot_deg: Vector3 = rot_dict.get(bone_name, Vector3.ZERO)
+			var q: Quaternion = calcular_rotacion_hueso_modelo(skel, i, rot_deg)
+			anim.rotation_track_insert_key(track_idx, t, q)
+
+	for bone_name in HUESOS_POSICION_ANIMADA:
+		var b_idx: int = skel.find_bone(bone_name)
+		if b_idx < 0:
+			continue
+		var pos_track_idx: int = anim.add_track(Animation.TYPE_POSITION_3D)
+		anim.track_set_path(pos_track_idx, NodePath("%s:%s" % [skel_path, bone_name]))
+		anim.track_set_interpolation_type(pos_track_idx, Animation.INTERPOLATION_CUBIC)
+		var rest_origin: Vector3 = skel.get_bone_rest(b_idx).origin
+
+		for kf in keyframes:
+			var t: float = float(kf["t"])
+			var pos_dict: Dictionary = kf.get("pos", {})
+			var offset: Vector3 = pos_dict.get(bone_name, Vector3.ZERO)
+			anim.position_track_insert_key(pos_track_idx, t, (rest_origin + offset) * scale_inv)
+
+	return anim
+
+static func _preparar_libreria_instancia(anim_player: AnimationPlayer) -> AnimationLibrary:
+	var lib: AnimationLibrary
+	if anim_player.has_animation_library(""):
+		var existente := anim_player.get_animation_library("")
+		lib = existente.duplicate(true) as AnimationLibrary
+		anim_player.remove_animation_library("")
+	else:
+		lib = AnimationLibrary.new()
+	anim_player.add_animation_library("", lib)
+	return lib
+
+static func _registrar_en_libreria(lib: AnimationLibrary, nombre: String, anim: Animation) -> void:
+	if lib.has_animation(nombre):
+		lib.remove_animation(nombre)
+	lib.add_animation(nombre, anim)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CATÁLOGO DE ANIMACIONES DE EL VIVO
+# ─────────────────────────────────────────────────────────────────────────────
+
+static func registrar_animaciones_vivo(anim_player: AnimationPlayer, skel: Skeleton3D) -> void:
+	if not is_instance_valid(anim_player) or not is_instance_valid(skel):
+		return
+	var lib := _preparar_libreria_instancia(anim_player)
+
+	# 1. salto_subida: Impulso asimétrico con pierna izquierda arriba, derecha atrás y brazos en alto
+	_registrar_en_libreria(lib, "salto_subida", construir_animacion_huesos(
+		anim_player, skel, 0.42, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(8, 0, 0),
+					"Antebrazo.L": Vector3(0, 12, -16),
+					"Antebrazo.R": Vector3(0, -12, 16),
+					"Pierna.L.001": Vector3(-28, 0, 6),
+					"Pierna.R.001": Vector3(22, 0, -6),
+					"Pelo": Vector3(14, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.05, 0)}
+			},
+			{
+				"t": 0.14,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 0),
+					"Antebrazo.L": Vector3(0, -20, 58),
+					"Antebrazo.R": Vector3(0, 16, -48),
+					"Pierna.L.001": Vector3(-60, 0, 8),
+					"Pierna.R.001": Vector3(48, 0, -6),
+					"Pelo": Vector3(-28, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 0.42,
+				"rot": {
+					"Cuerpo": Vector3(-2, 0, 0),
+					"Antebrazo.L": Vector3(0, -14, 52),
+					"Antebrazo.R": Vector3(0, 14, -44),
+					"Pierna.L.001": Vector3(-44, 0, 10),
+					"Pierna.R.001": Vector3(32, 0, -10),
+					"Pelo": Vector3(-12, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 2. doble_salto: Recogida aérea, apertura en V-estrella y tijera acrobática
+	_registrar_en_libreria(lib, "doble_salto", construir_animacion_huesos(
+		anim_player, skel, 0.48, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(14, 0, 0),
+					"Antebrazo.L": Vector3(0, -34, 14),
+					"Antebrazo.R": Vector3(0, 34, -14),
+					"Pierna.L.001": Vector3(-56, 0, 6),
+					"Pierna.R.001": Vector3(-56, 0, -6),
+					"Pelo": Vector3(18, 0, 0)
+				}
+			},
+			{
+				"t": 0.14,
+				"rot": {
+					"Cuerpo": Vector3(-12, 0, 0),
+					"Antebrazo.L": Vector3(0, -8, 68),
+					"Antebrazo.R": Vector3(0, 8, -68),
+					"Pierna.L.001": Vector3(-58, 0, 26),
+					"Pierna.R.001": Vector3(52, 0, -26),
+					"Pelo": Vector3(-40, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 0.28,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, 8),
+					"Antebrazo.L": Vector3(0, -10, 56),
+					"Antebrazo.R": Vector3(0, 10, -70),
+					"Pierna.L.001": Vector3(46, 0, 22),
+					"Pierna.R.001": Vector3(-58, 0, -22),
+					"Pelo": Vector3(-18, 0, 10)
+				}
+			},
+			{
+				"t": 0.48,
+				"rot": {
+					"Cuerpo": Vector3(2, 0, 0),
+					"Antebrazo.L": Vector3(0, -10, 52),
+					"Antebrazo.R": Vector3(0, 10, -52),
+					"Pierna.L.001": Vector3(16, 0, 14),
+					"Pierna.R.001": Vector3(-28, 0, -14),
+					"Pelo": Vector3(14, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 3. salto_caida: Brazos arriba atajando aire y pataleo listo para aterrizar
+	_registrar_en_libreria(lib, "salto_caida", construir_animacion_huesos(
+		anim_player, skel, 0.56, Animation.LOOP_LINEAR, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(8, 0, 0),
+					"Antebrazo.L": Vector3(0, -8, 52),
+					"Antebrazo.R": Vector3(0, 8, -62),
+					"Pierna.L.001": Vector3(-22, 0, 16),
+					"Pierna.R.001": Vector3(12, 0, -16),
+					"Pelo": Vector3(28, 0, 0)
+				}
+			},
+			{
+				"t": 0.28,
+				"rot": {
+					"Cuerpo": Vector3(8, 0, 0),
+					"Antebrazo.L": Vector3(0, -8, 62),
+					"Antebrazo.R": Vector3(0, 8, -52),
+					"Pierna.L.001": Vector3(12, 0, 16),
+					"Pierna.R.001": Vector3(-22, 0, -16),
+					"Pelo": Vector3(38, 0, 0)
+				}
+			},
+			{
+				"t": 0.56,
+				"rot": {
+					"Cuerpo": Vector3(8, 0, 0),
+					"Antebrazo.L": Vector3(0, -8, 52),
+					"Antebrazo.R": Vector3(0, 8, -62),
+					"Pierna.L.001": Vector3(-22, 0, 16),
+					"Pierna.R.001": Vector3(12, 0, -16),
+					"Pelo": Vector3(28, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 4. aterrizaje: Amortiguación rápida de rodillas, pies y brazos
+	_registrar_en_libreria(lib, "aterrizaje", construir_animacion_huesos(
+		anim_player, skel, 0.22, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Antebrazo.L": Vector3(0, 12, 20),
+					"Antebrazo.R": Vector3(0, -12, -20),
+					"Pierna.L.001": Vector3(-18, 0, 14),
+					"Pierna.R.001": Vector3(-18, 0, -14),
+					"Pelo": Vector3(22, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.06, 0)}
+			},
+			{
+				"t": 0.22,
+				"rot": {}
+			}
+		]
+	))
+
+	# 5. idle_mirar: Mira curioso a izquierda y derecha manteniendo los pies plantados
+	_registrar_en_libreria(lib, "idle_mirar", construir_animacion_huesos(
+		anim_player, skel, 2.20, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(0, 18, -6),
+					"Cadera": Vector3(0, 14, 0),
+					"Pierna.L.001": Vector3(0, -14, 0),
+					"Pierna.R.001": Vector3(0, -14, 0),
+					"Antebrazo.L": Vector3(0, -8, 12),
+					"Antebrazo.R": Vector3(0, 10, -8),
+					"Pelo": Vector3(0, 26, -6)
+				}
+			},
+			{
+				"t": 0.85,
+				"rot": {
+					"Cuerpo": Vector3(0, 18, -6),
+					"Cadera": Vector3(0, 14, 0),
+					"Pierna.L.001": Vector3(0, -14, 0),
+					"Pierna.R.001": Vector3(0, -14, 0),
+					"Antebrazo.L": Vector3(0, -8, 12),
+					"Antebrazo.R": Vector3(0, 10, -8),
+					"Pelo": Vector3(0, 22, -4)
+				}
+			},
+			{
+				"t": 1.40,
+				"rot": {
+					"Cuerpo": Vector3(0, -18, 6),
+					"Cadera": Vector3(0, -14, 0),
+					"Pierna.L.001": Vector3(0, 14, 0),
+					"Pierna.R.001": Vector3(0, 14, 0),
+					"Antebrazo.L": Vector3(0, -10, 8),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, -26, 6)
+				}
+			},
+			{
+				"t": 1.80,
+				"rot": {
+					"Cuerpo": Vector3(0, -18, 6),
+					"Cadera": Vector3(0, -14, 0),
+					"Pierna.L.001": Vector3(0, 14, 0),
+					"Pierna.R.001": Vector3(0, 14, 0),
+					"Antebrazo.L": Vector3(0, -10, 8),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, -22, 4)
+				}
+			},
+			{"t": 2.20, "rot": {}}
+		]
+	))
+
+	# 6. idle_pie: Golpecito rítmico con el pie derecho e inclinación simpática
+	_registrar_en_libreria(lib, "idle_pie", construir_animacion_huesos(
+		anim_player, skel, 1.80, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.30,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.L": Vector3(0, 0, 14),
+					"Antebrazo.R": Vector3(0, 0, -8),
+					"Pierna.R.001": Vector3(-30, 0, 0),
+					"Pelo": Vector3(-8, 0, -10)
+				}
+			},
+			{
+				"t": 0.55,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.L": Vector3(0, 0, 12),
+					"Antebrazo.R": Vector3(0, 0, -6),
+					"Pierna.R.001": Vector3(0, 0, 0),
+					"Pelo": Vector3(4, 0, -6)
+				}
+			},
+			{
+				"t": 0.85,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.L": Vector3(0, 0, 14),
+					"Antebrazo.R": Vector3(0, 0, -8),
+					"Pierna.R.001": Vector3(-30, 0, 0),
+					"Pelo": Vector3(-8, 0, -10)
+				}
+			},
+			{
+				"t": 1.15,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -6),
+					"Antebrazo.L": Vector3(0, 0, 10),
+					"Antebrazo.R": Vector3(0, 0, -4),
+					"Pierna.R.001": Vector3(0, 0, 0),
+					"Pelo": Vector3(4, 0, -4)
+				}
+			},
+			{"t": 1.80, "rot": {}}
+		]
+	))
+
+	# 7. idle_estirar: Estiramiento alegre hacia arriba con brazos y copete
+	_registrar_en_libreria(lib, "idle_estirar", construir_animacion_huesos(
+		anim_player, skel, 2.00, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.55,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, 0),
+					"Antebrazo.L": Vector3(0, -10, 50),
+					"Antebrazo.R": Vector3(0, 10, -50),
+					"Pelo": Vector3(-16, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 1.00,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, 5),
+					"Antebrazo.L": Vector3(0, -10, 56),
+					"Antebrazo.R": Vector3(0, 10, -46),
+					"Pelo": Vector3(-16, 0, 8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 1.40,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, -5),
+					"Antebrazo.L": Vector3(0, -10, 46),
+					"Antebrazo.R": Vector3(0, 10, -56),
+					"Pelo": Vector3(-16, 0, -8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{"t": 2.00, "rot": {}}
+		]
+	))
+
+	# 8. corazon_inicio: Sorpresa feliz y balanceo cariñoso al empezar a sacar corazones
+	_registrar_en_libreria(lib, "corazon_inicio", construir_animacion_huesos(
+		anim_player, skel, 2.40, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, -8),
+					"Antebrazo.L": Vector3(0, -24, 44),
+					"Antebrazo.R": Vector3(0, 24, -44),
+					"Pierna.L.001": Vector3(-24, 0, 4),
+					"Pelo": Vector3(-12, 0, -10)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, 8),
+					"Antebrazo.L": Vector3(0, -24, 38),
+					"Antebrazo.R": Vector3(0, 24, -48),
+					"Pierna.R.001": Vector3(-24, 0, -4),
+					"Pelo": Vector3(-12, 0, 10)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 1.70,
+				"rot": {
+					"Cuerpo": Vector3(-3, 0, -6),
+					"Antebrazo.L": Vector3(0, -20, 42),
+					"Antebrazo.R": Vector3(0, 20, -36),
+					"Pierna.L.001": Vector3(-18, 0, 4),
+					"Pelo": Vector3(-10, 0, -8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{"t": 2.40, "rot": {}}
+		]
+	))
+
+	# 9. pareja_saludo: Vivo saluda primero con la mano derecha y luego asiente al saludo del Fantasma
+	_registrar_en_libreria(lib, "pareja_saludo", construir_animacion_huesos(
+		anim_player, skel, 2.80, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.30,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.R": Vector3(0, 20, -54),
+					"Antebrazo.L": Vector3(0, -6, 12),
+					"Pierna.L.001": Vector3(-20, 0, 4),
+					"Pelo": Vector3(-8, 0, -10)
+				}
+			},
+			{
+				"t": 0.60,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.R": Vector3(0, 20, -34),
+					"Antebrazo.L": Vector3(0, -6, 12),
+					"Pierna.L.001": Vector3(-16, 0, 4),
+					"Pelo": Vector3(-6, 0, -8)
+				}
+			},
+			{
+				"t": 0.90,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Antebrazo.R": Vector3(0, 20, -58),
+					"Antebrazo.L": Vector3(0, -6, 12),
+					"Pierna.L.001": Vector3(-20, 0, 4),
+					"Pelo": Vector3(-8, 0, -10)
+				}
+			},
+			{
+				"t": 1.25,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -6),
+					"Antebrazo.R": Vector3(0, 18, -34),
+					"Pierna.L.001": Vector3(0, 0, 0),
+					"Pelo": Vector3(-4, 0, -6)
+				}
+			},
+			{
+				"t": 1.70,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 4),
+					"Antebrazo.L": Vector3(0, -10, 18),
+					"Antebrazo.R": Vector3(0, 10, -18),
+					"Pelo": Vector3(14, 0, 4)
+				}
+			},
+			{
+				"t": 2.15,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 2),
+					"Antebrazo.L": Vector3(0, -8, 12),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(-10, 0, 2)
+				}
+			},
+			{"t": 2.80, "rot": {}}
+		]
+	))
+
+	# 10. pareja_susto_risa: Fantasma hace "BOO!" y Vivo da un saltito sorprendido y se ríe
+	_registrar_en_libreria(lib, "pareja_susto_risa", construir_animacion_huesos(
+		anim_player, skel, 3.00, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.50,
+				"rot": {
+					"Cuerpo": Vector3(4, 0, -4),
+					"Pelo": Vector3(4, 0, -4)
+				}
+			},
+			{
+				"t": 0.72,
+				"rot": {
+					"Cuerpo": Vector3(-14, 0, 0),
+					"Antebrazo.L": Vector3(0, -14, 58),
+					"Antebrazo.R": Vector3(0, 14, -58),
+					"Pierna.L.001": Vector3(-26, 0, 8),
+					"Pierna.R.001": Vector3(-26, 0, -8),
+					"Pelo": Vector3(-32, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.06, 0)}
+			},
+			{
+				"t": 1.15,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Antebrazo.L": Vector3(0, -10, 24),
+					"Antebrazo.R": Vector3(0, 10, -24),
+					"Pelo": Vector3(12, 0, 0)
+				}
+			},
+			{
+				"t": 1.60,
+				"rot": {
+					"Cuerpo": Vector3(8, 0, -7),
+					"Antebrazo.L": Vector3(0, -16, 32),
+					"Antebrazo.R": Vector3(0, 16, -24),
+					"Pierna.L.001": Vector3(-16, 0, 0),
+					"Pelo": Vector3(-10, 0, -8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 2.05,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, 7),
+					"Antebrazo.L": Vector3(0, -16, 24),
+					"Antebrazo.R": Vector3(0, 16, -32),
+					"Pierna.R.001": Vector3(-16, 0, 0),
+					"Pelo": Vector3(-10, 0, 8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 2.45,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, -5),
+					"Antebrazo.L": Vector3(0, -12, 26),
+					"Antebrazo.R": Vector3(0, 12, -26),
+					"Pelo": Vector3(8, 0, -5)
+				}
+			},
+			{"t": 3.00, "rot": {}}
+		]
+	))
+
+	# 11. pareja_baile: Baile sincronizado de 4 tiempos + festejo final
+	_registrar_en_libreria(lib, "pareja_baile", construir_animacion_huesos(
+		anim_player, skel, 3.20, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Antebrazo.L": Vector3(0, -10, 48),
+					"Antebrazo.R": Vector3(0, 10, -14),
+					"Pierna.R.001": Vector3(-24, 0, -6),
+					"Pelo": Vector3(-8, 0, -14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 10),
+					"Antebrazo.L": Vector3(0, -10, 14),
+					"Antebrazo.R": Vector3(0, 10, -48),
+					"Pierna.L.001": Vector3(-24, 0, 6),
+					"Pelo": Vector3(-8, 0, 14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 1.65,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Antebrazo.L": Vector3(0, -10, 48),
+					"Antebrazo.R": Vector3(0, 10, -14),
+					"Pierna.R.001": Vector3(-24, 0, -6),
+					"Pelo": Vector3(-8, 0, -14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 2.30,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 0),
+					"Antebrazo.L": Vector3(0, -12, 56),
+					"Antebrazo.R": Vector3(0, 12, -56),
+					"Pierna.L.001": Vector3(-16, 0, 8),
+					"Pierna.R.001": Vector3(-16, 0, -8),
+					"Pelo": Vector3(-20, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{"t": 3.20, "rot": {}}
+		]
+	))
+
+	# 12. pareja_reverencia: Ladeo tierno de cabeza y reverencia amistosa sincronizada
+	_registrar_en_libreria(lib, "pareja_reverencia", construir_animacion_huesos(
+		anim_player, skel, 2.60, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Antebrazo.L": Vector3(0, -8, 18),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, 0, -14)
+				}
+			},
+			{
+				"t": 1.00,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Antebrazo.L": Vector3(0, -8, 18),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, 0, -14)
+				}
+			},
+			{
+				"t": 1.45,
+				"rot": {
+					"Cuerpo": Vector3(16, 0, 0),
+					"Antebrazo.L": Vector3(0, 16, 12),
+					"Antebrazo.R": Vector3(0, -16, -12),
+					"Pelo": Vector3(20, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.03, 0)}
+			},
+			{
+				"t": 1.95,
+				"rot": {
+					"Cuerpo": Vector3(16, 0, 0),
+					"Antebrazo.L": Vector3(0, 16, 12),
+					"Antebrazo.R": Vector3(0, -16, -12),
+					"Pelo": Vector3(20, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.03, 0)}
+			},
+			{"t": 2.60, "rot": {}}
+		]
+	))
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CATÁLOGO DE ANIMACIONES DE EL FANTASMA
+# ─────────────────────────────────────────────────────────────────────────────
+
+static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: Skeleton3D) -> void:
+	if not is_instance_valid(anim_player) or not is_instance_valid(skel):
+		return
+	var lib := _preparar_libreria_instancia(anim_player)
+
+	# 1. salto_subida: Impulso etéreo con brazos arriba y cola ondulando hacia atrás
+	_registrar_en_libreria(lib, "salto_subida", construir_animacion_huesos(
+		anim_player, skel, 0.42, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, 8, -8),
+					"Antebrazo.L": Vector3(0, 10, -16),
+					"Brazo.R": Vector3(0, -8, 8),
+					"Antebrazo.R": Vector3(0, -10, 16),
+					"Cadera": Vector3(-6, 0, 0),
+					"Cadera.001": Vector3(-18, 0, 0),
+					"Pelo": Vector3(12, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.04, 0)}
+			},
+			{
+				"t": 0.16,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, 0),
+					"Brazo.L": Vector3(0, -10, 16),
+					"Antebrazo.L": Vector3(0, -18, 56),
+					"Brazo.R": Vector3(0, 10, -16),
+					"Antebrazo.R": Vector3(0, 18, -56),
+					"Cadera": Vector3(10, 0, 0),
+					"Cadera.001": Vector3(34, 0, 0),
+					"Pelo": Vector3(-24, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 0.42,
+				"rot": {
+					"Cuerpo": Vector3(-2, 0, 0),
+					"Brazo.L": Vector3(0, -8, 15),
+					"Antebrazo.L": Vector3(0, -12, 50),
+					"Brazo.R": Vector3(0, 8, -15),
+					"Antebrazo.R": Vector3(0, 12, -50),
+					"Cadera": Vector3(6, 0, 0),
+					"Cadera.001": Vector3(18, 0, 0),
+					"Pelo": Vector3(-10, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 2. salto_caida: Descenso flotante suave con brazos elevados y cola ondeando
+	_registrar_en_libreria(lib, "salto_caida", construir_animacion_huesos(
+		anim_player, skel, 0.60, Animation.LOOP_LINEAR, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, -6, 15),
+					"Antebrazo.L": Vector3(0, -8, 46),
+					"Brazo.R": Vector3(0, 6, -15),
+					"Antebrazo.R": Vector3(0, 8, -56),
+					"Cadera": Vector3(-4, 0, 0),
+					"Cadera.001": Vector3(-18, 0, 10),
+					"Pelo": Vector3(22, 0, 0)
+				}
+			},
+			{
+				"t": 0.30,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, -6, 15),
+					"Antebrazo.L": Vector3(0, -8, 56),
+					"Brazo.R": Vector3(0, 6, -15),
+					"Antebrazo.R": Vector3(0, 8, -46),
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(12, 0, -10),
+					"Pelo": Vector3(30, 0, 0)
+				}
+			},
+			{
+				"t": 0.60,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, -6, 15),
+					"Antebrazo.L": Vector3(0, -8, 46),
+					"Brazo.R": Vector3(0, 6, -15),
+					"Antebrazo.R": Vector3(0, 8, -56),
+					"Cadera": Vector3(-4, 0, 0),
+					"Cadera.001": Vector3(-18, 0, 10),
+					"Pelo": Vector3(22, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 3. planeo: Levitación con brazos extendidos como alitas y cola flotando atrás
+	_registrar_en_libreria(lib, "planeo", construir_animacion_huesos(
+		anim_player, skel, 0.72, Animation.LOOP_LINEAR, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, 4, 12),
+					"Antebrazo.L": Vector3(0, 6, 26),
+					"Brazo.R": Vector3(0, -4, -20),
+					"Antebrazo.R": Vector3(0, -6, -42),
+					"Cadera": Vector3(10, 0, 0),
+					"Cadera.001": Vector3(28, 0, 8),
+					"Pelo": Vector3(14, 0, 0)
+				}
+			},
+			{
+				"t": 0.36,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, 4, 20),
+					"Antebrazo.L": Vector3(0, 6, 42),
+					"Brazo.R": Vector3(0, -4, -12),
+					"Antebrazo.R": Vector3(0, -6, -26),
+					"Cadera": Vector3(10, 0, 0),
+					"Cadera.001": Vector3(38, 0, -8),
+					"Pelo": Vector3(22, 0, 0)
+				}
+			},
+			{
+				"t": 0.72,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, 4, 12),
+					"Antebrazo.L": Vector3(0, 6, 26),
+					"Brazo.R": Vector3(0, -4, -20),
+					"Antebrazo.R": Vector3(0, -6, -42),
+					"Cadera": Vector3(10, 0, 0),
+					"Cadera.001": Vector3(28, 0, 8),
+					"Pelo": Vector3(14, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 4. idle_mirar: Vistazo curioso a ambos lados acompañado de cola suave
+	_registrar_en_libreria(lib, "idle_mirar", construir_animacion_huesos(
+		anim_player, skel, 2.30, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.50,
+				"rot": {
+					"Cuerpo": Vector3(0, 18, -7),
+					"Cadera": Vector3(0, 16, 0),
+					"Cadera.001": Vector3(6, 8, -12),
+					"Antebrazo.L": Vector3(0, -8, 12),
+					"Antebrazo.R": Vector3(0, 8, -8),
+					"Pelo": Vector3(0, 24, -6)
+				}
+			},
+			{
+				"t": 0.90,
+				"rot": {
+					"Cuerpo": Vector3(0, 18, -7),
+					"Cadera": Vector3(0, 16, 0),
+					"Cadera.001": Vector3(4, 12, -8),
+					"Antebrazo.L": Vector3(0, -8, 12),
+					"Antebrazo.R": Vector3(0, 8, -8),
+					"Pelo": Vector3(0, 20, -4)
+				}
+			},
+			{
+				"t": 1.45,
+				"rot": {
+					"Cuerpo": Vector3(0, -18, 7),
+					"Cadera": Vector3(0, -16, 0),
+					"Cadera.001": Vector3(6, -8, 12),
+					"Antebrazo.L": Vector3(0, -8, 8),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, -24, 6)
+				}
+			},
+			{
+				"t": 1.85,
+				"rot": {
+					"Cuerpo": Vector3(0, -18, 7),
+					"Cadera": Vector3(0, -16, 0),
+					"Cadera.001": Vector3(4, -12, 8),
+					"Antebrazo.L": Vector3(0, -8, 8),
+					"Antebrazo.R": Vector3(0, 8, -12),
+					"Pelo": Vector3(0, -20, 4)
+				}
+			},
+			{"t": 2.30, "rot": {}}
+		]
+	))
+
+	# 5. idle_saludo: Ladeo simpático y saludo alegre con la manita derecha
+	_registrar_en_libreria(lib, "idle_saludo", construir_animacion_huesos(
+		anim_player, skel, 1.90, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.35,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(0, 0, 16),
+					"Brazo.R": Vector3(0, 10, -14),
+					"Antebrazo.R": Vector3(0, 18, -52),
+					"Antebrazo.L": Vector3(0, 0, 8),
+					"Pelo": Vector3(-8, 0, -12)
+				}
+			},
+			{
+				"t": 0.65,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(0, 0, 16),
+					"Brazo.R": Vector3(0, 10, -10),
+					"Antebrazo.R": Vector3(0, 18, -34),
+					"Antebrazo.L": Vector3(0, 0, 8),
+					"Pelo": Vector3(-8, 0, -10)
+				}
+			},
+			{
+				"t": 0.95,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(0, 0, 16),
+					"Brazo.R": Vector3(0, 10, -14),
+					"Antebrazo.R": Vector3(0, 18, -56),
+					"Antebrazo.L": Vector3(0, 0, 8),
+					"Pelo": Vector3(-8, 0, -12)
+				}
+			},
+			{
+				"t": 1.25,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Cadera": Vector3(0, 0, -4),
+					"Cadera.001": Vector3(0, 0, 12),
+					"Brazo.R": Vector3(0, 10, -10),
+					"Antebrazo.R": Vector3(0, 18, -36),
+					"Antebrazo.L": Vector3(0, 0, 6),
+					"Pelo": Vector3(-6, 0, -8)
+				}
+			},
+			{"t": 1.90, "rot": {}}
+		]
+	))
+
+	# 6. idle_bostezo_flote: Estiramiento flotante con giro suave de cola
+	_registrar_en_libreria(lib, "idle_bostezo_flote", construir_animacion_huesos(
+		anim_player, skel, 2.10, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.65,
+				"rot": {
+					"Cuerpo": Vector3(-10, 0, 0),
+					"Brazo.L": Vector3(0, -8, 14),
+					"Antebrazo.L": Vector3(0, -14, 48),
+					"Brazo.R": Vector3(0, 8, -14),
+					"Antebrazo.R": Vector3(0, 14, -48),
+					"Cadera": Vector3(-6, 0, 0),
+					"Cadera.001": Vector3(-22, 0, 12),
+					"Pelo": Vector3(-18, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.05, 0)}
+			},
+			{
+				"t": 1.30,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 0),
+					"Brazo.L": Vector3(0, -8, 12),
+					"Antebrazo.L": Vector3(0, -12, 40),
+					"Brazo.R": Vector3(0, 8, -12),
+					"Antebrazo.R": Vector3(0, 12, -40),
+					"Cadera": Vector3(8, 0, 0),
+					"Cadera.001": Vector3(24, 0, -12),
+					"Pelo": Vector3(-10, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{"t": 2.10, "rot": {}}
+		]
+	))
+
+	# 7. aura_activar: Impulso místico inicial al desplegar el aura espiritual
+	_registrar_en_libreria(lib, "aura_activar", construir_animacion_huesos(
+		anim_player, skel, 0.36, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, -10, -4),
+					"Antebrazo.L": Vector3(0, -34, 12),
+					"Brazo.R": Vector3(0, 10, 4),
+					"Antebrazo.R": Vector3(0, 34, -12),
+					"Cadera": Vector3(-6, 0, 0),
+					"Cadera.001": Vector3(-18, 0, 0),
+					"Pelo": Vector3(14, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.05, 0)}
+			},
+			{
+				"t": 0.18,
+				"rot": {
+					"Cuerpo": Vector3(-14, 0, 0),
+					"Brazo.L": Vector3(0, -10, 16),
+					"Antebrazo.L": Vector3(0, -24, 50),
+					"Brazo.R": Vector3(0, 10, -16),
+					"Antebrazo.R": Vector3(0, 24, -50),
+					"Cadera": Vector3(8, 0, 0),
+					"Cadera.001": Vector3(26, 0, 0),
+					"Pelo": Vector3(-24, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.09, 0)}
+			},
+			{
+				"t": 0.36,
+				"rot": {
+					"Cuerpo": Vector3(-12, 0, 0),
+					"Brazo.L": Vector3(0, -12, 14),
+					"Antebrazo.L": Vector3(0, -24, 42),
+					"Brazo.R": Vector3(0, 12, -14),
+					"Antebrazo.R": Vector3(0, 24, -42),
+					"Cadera": Vector3(6, 0, -4),
+					"Cadera.001": Vector3(18, 0, 10),
+					"Pelo": Vector3(-18, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.07, 0)}
+			}
+		]
+	))
+
+	# 8. aura_mantener: Canalización continua en levitación mientras el aura está activa
+	_registrar_en_libreria(lib, "aura_mantener", construir_animacion_huesos(
+		anim_player, skel, 1.00, Animation.LOOP_LINEAR, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(-10, 0, -4),
+					"Brazo.L": Vector3(0, -12, 14),
+					"Antebrazo.L": Vector3(0, -22, 38),
+					"Brazo.R": Vector3(0, 12, -14),
+					"Antebrazo.R": Vector3(0, 22, -50),
+					"Cadera": Vector3(6, 0, -6),
+					"Cadera.001": Vector3(14, 0, 14),
+					"Pelo": Vector3(-14, 0, -6)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.06, 0)}
+			},
+			{
+				"t": 0.50,
+				"rot": {
+					"Cuerpo": Vector3(-14, 0, 4),
+					"Brazo.L": Vector3(0, -12, 14),
+					"Antebrazo.L": Vector3(0, -30, 50),
+					"Brazo.R": Vector3(0, 12, -14),
+					"Antebrazo.R": Vector3(0, 30, -38),
+					"Cadera": Vector3(6, 0, 6),
+					"Cadera.001": Vector3(24, 0, -14),
+					"Pelo": Vector3(-22, 0, 6)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.10, 0)}
+			},
+			{
+				"t": 1.00,
+				"rot": {
+					"Cuerpo": Vector3(-10, 0, -4),
+					"Brazo.L": Vector3(0, -12, 14),
+					"Antebrazo.L": Vector3(0, -22, 38),
+					"Brazo.R": Vector3(0, 12, -14),
+					"Antebrazo.R": Vector3(0, 22, -50),
+					"Cadera": Vector3(6, 0, -6),
+					"Cadera.001": Vector3(14, 0, 14),
+					"Pelo": Vector3(-14, 0, -6)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.06, 0)}
+			}
+		]
+	))
+
+	# 9. corazon_inicio: Balanceo tierno con cola alegre al empezar a sacar corazones
+	_registrar_en_libreria(lib, "corazon_inicio", construir_animacion_huesos(
+		anim_player, skel, 2.40, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, 10),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(8, 0, -24),
+					"Brazo.L": Vector3(0, -8, 10),
+					"Antebrazo.L": Vector3(0, -26, 38),
+					"Brazo.R": Vector3(0, 8, -10),
+					"Antebrazo.R": Vector3(0, 26, -38),
+					"Pelo": Vector3(-10, 0, 12)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, -10),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(8, 0, 24),
+					"Brazo.L": Vector3(0, -8, 10),
+					"Antebrazo.L": Vector3(0, -26, 42),
+					"Brazo.R": Vector3(0, 8, -10),
+					"Antebrazo.R": Vector3(0, 26, -34),
+					"Pelo": Vector3(-10, 0, -12)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 1.70,
+				"rot": {
+					"Cuerpo": Vector3(-3, 0, 8),
+					"Cadera": Vector3(0, 0, 4),
+					"Cadera.001": Vector3(6, 0, -18),
+					"Brazo.L": Vector3(0, -6, 8),
+					"Antebrazo.L": Vector3(0, -20, 34),
+					"Brazo.R": Vector3(0, 6, -8),
+					"Antebrazo.R": Vector3(0, 20, -34),
+					"Pelo": Vector3(-8, 0, 10)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{"t": 2.40, "rot": {}}
+		]
+	))
+
+	# 10. pareja_saludo: Observa el saludo de Vivo y responde saludando con la mano izquierda
+	_registrar_en_libreria(lib, "pareja_saludo", construir_animacion_huesos(
+		anim_player, skel, 2.80, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -10),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(0, 0, 14),
+					"Pelo": Vector3(-6, 0, -12)
+				}
+			},
+			{
+				"t": 1.00,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -8),
+					"Cadera": Vector3(0, 0, -4),
+					"Cadera.001": Vector3(0, 0, 10),
+					"Pelo": Vector3(-4, 0, -10)
+				}
+			},
+			{
+				"t": 1.35,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 8),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(0, 0, -16),
+					"Brazo.L": Vector3(0, -10, 12),
+					"Antebrazo.L": Vector3(0, -20, 52),
+					"Antebrazo.R": Vector3(0, 0, -8),
+					"Pelo": Vector3(-8, 0, 10)
+				}
+			},
+			{
+				"t": 1.70,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 8),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(0, 0, 14),
+					"Brazo.L": Vector3(0, -10, 10),
+					"Antebrazo.L": Vector3(0, -20, 32),
+					"Antebrazo.R": Vector3(0, 0, -8),
+					"Pelo": Vector3(-6, 0, 8)
+				}
+			},
+			{
+				"t": 2.05,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 8),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(0, 0, -16),
+					"Brazo.L": Vector3(0, -10, 12),
+					"Antebrazo.L": Vector3(0, -20, 56),
+					"Antebrazo.R": Vector3(0, 0, -8),
+					"Pelo": Vector3(-8, 0, 10)
+				}
+			},
+			{
+				"t": 2.35,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 6),
+					"Cadera": Vector3(0, 0, 4),
+					"Cadera.001": Vector3(0, 0, 8),
+					"Brazo.L": Vector3(0, -8, 10),
+					"Antebrazo.L": Vector3(0, -16, 34),
+					"Pelo": Vector3(-4, 0, 6)
+				}
+			},
+			{"t": 2.80, "rot": {}}
+		]
+	))
+
+	# 11. pareja_susto_risa: Fantasma hace "BOO!" juguetón y luego ambos se ríen
+	_registrar_en_libreria(lib, "pareja_susto_risa", construir_animacion_huesos(
+		anim_player, skel, 3.00, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.28,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, 0),
+					"Brazo.L": Vector3(0, 10, -6),
+					"Antebrazo.L": Vector3(0, 14, 12),
+					"Brazo.R": Vector3(0, -10, 6),
+					"Antebrazo.R": Vector3(0, -14, -12),
+					"Cadera": Vector3(-6, 0, 0),
+					"Cadera.001": Vector3(-16, 0, 0),
+					"Pelo": Vector3(-10, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.04, 0)}
+			},
+			{
+				"t": 0.60,
+				"rot": {
+					"Cuerpo": Vector3(14, 0, 0),
+					"Brazo.L": Vector3(0, -12, 16),
+					"Antebrazo.L": Vector3(0, -28, 54),
+					"Brazo.R": Vector3(0, 12, -16),
+					"Antebrazo.R": Vector3(0, 28, -54),
+					"Cadera": Vector3(10, 0, 0),
+					"Cadera.001": Vector3(26, 0, 0),
+					"Pelo": Vector3(20, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.06, 0)}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, -10, 14),
+					"Antebrazo.L": Vector3(0, -22, 46),
+					"Brazo.R": Vector3(0, 10, -14),
+					"Antebrazo.R": Vector3(0, 22, -46),
+					"Cadera": Vector3(8, 0, 0),
+					"Cadera.001": Vector3(20, 0, 0),
+					"Pelo": Vector3(14, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 1.60,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 8),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(8, 0, -22),
+					"Antebrazo.L": Vector3(0, -12, 34),
+					"Antebrazo.R": Vector3(0, 12, -26),
+					"Pelo": Vector3(-10, 0, 8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 2.05,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, -8),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(8, 0, 22),
+					"Antebrazo.L": Vector3(0, -12, 26),
+					"Antebrazo.R": Vector3(0, 12, -34),
+					"Pelo": Vector3(-10, 0, -8)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 2.45,
+				"rot": {
+					"Cuerpo": Vector3(-4, 0, 6),
+					"Cadera.001": Vector3(6, 0, -14),
+					"Antebrazo.L": Vector3(0, -8, 28),
+					"Antebrazo.R": Vector3(0, 8, -28),
+					"Pelo": Vector3(-6, 0, 6)
+				}
+			},
+			{"t": 3.00, "rot": {}}
+		]
+	))
+
+	# 12. pareja_baile: Baile en espejo de 4 tiempos + festejo flotante
+	_registrar_en_libreria(lib, "pareja_baile", construir_animacion_huesos(
+		anim_player, skel, 3.20, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 11),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(6, 0, -22),
+					"Brazo.R": Vector3(0, 8, -12),
+					"Antebrazo.R": Vector3(0, 10, -48),
+					"Antebrazo.L": Vector3(0, -8, 14),
+					"Pelo": Vector3(-8, 0, 14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, -11),
+					"Cadera": Vector3(0, 0, -6),
+					"Cadera.001": Vector3(6, 0, 22),
+					"Brazo.L": Vector3(0, -8, 12),
+					"Antebrazo.L": Vector3(0, -10, 48),
+					"Antebrazo.R": Vector3(0, 8, -14),
+					"Pelo": Vector3(-8, 0, -14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 1.65,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 11),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(6, 0, -22),
+					"Brazo.R": Vector3(0, 8, -12),
+					"Antebrazo.R": Vector3(0, 10, -48),
+					"Antebrazo.L": Vector3(0, -8, 14),
+					"Pelo": Vector3(-8, 0, 14)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{
+				"t": 2.30,
+				"rot": {
+					"Cuerpo": Vector3(-8, 0, 0),
+					"Brazo.L": Vector3(0, -10, 14),
+					"Antebrazo.L": Vector3(0, -14, 54),
+					"Brazo.R": Vector3(0, 10, -14),
+					"Antebrazo.R": Vector3(0, 14, -54),
+					"Cadera": Vector3(6, 0, 0),
+					"Cadera.001": Vector3(20, 0, 0),
+					"Pelo": Vector3(-18, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.06, 0)}
+			},
+			{"t": 3.20, "rot": {}}
+		]
+	))
+
+	# 13. pareja_reverencia: Ladeo en espejo y reverencia elegante flotando
+	_registrar_en_libreria(lib, "pareja_reverencia", construir_animacion_huesos(
+		anim_player, skel, 2.60, Animation.LOOP_NONE, [
+			{"t": 0.0, "rot": {}},
+			{
+				"t": 0.50,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 10),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(0, 0, -16),
+					"Antebrazo.L": Vector3(0, -6, 12),
+					"Antebrazo.R": Vector3(0, 6, -18),
+					"Pelo": Vector3(0, 0, 14)
+				}
+			},
+			{
+				"t": 1.05,
+				"rot": {
+					"Cuerpo": Vector3(0, 0, 10),
+					"Cadera": Vector3(0, 0, 6),
+					"Cadera.001": Vector3(0, 0, -16),
+					"Antebrazo.L": Vector3(0, -6, 12),
+					"Antebrazo.R": Vector3(0, 6, -18),
+					"Pelo": Vector3(0, 0, 14)
+				}
+			},
+			{
+				"t": 1.45,
+				"rot": {
+					"Cuerpo": Vector3(16, 0, 0),
+					"Cadera": Vector3(-8, 0, 0),
+					"Cadera.001": Vector3(22, 0, 0),
+					"Antebrazo.L": Vector3(0, 14, 22),
+					"Antebrazo.R": Vector3(0, -14, -22),
+					"Pelo": Vector3(18, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.02, 0)}
+			},
+			{
+				"t": 1.95,
+				"rot": {
+					"Cuerpo": Vector3(16, 0, 0),
+					"Cadera": Vector3(-8, 0, 0),
+					"Cadera.001": Vector3(22, 0, 0),
+					"Antebrazo.L": Vector3(0, 14, 22),
+					"Antebrazo.R": Vector3(0, -14, -22),
+					"Pelo": Vector3(18, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.02, 0)}
+			},
+			{"t": 2.60, "rot": {}}
+		]
+	))

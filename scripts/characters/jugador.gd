@@ -56,6 +56,8 @@ var _balanceo_paso_actual: float = 0.0
 const HABILITAR_GIRO_DOBLE_SALTO: bool = false
 const DURACION_GIRO_DOBLE_SALTO: float = 0.46
 var _tiempo_giro_doble_salto: float = 0.0 # Giro (twirl) exclusivo del doble salto
+const DURACION_TWIRL_DOBLE_SALTO: float = 0.42
+var _tiempo_twirl_doble_salto: float = 0.0
 var _pulso_paso_vivo: float = 0.0 # 0..1: impacto de cada pisada (para squash al caminar)
 var _rotacion_inicial_modelo_vivo: Vector3 = Vector3(0.0, PI, 0.0)
 
@@ -93,6 +95,10 @@ var _fuerza_impacto_aterrizaje_vivo: float = 0.0
 var _squash_stretch_vivo: Vector3 = Vector3.ONE
 var _offset_y_squash_vivo: float = 0.0
 var _vel_y_remoto_anterior_vivo: float = 0.0
+var _vel_y_remoto_actual_vivo: float = 0.0
+var _helper_anim: AnimacionPersonajeHelper = null
+var _reproduciendo_aterrizaje: bool = false
+var _tiempo_aterrizaje_anim: float = 0.0
 
 var _eval_shape: SphereShape3D = null
 var _eval_query: PhysicsShapeQueryParameters3D = null
@@ -175,6 +181,9 @@ func _ready():
 			signf(modelo_vivo.scale.z) if modelo_vivo.scale.z != 0.0 else -1.0
 		)
 		_aplicar_material_cuerpo()
+		_helper_anim = AnimacionPersonajeHelper.new()
+		_helper_anim.configurar_parpadeo(modelo_vivo, 0, Vector3(0.0, -0.075, 0.855), 0.307, 0.50, 0.50)
+		actualizar_silueta_oclusion()
 	_pos_anterior_remoto = global_position
 
 	_configurar_animaciones()
@@ -712,6 +721,14 @@ func _configurar_animaciones():
 		if anim_walk:
 			anim_walk.loop_mode = Animation.LOOP_LINEAR
 			anim_walk.length = duracion_ciclo
+
+	if is_instance_valid(modelo_vivo):
+		var skel := modelo_vivo.find_child("Skeleton3D", true, false) as Skeleton3D
+		if is_instance_valid(skel):
+			if _helper_anim == null:
+				_helper_anim = AnimacionPersonajeHelper.new()
+			_helper_anim.registrar_animaciones_vivo(anim_player, skel)
+			_helper_anim.configurar_fidgets(["idle_mirar", "idle_pie", "idle_estirar"])
 	
 	if anim_player.has_animation("Idle"):
 		anim_player.play("Idle")
@@ -722,6 +739,8 @@ func debe_mostrar_sombra_aterrizaje() -> bool:
 
 func _process(delta: float):
 	super(delta)
+	if _helper_anim != null:
+		_helper_anim.actualizar_parpadeo(delta)
 	if en_canon:
 		return
 	if not es_activo():
@@ -731,6 +750,7 @@ func _process(delta: float):
 			# Detección remota de salto y aterrizaje en multijugador para peers sincronizados
 			var desp_y = global_position.y - _pos_anterior_remoto.y
 			var vel_y_remoto = desp_y / maxf(delta, 0.001)
+			_vel_y_remoto_actual_vivo = vel_y_remoto
 			if vel_y_remoto > 3.6 and _tiempo_anticipacion_salto_vivo <= 0.0 and _tiempo_despegue_salto_vivo <= 0.0:
 				_iniciar_animacion_salto_vivo(1)
 			elif vel_y_remoto < -1.8:
@@ -746,43 +766,116 @@ func _process(delta: float):
 func _actualizar_animaciones(delta: float):
 	if not is_instance_valid(anim_player):
 		return
+
+	if _tiempo_aterrizaje_anim > 0.0:
+		_tiempo_aterrizaje_anim = maxf(_tiempo_aterrizaje_anim - delta, 0.0)
+		if _tiempo_aterrizaje_anim <= 0.0:
+			_reproduciendo_aterrizaje = false
 		
 	var vel_horizontal: float = 0.0
+	var vel_y: float = 0.0
 	var en_suelo: bool = true
 	var red_mgr = _get_red_manager()
 	var es_offline_o_solo = is_instance_valid(red_mgr) and (red_mgr.es_un_jugador or multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	
 	if es_activo() or es_offline_o_solo:
 		vel_horizontal = Vector2(velocity.x, velocity.z).length()
+		vel_y = velocity.y
 		en_suelo = is_on_floor()
 	else:
 		var dist = Vector2(global_position.x - _pos_anterior_remoto.x, global_position.z - _pos_anterior_remoto.z).length()
 		vel_horizontal = dist / maxf(delta, 0.001)
-		en_suelo = true
+		vel_y = _vel_y_remoto_actual_vivo
+		en_suelo = absf(vel_y) < 0.6 and _tiempo_despegue_salto_vivo <= 0.0
 		_pos_anterior_remoto = global_position
 		
 	var anim_deseada = "Idle"
 	var blend_time = 0.22
 	var speed = 1.0
 	
-	if en_suelo:
+	if en_canon or _rebotando_sobre_fantasma:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		_reproduciendo_aterrizaje = false
+		anim_deseada = "Idle"
+		blend_time = 0.16
+		speed = 1.0
+	elif _en_ground_pound:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		_reproduciendo_aterrizaje = false
+		anim_deseada = "salto_caida" if anim_player.has_animation("salto_caida") else "Idle"
+		blend_time = 0.08
+		speed = 1.25
+	elif _en_dive or _esta_haciendo_embate:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		_reproduciendo_aterrizaje = false
+		anim_deseada = "salto_subida" if anim_player.has_animation("salto_subida") else "Idle"
+		blend_time = 0.08
+		speed = 1.3
+	elif not en_suelo:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		_reproduciendo_aterrizaje = false
+		if _es_segundo_salto_vivo and (vel_y > -2.0 or _tiempo_twirl_doble_salto > 0.0) and anim_player.has_animation("doble_salto"):
+			anim_deseada = "doble_salto"
+			blend_time = 0.06
+			speed = 1.05
+		elif (vel_y > 0.8 or _tiempo_despegue_salto_vivo > 0.0) and anim_player.has_animation("salto_subida"):
+			anim_deseada = "salto_subida"
+			blend_time = 0.09
+			speed = 1.15
+		elif anim_player.has_animation("salto_caida"):
+			anim_deseada = "salto_caida"
+			blend_time = 0.16
+			speed = 1.0
+		else:
+			anim_deseada = "Idle"
+			blend_time = 0.20
+			speed = 1.10
+	else:
 		if esta_derrapando:
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
+			_reproduciendo_aterrizaje = false
 			# Durante el derrape, amortiguar la animación de caminar con fluidez (sin cortar bruscamente a Idle)
 			anim_deseada = "caminar"
 			blend_time = 0.22
 			speed = clampf((vel_horizontal / VELOCIDAD) * 1.6, 0.35, 1.2)
 		elif vel_horizontal > 0.35:
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
+			_reproduciendo_aterrizaje = false
 			anim_deseada = "caminar"
 			blend_time = 0.16
 			speed = clampf((vel_horizontal / VELOCIDAD) * 2.6, 0.75, 3.2)
-		else:
+		elif _reproduciendo_aterrizaje and anim_player.has_animation("aterrizaje"):
+			anim_deseada = "aterrizaje"
+			blend_time = 0.08
+			speed = 1.0
+		elif not interaccion_pareja_actual.is_empty() and anim_player.has_animation(interaccion_pareja_actual):
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
+			anim_deseada = interaccion_pareja_actual
+			blend_time = 0.18
+			speed = 1.0
+		elif en_modo_corazones:
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
 			anim_deseada = "Idle"
-			blend_time = 0.26
-			speed = 1.25
-	else:
-		anim_deseada = "Idle"
-		blend_time = 0.20
-		speed = 1.10
+			blend_time = 0.24
+			speed = 1.10
+		else:
+			var fidget: String = _helper_anim.actualizar_fidget_idle(delta, anim_player) if _helper_anim != null else ""
+			if not fidget.is_empty():
+				anim_deseada = fidget
+				blend_time = 0.22
+				speed = 1.0
+			else:
+				anim_deseada = "Idle"
+				blend_time = 0.26
+				speed = 1.25
 			
 	if not anim_player.has_animation(anim_deseada):
 		return
@@ -834,6 +927,11 @@ func _procesar_inclinacion_visual(delta: float):
 	_inclinacion_actual = lerpf(_inclinacion_actual, objetivo_inclinacion, vel_lerp_inclinacion * delta)
 	modelo_vivo.rotation.x = _rotacion_inicial_modelo_vivo.x + _inclinacion_actual
 	modelo_vivo.rotation.y = _rotacion_inicial_modelo_vivo.y
+	# Pirueta de 360° en Y para el segundo salto acrobático
+	if _tiempo_twirl_doble_salto > 0.0:
+		_tiempo_twirl_doble_salto = maxf(_tiempo_twirl_doble_salto - delta, 0.0)
+		var p_twirl: float = 1.0 - (_tiempo_twirl_doble_salto / DURACION_TWIRL_DOBLE_SALTO)
+		modelo_vivo.rotation.y += TAU * (1.0 - pow(1.0 - p_twirl, 2.5))
 	# Frontflip de 360° exclusivo del doble salto (arranca rápido y frena suave)
 	if _tiempo_giro_doble_salto > 0.0:
 		_tiempo_giro_doble_salto = maxf(_tiempo_giro_doble_salto - delta, 0.0)
@@ -956,7 +1054,7 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 		_tiempo_despegue_salto_vivo = maxf(_tiempo_despegue_salto_vivo - delta, 0.0)
 		var p = 1.0 - (_tiempo_despegue_salto_vivo / _duracion_despegue_vivo)
 		var factor_estiramiento = sin(clampf(p * 1.4, 0.0, 1.0) * PI)
-		var stretch_max = _fuerza_despegue_especial if _fuerza_despegue_especial > 1.0 else (1.58 if _es_segundo_salto_vivo else 1.44)
+		var stretch_max = _fuerza_despegue_especial if _fuerza_despegue_especial > 1.0 else (1.24 if _es_segundo_salto_vivo else 1.18)
 		escala_y = lerpf(1.0, stretch_max, factor_estiramiento)
 		if not _es_segundo_salto_vivo:
 			offset_y = -ALTURA_PIVOTE_A_SUELO_VIVO * (1.0 - escala_y) * (1.0 - p)
@@ -978,7 +1076,7 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 			if vel_y > 1.5:
 				# Ascenso: alargamiento sostenido proporcional a la velocidad
 				var factor_subida = clampf(vel_y / FUERZA_SALTO, 0.0, 1.0)
-				escala_y = 1.0 + (factor_subida * (0.38 if _es_segundo_salto_vivo else 0.18)) # Doble salto: ascenso muy estirado
+				escala_y = 1.0 + (factor_subida * (0.12 if _es_segundo_salto_vivo else 0.08))
 				offset_y = 0.0
 			elif absf(vel_y) <= 1.5:
 				# Ápice: normalización suave con relajación momentánea
@@ -987,7 +1085,7 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 			else:
 				# Caída rápida: estiramiento descendente hacia el suelo anticipando el impacto
 				var factor_caida = clampf(-vel_y / VELOCIDAD_MAX_CAIDA, 0.0, 1.0)
-				escala_y = 1.0 + (factor_caida * 0.22)
+				escala_y = 1.0 + (factor_caida * 0.10)
 				offset_y = ALTURA_PIVOTE_A_SUELO_VIVO * (escala_y - 1.0)
 
 	# 6. Fase de Aterrizaje Normal (Impacto rápido, rebote de gelatina y asentamiento con pies en la base)
@@ -1037,14 +1135,43 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 		_escala_base_vivo.z * _squash_stretch_vivo.z * _signo_escala_vivo.z
 	)
 
+func esta_quieto_para_interaccion() -> bool:
+	return super() and not en_canon and not _en_ground_pound and not _en_dive and not _esta_haciendo_embate and not _rebotando_sobre_fantasma
+
+func _al_iniciar_interaccion_pareja(nombre_anim: String) -> void:
+	_reproduciendo_aterrizaje = false
+	_tiempo_aterrizaje_anim = 0.0
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+		if nombre_anim == "corazon_inicio" or nombre_anim == "pareja_reverencia" or nombre_anim == "pareja_susto_risa":
+			_helper_anim.forzar_parpadeo(nombre_anim == "corazon_inicio")
+	if is_instance_valid(anim_player) and anim_player.has_animation(nombre_anim):
+		_anim_actual = nombre_anim
+		anim_player.play(nombre_anim, 0.18)
+		anim_player.seek(0.0, true)
+		anim_player.speed_scale = 1.0
+
 func _iniciar_animacion_salto_vivo(numero_salto: int) -> void:
 	_es_segundo_salto_vivo = (numero_salto > 1)
 	_tiempo_giro_doble_salto = DURACION_GIRO_DOBLE_SALTO if (HABILITAR_GIRO_DOBLE_SALTO and numero_salto > 1) else 0.0
+	_tiempo_twirl_doble_salto = DURACION_TWIRL_DOBLE_SALTO if numero_salto > 1 else 0.0
 	_tiempo_anticipacion_salto_vivo = _duracion_anticipacion_vivo
 	_tiempo_despegue_salto_vivo = _duracion_despegue_vivo
 	_tiempo_aterrizaje_vivo = 0.0
+	_reproduciendo_aterrizaje = false
+	_tiempo_aterrizaje_anim = 0.0
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+	if is_instance_valid(anim_player):
+		var nombre_salto := "doble_salto" if _es_segundo_salto_vivo else "salto_subida"
+		if anim_player.has_animation(nombre_salto):
+			_anim_actual = nombre_salto
+			anim_player.play(nombre_salto, 0.06 if _es_segundo_salto_vivo else 0.08)
+			anim_player.seek(0.0, true)
+			anim_player.speed_scale = 1.05 if _es_segundo_salto_vivo else 1.15
 
 func _iniciar_animacion_aterrizaje_vivo(vel_y: float) -> void:
+	_tiempo_twirl_doble_salto = 0.0
 	if _tiempo_squash_ground_pound > 0.0:
 		return
 	if _tiempo_aterrizaje_vivo > (_duracion_aterrizaje_vivo * 0.75):
@@ -1054,6 +1181,15 @@ func _iniciar_animacion_aterrizaje_vivo(vel_y: float) -> void:
 	_tiempo_aterrizaje_vivo = _duracion_aterrizaje_vivo
 	_tiempo_anticipacion_salto_vivo = 0.0
 	_tiempo_despegue_salto_vivo = 0.0
+	if Vector2(velocity.x, velocity.z).length() <= 0.45 and is_instance_valid(anim_player) and anim_player.has_animation("aterrizaje"):
+		_reproduciendo_aterrizaje = true
+		_tiempo_aterrizaje_anim = 0.22
+		_anim_actual = "aterrizaje"
+		anim_player.play("aterrizaje", 0.08)
+		anim_player.seek(0.0, true)
+		anim_player.speed_scale = 1.0
+	if vel_y < -8.0 and _helper_anim != null:
+		_helper_anim.forzar_parpadeo(false)
 
 func _al_realizar_salto(numero_salto: int):
 	super(numero_salto)
@@ -1289,6 +1425,14 @@ func _al_resetear_estados() -> void:
 	_squash_stretch_vivo = Vector3.ONE
 	_offset_y_squash_vivo = 0.0
 	_vel_y_remoto_anterior_vivo = 0.0
+	_vel_y_remoto_actual_vivo = 0.0
+	_tiempo_twirl_doble_salto = 0.0
+	_reproduciendo_aterrizaje = false
+	_tiempo_aterrizaje_anim = 0.0
+	detener_interaccion_pareja()
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+		_helper_anim.resetear_parpadeo()
 	if is_instance_valid(luz_vivo):
 		luz_vivo.light_energy = 1.2
 		luz_vivo.omni_range = 4.5

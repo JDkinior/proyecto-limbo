@@ -52,6 +52,9 @@ var _vel_y_remoto_anterior_fantasma: float = 0.0
 var _anim_actual: String = ""
 var _nombre_anim_idle: String = ""
 var _nombre_anim_mover: String = ""
+var _helper_anim: AnimacionPersonajeHelper = null
+var _vel_y_remoto_actual_fantasma: float = 0.0
+var _tiempo_aura_activar: float = 0.0
 
 func _ready():
 	# Configurar parámetros propios del Fantasma: movimiento etéreo, fluido y suavemente deslizante
@@ -127,6 +130,11 @@ func _ready():
 	_rotacion_y_anterior = rotation.y
 	_pos_anterior_remoto = global_position
 
+	if is_instance_valid(modelo_fantasma):
+		_helper_anim = AnimacionPersonajeHelper.new()
+		_helper_anim.configurar_parpadeo(modelo_fantasma, 1, Vector3(0.005, -0.080, 0.855), 0.275, 0.294, 0.706)
+		actualizar_silueta_oclusion()
+
 	_configurar_animaciones()
 	_configurar_particulas_lowpoly_fantasma()
 	
@@ -138,6 +146,34 @@ func _ready():
 
 func _on_aura_estado_cambiado(activo: bool, progreso_cooldown: float):
 	aura_estado_actualizado.emit(activo, progreso_cooldown)
+	if activo:
+		_tiempo_aura_activar = 0.36
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		detener_interaccion_pareja()
+		if animaciones_activas and is_instance_valid(anim_player) and anim_player.has_animation("aura_activar") and is_on_floor():
+			_anim_actual = "aura_activar"
+			anim_player.play("aura_activar", 0.10)
+			anim_player.seek(0.0, true)
+			anim_player.speed_scale = 1.0
+	else:
+		_tiempo_aura_activar = 0.0
+
+func esta_quieto_para_interaccion() -> bool:
+	var poseyendo: bool = is_instance_valid(habilidad_posesion) and habilidad_posesion.esta_poseyendo()
+	var con_aura: bool = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa()
+	return super() and not poseyendo and not con_aura and not _en_compresion_pisada
+
+func _al_iniciar_interaccion_pareja(nombre_anim: String) -> void:
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+		if nombre_anim == "corazon_inicio" or nombre_anim == "pareja_reverencia" or nombre_anim == "pareja_saludo":
+			_helper_anim.forzar_parpadeo(nombre_anim == "corazon_inicio")
+	if animaciones_activas and is_instance_valid(anim_player) and anim_player.has_animation(nombre_anim):
+		_anim_actual = nombre_anim
+		anim_player.play(nombre_anim, 0.18)
+		anim_player.seek(0.0, true)
+		anim_player.speed_scale = 1.0
 
 const ENTORNO_FANTASMA = preload("res://assets/materiales/entorno/entorno_fantasma.tres")
 
@@ -222,6 +258,7 @@ func _process(delta: float):
 		# Detección remota de salto y aterrizaje en multijugador para el fantasma
 		var desp_y = desp.y
 		var vel_y_remoto = desp_y / maxf(delta, 0.001)
+		_vel_y_remoto_actual_fantasma = vel_y_remoto
 		if vel_y_remoto > 3.0 and _tiempo_impulso_salto_fantasma <= 0.0:
 			_iniciar_animacion_salto_fantasma()
 		elif vel_y_remoto < -1.0:
@@ -233,6 +270,8 @@ func _process(delta: float):
 		_pos_anterior_remoto = global_position
 		_actualizar_animaciones(delta)
 
+	if _helper_anim != null:
+		_helper_anim.actualizar_parpadeo(delta)
 	_actualizar_squash_stretch_fantasma(delta)
 	_procesar_flotacion_visual(delta, vel_horizontal)
 	_actualizar_estela(vel_total)
@@ -262,15 +301,16 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 
 	var planeando = esta_planeando()
 	var en_vortice = esta_absorbido_en_vortice()
+	var en_aura = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa()
 	var factor_vel = clampf(vel_horizontal / VELOCIDAD, 0.0, 1.0)
 
 	# 1. Transición continua de frecuencia y ondulación suave pura (sin cortes en los ápices)
-	var vel_osc_objetivo = 6.0 if en_vortice else (3.6 if planeando else (2.0 + factor_vel * 0.8))
+	var vel_osc_objetivo = 6.0 if en_vortice else (3.6 if planeando else (2.8 if en_aura else (2.0 + factor_vel * 0.8)))
 	_vel_osc_actual = lerpf(_vel_osc_actual, vel_osc_objetivo, 4.0 * delta)
 	_tiempo_flotacion += delta * _vel_osc_actual
 
-	var amplitud_objetivo = 0.08 if en_vortice else (0.048 if planeando else (0.030 + factor_vel * 0.012))
-	var offset_flotacion = (sin(_tiempo_flotacion) * amplitud_objetivo) if flotacion_procedural_activa else 0.0
+	var amplitud_objetivo = 0.08 if en_vortice else (0.048 if planeando else (0.040 if en_aura else (0.030 + factor_vel * 0.012)))
+	var offset_flotacion = (sin(_tiempo_flotacion) * amplitud_objetivo + (0.045 if en_aura else 0.0)) if flotacion_procedural_activa else (0.045 if en_aura else 0.0)
 
 	# 2. Inclinación en Curvas / Banking (Roll en Z al girar)
 	var diff_ang = wrapf(rotation.y - _rotacion_y_anterior, -PI, PI)
@@ -321,7 +361,7 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 
 	# 6. Pulso de luminosidad espectral al moverse, saltar o levitar
 	if is_instance_valid(luz_fantasma):
-		var energia_objetivo = 1.65 if en_vortice else (1.15 if planeando else (0.80 + factor_vel * 0.20))
+		var energia_objetivo = 1.65 if en_vortice else (1.15 if planeando else (1.05 if en_aura else (0.80 + factor_vel * 0.20)))
 		luz_fantasma.light_energy = lerpf(luz_fantasma.light_energy, energia_objetivo + _pulso_luz_salto, 6.0 * delta)
 		_pulso_luz_salto = move_toward(_pulso_luz_salto, 0.0, 2.5 * delta)
 
@@ -391,6 +431,14 @@ func _configurar_animaciones():
 		anim_player.stop()
 		return
 
+	if is_instance_valid(modelo_fantasma):
+		var skel := modelo_fantasma.find_child("Skeleton3D", true, false) as Skeleton3D
+		if is_instance_valid(skel):
+			if _helper_anim == null:
+				_helper_anim = AnimacionPersonajeHelper.new()
+			_helper_anim.registrar_animaciones_fantasma(anim_player, skel)
+			_helper_anim.configurar_fidgets(["idle_mirar", "idle_saludo", "idle_bostezo_flote"])
+
 	if not _nombre_anim_idle.is_empty() and anim_player.has_animation(_nombre_anim_idle):
 		anim_player.play(_nombre_anim_idle)
 		_anim_actual = _nombre_anim_idle
@@ -421,14 +469,20 @@ func _actualizar_animaciones(delta: float):
 		return
 
 	var vel_horizontal: float = 0.0
+	var vel_y: float = 0.0
+	var en_suelo: bool = true
 	var red_mgr = _get_red_manager()
 	var es_offline_o_solo = is_instance_valid(red_mgr) and (red_mgr.es_un_jugador or multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 
 	if es_activo() or es_offline_o_solo:
 		vel_horizontal = Vector2(velocity.x, velocity.z).length()
+		vel_y = velocity.y
+		en_suelo = is_on_floor()
 	else:
 		var dist = Vector2(global_position.x - _pos_anterior_remoto.x, global_position.z - _pos_anterior_remoto.z).length()
 		vel_horizontal = dist / maxf(delta, 0.001)
+		vel_y = _vel_y_remoto_actual_fantasma
+		en_suelo = absf(vel_y) < 0.4 and _tiempo_impulso_salto_fantasma <= 0.0
 
 	var planeando = esta_planeando()
 	var tiene_input: bool = false
@@ -449,21 +503,74 @@ func _actualizar_animaciones(delta: float):
 	else:
 		en_movimiento = vel_horizontal > 0.55
 
+	if _tiempo_aura_activar > 0.0:
+		_tiempo_aura_activar = maxf(_tiempo_aura_activar - delta, 0.0)
+	var aura_manteniendo: bool = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa() and not habilidad_aura._en_fase_retraccion_rapida
+
 	var anim_deseada = _nombre_anim_idle
 	var blend_time = 0.20
 	var speed = 0.75
 
-	if en_movimiento:
+	if planeando and anim_player.has_animation("planeo"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "planeo"
+		blend_time = 0.16
+		speed = 1.0
+	elif aura_manteniendo:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		if _tiempo_aura_activar > 0.0 and anim_player.has_animation("aura_activar"):
+			anim_deseada = "aura_activar"
+			blend_time = 0.10
+			speed = 1.0
+		elif anim_player.has_animation("aura_mantener"):
+			anim_deseada = "aura_mantener"
+			blend_time = 0.18
+			speed = 1.15 if en_movimiento else 1.0
+	elif not en_suelo:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		if (vel_y > 0.8 or _tiempo_impulso_salto_fantasma > 0.0) and anim_player.has_animation("salto_subida"):
+			anim_deseada = "salto_subida"
+			blend_time = 0.10
+			speed = 1.10
+		elif anim_player.has_animation("salto_caida"):
+			anim_deseada = "salto_caida"
+			blend_time = 0.18
+			speed = 1.0
+		else:
+			anim_deseada = _nombre_anim_mover if not _nombre_anim_mover.is_empty() else _nombre_anim_idle
+			blend_time = 0.18
+			speed = 0.85
+	elif en_movimiento:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
 		anim_deseada = _nombre_anim_mover if not _nombre_anim_mover.is_empty() else _nombre_anim_idle
 		blend_time = 0.18
-		if planeando:
-			speed = 0.85
-		else:
-			speed = clampf((vel_horizontal / VELOCIDAD) * 0.90, 0.65, 1.10)
-	else:
+		speed = clampf((vel_horizontal / VELOCIDAD) * 0.90, 0.65, 1.10)
+	elif not interaccion_pareja_actual.is_empty() and anim_player.has_animation(interaccion_pareja_actual):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = interaccion_pareja_actual
+		blend_time = 0.18
+		speed = 1.0
+	elif en_modo_corazones:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
 		anim_deseada = _nombre_anim_idle
-		blend_time = 0.20
+		blend_time = 0.22
 		speed = 0.75
+	else:
+		var fidget: String = _helper_anim.actualizar_fidget_idle(delta, anim_player) if _helper_anim != null else ""
+		if not fidget.is_empty():
+			anim_deseada = fidget
+			blend_time = 0.22
+			speed = 1.0
+		else:
+			anim_deseada = _nombre_anim_idle
+			blend_time = 0.20
+			speed = 0.75
 
 	if anim_deseada.is_empty() or not anim_player.has_animation(anim_deseada):
 		return
@@ -519,8 +626,8 @@ func _actualizar_squash_stretch_fantasma(delta: float) -> void:
 		_tiempo_impulso_salto_fantasma = maxf(_tiempo_impulso_salto_fantasma - delta, 0.0)
 		var p = 1.0 - (_tiempo_impulso_salto_fantasma / _duracion_impulso_salto_fantasma)
 		var factor_impulso = sin((1.0 - p) * (PI * 0.5))
-		escala_y = lerpf(1.0, 1.28, factor_impulso)
-		offset_y = 0.08 * factor_impulso
+		escala_y = lerpf(1.0, 1.14, factor_impulso)
+		offset_y = 0.05 * factor_impulso
 
 	# 2. Frenado / Derrape Espectral (Aplanamiento elástico en el plano de movimiento)
 	elif esta_derrapando:
@@ -539,8 +646,8 @@ func _actualizar_squash_stretch_fantasma(delta: float) -> void:
 		if vel_y > 1.5:
 			# Ascenso suave: alargamiento vertical
 			var factor_subida = clampf(vel_y / FUERZA_SALTO, 0.0, 1.0)
-			escala_y = 1.0 + (factor_subida * 0.14)
-			offset_y = 0.03 * factor_subida
+			escala_y = 1.0 + (factor_subida * 0.07)
+			offset_y = 0.02 * factor_subida
 		elif absf(vel_y) <= 1.5:
 			# Ápice: relajación flotante natural
 			escala_y = 0.98 + sin(_tiempo_flotacion * 2.0) * 0.02
@@ -548,7 +655,7 @@ func _actualizar_squash_stretch_fantasma(delta: float) -> void:
 		else:
 			# Descenso suave en gravedad etérea: estirado hacia abajo
 			var factor_caida = clampf(-vel_y / VELOCIDAD_MAX_CAIDA, 0.0, 1.0)
-			escala_y = 1.0 + (factor_caida * 0.14)
+			escala_y = 1.0 + (factor_caida * 0.07)
 			offset_y = 0.0
 
 	# 5. Amortiguación de Aterrizaje Espectral (Pivote anclado a la base de la túnica/manto con rebote rápido de gelatina)
@@ -745,6 +852,13 @@ func _iniciar_animacion_salto_fantasma() -> void:
 	_tiempo_aterrizaje_fantasma = 0.0
 	_pulso_luz_salto = 0.75
 	_emitir_rafaga_particulas_impacto_fantasma(false)
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+	if animaciones_activas and is_instance_valid(anim_player) and anim_player.has_animation("salto_subida"):
+		_anim_actual = "salto_subida"
+		anim_player.play("salto_subida", 0.10)
+		anim_player.seek(0.0, true)
+		anim_player.speed_scale = 1.10
 
 func _iniciar_animacion_aterrizaje_fantasma(vel_y: float) -> void:
 	if _tiempo_aterrizaje_fantasma > (_duracion_aterrizaje_fantasma * 0.75):
@@ -809,6 +923,12 @@ func _al_resetear_estados() -> void:
 	_offset_y_squash_fantasma = 0.0
 	_pulso_luz_salto = 0.0
 	_vel_y_remoto_anterior_fantasma = 0.0
+	_vel_y_remoto_actual_fantasma = 0.0
+	_tiempo_aura_activar = 0.0
+	detener_interaccion_pareja()
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+		_helper_anim.resetear_parpadeo()
 	if is_instance_valid(modelo_fantasma):
 		modelo_fantasma.rotation = _rotacion_inicial_modelo_fantasma
 		modelo_fantasma.position.y = _pos_y_inicial_fantasma

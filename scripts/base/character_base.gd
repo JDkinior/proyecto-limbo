@@ -40,6 +40,7 @@ class_name CharacterBase
 
 static var _malla_sombra_aterrizaje: PlaneMesh = null
 static var _textura_sombra_aterrizaje: GradientTexture2D = null
+const SHADER_CORAZON_PARTICULA: Shader = preload("res://shaders/characters/corazon_particula.gdshader")
 
 var _raycast_sombra_aterrizaje: RayCast3D = null
 var _mesh_sombra_aterrizaje: MeshInstance3D = null
@@ -266,6 +267,13 @@ var tiempo_cerca_otro: float = 0.0
 var _otro_jugador_cache: Node3D = null
 const DISTANCIA_PROXIMIDAD_CORAZON: float = 1.4 # Deben estar pegados lado a lado
 const TIEMPO_REQUERIDO_PROXIMIDAD: float = 5.0 # 5 segundos continuos de estar cerca
+
+var en_modo_corazones: bool = false
+var interaccion_pareja_actual: String = ""
+var _tiempo_interaccion_pareja_restante: float = 0.0
+var _cooldown_proxima_interaccion_pareja: float = 0.0
+var _ultima_interaccion_pareja: String = ""
+var _companero_interaccion: Node3D = null
 
 
 @onready var pivote_camara = $Node3D
@@ -587,6 +595,7 @@ func _process(delta: float):
 			global_position = global_position.lerp(sync_position, 15.0 * delta)
 			rotation.y = lerp_angle(rotation.y, sync_rotation.y, 15.0 * delta)
 			rotation.x = lerp_angle(rotation.x, sync_rotation.x, 15.0 * delta)
+	_actualizar_interaccion_pareja(delta)
 	actualizar_sombra_aterrizaje()
 
 func _inicializar_sombra_aterrizaje() -> void:
@@ -1558,6 +1567,7 @@ func resetear_estados():
 	_tiempo_absorcion_restante = 0.0
 	_tiempo_impulso_caida = 0.0
 	_vel_max_caida_impulso = 0.0
+	detener_interaccion_pareja()
 	_camara_fijada_en_vortice = false
 	_camara_fijada_en_caida = false
 	_ultimo_suelo_colisionado = null
@@ -1659,88 +1669,223 @@ func _obtener_textura_corazon() -> ImageTexture:
 func _crear_particulas_corazon_proximidad():
 	particulas_corazon = CPUParticles3D.new()
 	particulas_corazon.name = "ParticulasCorazonProximidad"
-	particulas_corazon.amount = 5 # Reducido a 5 corazones para una flotación lenta y romántica
-	particulas_corazon.lifetime = 2.4
+	particulas_corazon.amount = 3
+	particulas_corazon.lifetime = 3.2
 	particulas_corazon.one_shot = false
 	particulas_corazon.emitting = false
 	particulas_corazon.explosiveness = 0.0
-	particulas_corazon.randomness = 0.4
-	particulas_corazon.lifetime_randomness = 0.3
+	particulas_corazon.randomness = 0.35
+	particulas_corazon.lifetime_randomness = 0.25
 	particulas_corazon.top_level = true
-	
-	var mesh = QuadMesh.new()
-	mesh.size = Vector2(0.32, 0.32)
-	
-	var mat = StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED # Desactiva depth-buffer write para transparencia limpia sin artefactos
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.albedo_texture = _obtener_textura_corazon()
+
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.36, 0.36)
+
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER_CORAZON_PARTICULA
+	mat.set_shader_parameter("textura_corazon", _obtener_textura_corazon())
+	mat.set_shader_parameter("intensidad_brillo", 0.32)
+	mat.set_shader_parameter("amplitud_vaiven", 0.085)
+	mat.set_shader_parameter("velocidad_vaiven", 3.1)
+	mat.set_shader_parameter("amplitud_inclinacion", 0.20)
 	mesh.material = mat
-	
+
+	var curva_escala := Curve.new()
+	curva_escala.min_value = 0.0
+	curva_escala.max_value = 1.25
+	curva_escala.add_point(Vector2(0.00, 0.0))
+	curva_escala.add_point(Vector2(0.12, 1.18))
+	curva_escala.add_point(Vector2(0.24, 0.95))
+	curva_escala.add_point(Vector2(0.48, 1.07))
+	curva_escala.add_point(Vector2(0.72, 0.90))
+	curva_escala.add_point(Vector2(1.00, 0.0))
+
+	var rampa_color := Gradient.new()
+	rampa_color.set_offset(0, 0.0)
+	rampa_color.set_color(0, Color(1.0, 0.85, 0.94, 0.0))
+	rampa_color.set_offset(1, 1.0)
+	rampa_color.set_color(1, Color(1.0, 0.82, 0.92, 0.0))
+	rampa_color.add_point(0.12, Color(1.0, 0.72, 0.86, 1.0))
+	rampa_color.add_point(0.55, Color(1.0, 0.56, 0.76, 0.96))
+	rampa_color.add_point(0.82, Color(1.0, 0.68, 0.84, 0.55))
+
 	particulas_corazon.mesh = mesh
 	particulas_corazon.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	particulas_corazon.emission_sphere_radius = 0.35
-	particulas_corazon.direction = Vector3(0, 1, 0)
-	particulas_corazon.spread = 15.0
-	particulas_corazon.gravity = Vector3(0, 0.5, 0) # Elevación lenta y suave
-	particulas_corazon.initial_velocity_min = 0.2
-	particulas_corazon.initial_velocity_max = 0.45
-	particulas_corazon.scale_amount_min = 0.6
-	particulas_corazon.scale_amount_max = 1.1
-	particulas_corazon.color = Color(1.0, 0.35, 0.65, 0.9)
-	
+	particulas_corazon.emission_sphere_radius = 0.24
+	particulas_corazon.direction = Vector3(0.0, 1.0, 0.0)
+	particulas_corazon.spread = 28.0
+	particulas_corazon.gravity = Vector3(0.0, 0.16, 0.0)
+	particulas_corazon.initial_velocity_min = 0.35
+	particulas_corazon.initial_velocity_max = 0.62
+	particulas_corazon.damping_min = 0.25
+	particulas_corazon.damping_max = 0.45
+	particulas_corazon.scale_amount_min = 0.68
+	particulas_corazon.scale_amount_max = 1.12
+	particulas_corazon.scale_amount_curve = curva_escala
+	particulas_corazon.color = Color.WHITE
+	particulas_corazon.color_ramp = rampa_color
+
 	add_child(particulas_corazon)
 
+func _sd_heart(px: float, py: float) -> float:
+	var ax: float = absf(px) * 0.94
+	if py + ax > 1.0:
+		var dx: float = ax - 0.25
+		var dy: float = py - 0.75
+		return sqrt(dx * dx + dy * dy) - sqrt(2.0) / 4.0
+	var d1y: float = py - 1.0
+	var m: float = 0.5 * maxf(ax + py, 0.0)
+	var d2x: float = ax - m
+	var d2y: float = py - m
+	var d1_sq: float = ax * ax + d1y * d1y
+	var d2_sq: float = d2x * d2x + d2y * d2y
+	return sqrt(minf(d1_sq, d2_sq)) * signf(ax - py)
+
 func _generar_textura_corazon() -> ImageTexture:
-	var size = 128
-	var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var center_x = size / 2.0
-	var center_y = size * 0.36
-	var r = size * 0.22
-	var circle1 = Vector2(center_x - r * 0.90, center_y)
-	var circle2 = Vector2(center_x + r * 0.90, center_y)
-	var tip_bottom = Vector2(center_x, size * 0.88) # Alargado suavemente hacia abajo
-	
+	var size: int = 256
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var borde_rosa := Color(0.95, 0.16, 0.48, 1.0)
+	var centro_rosa := Color(1.0, 0.50, 0.74, 1.0)
+	var brillo_esp := Color(1.0, 0.90, 0.96, 1.0)
+	var halo_color := Color(1.0, 0.48, 0.76, 1.0)
+	var aa: float = 1.56 / float(size) * 1.5
+
 	for y in range(size):
+		var py: float = (0.5 - float(y) / float(size)) * 1.56 + 0.56
 		for x in range(size):
-			var p = Vector2(float(x), float(y))
-			
-			# Distancia a los lóbulos superiores (círculos)
-			var d1 = p.distance_to(circle1) - r
-			var d2 = p.distance_to(circle2) - r
-			var dist = min(d1, d2)
-			
-			# Cuerpo inferior cónico en V continuo y sin sobresalir lateralmente
-			if p.y >= center_y:
-				var dy = p.y - tip_bottom.y
-				if dy < 0:
-					var slope_left = (circle1.x - r - tip_bottom.x) / (center_y - tip_bottom.y)
-					var slope_right = (circle2.x + r - tip_bottom.x) / (center_y - tip_bottom.y)
-					var bound_left = tip_bottom.x + slope_left * dy
-					var bound_right = tip_bottom.x + slope_right * dy
-					
-					var dist_left = bound_left - p.x
-					var dist_right = p.x - bound_right
-					var dist_v = max(dist_left, dist_right)
-					dist = min(dist, dist_v)
-					
-			if dist <= 0.0:
-				img.set_pixel(x, y, Color(1.0, 0.2, 0.55, 1.0))
-			elif dist < 2.0:
-				var alpha = clamp(1.0 - (dist / 2.0), 0.0, 1.0)
-				img.set_pixel(x, y, Color(1.0, 0.2, 0.55, alpha))
-				
+			var px: float = (float(x) / float(size) - 0.5) * 1.56
+			var dist: float = _sd_heart(px, py)
+
+			if dist < 0.12:
+				var alpha_forma: float = clampf(1.0 - smoothstep(-aa, aa, dist), 0.0, 1.0)
+				if alpha_forma > 0.001:
+					# Volumen 3D estilizado desde el borde hacia el centro superior izquierdo
+					var t_vol: float = clampf(-dist / 0.28, 0.0, 1.0)
+					var col: Color = borde_rosa.lerp(centro_rosa, pow(t_vol, 0.65))
+
+					# Reflejo especular ovalado en lóbulo izquierdo + punto secundario
+					var hx: float = (px + 0.23) * 1.15 + (py - 0.77) * 0.55
+					var hy: float = -(px + 0.23) * 0.55 + (py - 0.77) * 1.85
+					var d_hi1: float = sqrt(hx * hx + hy * hy)
+					var hi1: float = (1.0 - smoothstep(0.045, 0.125, d_hi1)) * 0.72
+
+					var d_hi2: float = Vector2(px + 0.36, py - 0.56).length()
+					var hi2: float = (1.0 - smoothstep(0.020, 0.060, d_hi2)) * 0.48
+
+					col = col.lerp(brillo_esp, clampf(hi1 + hi2, 0.0, 0.85))
+					col.a = alpha_forma
+					img.set_pixel(x, y, col)
+				else:
+					# Halo rosado exterior muy suave
+					var halo_a: float = exp(-maxf(dist, 0.0) * 30.0) * 0.26
+					if halo_a > 0.004:
+						img.set_pixel(x, y, Color(halo_color.r, halo_color.g, halo_color.b, halo_a))
+
 	return ImageTexture.create_from_image(img)
 
 
 
 
+
+func _es_multijugador_en_linea_interaccion() -> bool:
+	if not is_inside_tree() or multiplayer == null or not multiplayer.has_multiplayer_peer():
+		return false
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return false
+	var red_mgr = _get_red_manager()
+	if is_instance_valid(red_mgr) and red_mgr.es_un_jugador:
+		return false
+	return true
+
+func esta_quieto_para_interaccion() -> bool:
+	if en_vuelo_balistico or _vortice_esta_absorbido or esta_derrapando or esta_planeando():
+		return false
+	if Vector2(velocity.x, velocity.z).length() > 0.25:
+		return false
+	if es_activo():
+		if not is_on_floor():
+			return false
+		if obtener_direccion_movimiento() != Vector3.ZERO:
+			return false
+	elif not _es_multijugador_en_linea_interaccion():
+		if not is_on_floor():
+			return false
+	return true
+
+func esta_sacando_corazones() -> bool:
+	return en_modo_corazones or (is_instance_valid(particulas_corazon) and particulas_corazon.emitting)
+
+func iniciar_interaccion_pareja(nombre_anim: String, companero: Node3D) -> void:
+	en_modo_corazones = true
+	interaccion_pareja_actual = nombre_anim
+	_companero_interaccion = companero
+	_tiempo_interaccion_pareja_restante = float(AnimacionPersonajeHelper.DURACIONES_INTERACCION_PAREJA.get(nombre_anim, 2.5))
+	_al_iniciar_interaccion_pareja(nombre_anim)
+
+func detener_interaccion_pareja() -> void:
+	en_modo_corazones = false
+	interaccion_pareja_actual = ""
+	_tiempo_interaccion_pareja_restante = 0.0
+	_cooldown_proxima_interaccion_pareja = 0.0
+	_companero_interaccion = null
+
+func _al_iniciar_interaccion_pareja(_nombre_anim: String) -> void:
+	pass
+
+@rpc("any_peer", "call_local", "reliable")
+func rpc_iniciar_interaccion_pareja(nombre_anim: String) -> void:
+	iniciar_interaccion_pareja(nombre_anim, _buscar_otro_jugador())
+
+@rpc("any_peer", "call_local", "reliable")
+func rpc_detener_interaccion_pareja() -> void:
+	detener_interaccion_pareja()
+
+func _disparar_interaccion_en_pareja(otro: Node3D, nombre_anim: String) -> void:
+	if _es_multijugador_en_linea_interaccion():
+		rpc("rpc_iniciar_interaccion_pareja", nombre_anim)
+		if is_instance_valid(otro) and otro.has_method("rpc_iniciar_interaccion_pareja"):
+			otro.rpc("rpc_iniciar_interaccion_pareja", nombre_anim)
+	else:
+		iniciar_interaccion_pareja(nombre_anim, otro)
+		if is_instance_valid(otro) and otro.has_method("iniciar_interaccion_pareja"):
+			otro.iniciar_interaccion_pareja(nombre_anim, self)
+
+func _cancelar_interaccion_en_pareja(otro: Node3D) -> void:
+	if _es_multijugador_en_linea_interaccion():
+		if en_modo_corazones:
+			rpc("rpc_detener_interaccion_pareja")
+		if is_instance_valid(otro) and otro.get("en_modo_corazones") == true and otro.has_method("rpc_detener_interaccion_pareja"):
+			otro.rpc("rpc_detener_interaccion_pareja")
+	else:
+		if en_modo_corazones:
+			detener_interaccion_pareja()
+		if is_instance_valid(otro) and otro.has_method("detener_interaccion_pareja"):
+			otro.detener_interaccion_pareja()
+
+func _actualizar_interaccion_pareja(delta: float) -> void:
+	if not en_modo_corazones:
+		return
+
+	if not esta_quieto_para_interaccion():
+		var comp := _companero_interaccion
+		_cancelar_interaccion_en_pareja(comp)
+		return
+
+	if not interaccion_pareja_actual.is_empty():
+		_tiempo_interaccion_pareja_restante -= delta
+		if _tiempo_interaccion_pareja_restante <= 0.0:
+			_tiempo_interaccion_pareja_restante = 0.0
+			interaccion_pareja_actual = ""
+			_cooldown_proxima_interaccion_pareja = randf_range(2.2, 4.0)
+
+	if is_instance_valid(_companero_interaccion) and _companero_interaccion.is_inside_tree():
+		var d: Vector3 = _companero_interaccion.global_position - global_position
+		d.y = 0.0
+		if d.length_squared() > 0.01:
+			var ang_obj: float = atan2(-d.x, -d.z)
+			rotation.y = lerp_angle(rotation.y, ang_obj, 4.5 * delta)
 
 func _procesar_proximidad_corazon(delta: float):
 	if not es_activo(): return
@@ -1754,21 +1899,51 @@ func _procesar_proximidad_corazon(delta: float):
 				if is_instance_valid(particulas_corazon):
 					particulas_corazon.emitting = true
 					var pos_mitad = (global_position + otro.global_position) * 0.5
-					pos_mitad.y += 0.8
+					pos_mitad.y += 0.62
 					particulas_corazon.global_position = pos_mitad
+
+				var ambos_quietos: bool = esta_quieto_para_interaccion() and otro.has_method("esta_quieto_para_interaccion") and otro.esta_quieto_para_interaccion()
+				var es_coordinador: bool = is_in_group("vivos") if _es_multijugador_en_linea_interaccion() else es_activo()
+				if ambos_quietos:
+					if not en_modo_corazones:
+						if es_coordinador:
+							_disparar_interaccion_en_pareja(otro, "corazon_inicio")
+							_cooldown_proxima_interaccion_pareja = randf_range(2.2, 3.8)
+					elif es_coordinador and interaccion_pareja_actual.is_empty() and str(otro.get("interaccion_pareja_actual")) == "":
+						_cooldown_proxima_interaccion_pareja -= delta
+						if _cooldown_proxima_interaccion_pareja <= 0.0:
+							var opciones: Array[String] = []
+							for nom in AnimacionPersonajeHelper.INTERACCIONES_PAREJA:
+								if nom != _ultima_interaccion_pareja:
+									opciones.append(nom)
+							if opciones.is_empty():
+								opciones = AnimacionPersonajeHelper.INTERACCIONES_PAREJA.duplicate()
+							var elegida: String = opciones[randi() % opciones.size()]
+							_ultima_interaccion_pareja = elegida
+							_disparar_interaccion_en_pareja(otro, elegida)
+							_cooldown_proxima_interaccion_pareja = randf_range(2.4, 4.2)
+				else:
+					if en_modo_corazones or otro.get("en_modo_corazones") == true:
+						_cancelar_interaccion_en_pareja(otro)
 			else:
 				# Durante la cuenta regresiva de 5 segundos, mantener las partículas apagadas
 				if is_instance_valid(particulas_corazon):
 					particulas_corazon.emitting = false
+				if en_modo_corazones:
+					_cancelar_interaccion_en_pareja(otro)
 		else:
 			# Si se alejan más de 1.4 metros, reiniciar el contador a 0 y apagar la emisión
 			tiempo_cerca_otro = 0.0
 			if is_instance_valid(particulas_corazon):
 				particulas_corazon.emitting = false
+			if en_modo_corazones:
+				_cancelar_interaccion_en_pareja(otro)
 	else:
 		tiempo_cerca_otro = 0.0
 		if is_instance_valid(particulas_corazon):
 			particulas_corazon.emitting = false
+		if en_modo_corazones:
+			detener_interaccion_pareja()
 
 
 func _buscar_otro_jugador() -> Node3D:
