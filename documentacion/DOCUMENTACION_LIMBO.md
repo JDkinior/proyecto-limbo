@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.28` (Build Code `29`)  
+**Versión Actual:** `1.0.29` (Build Code `30`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 3 de Diciembre de 2026  
+**Última Actualización:** 6 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,18 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.29 (6 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Expresiones Faciales y Animaciones de Personajes (`animacion_personaje_helper.gd`, `ojos_parpadeo.gdshader`, `corazon_particula.gdshader`)**:
+    *   Nuevo helper modular de animaciones y expresiones (`animacion_personaje_helper.gd`) integrado con `CharacterBase`, `Jugador` y `Fantasma`.
+    *   Shaders dedicados para parpadeo de ojos (`ojos_parpadeo.gdshader`) y partículas de corazón (`corazon_particula.gdshader`), actualización de `vivo.glb` y suite de pruebas `test_animaciones_personajes.gd`.
+*   **Expresiones Espectrales en Enemigos y Jefe (`expresion_espectral_helper.gd`, `ojos_espectrales.gdshader`, `boca_espectral.gdshader`)**:
+    *   Sistema de expresiones faciales dinámicas para `EnemigoEspectral` y `BossEspectral`, con shaders propios para ojos y boca espectrales y pruebas automatizadas en `test_expresiones_enemigos_boss.gd`.
+    *   Ajustes en `Nivel 1 _ El Despertar Separado.tscn` y `nivel 2.tscn`.
+*   **Pipeline de Edición con Concat MCP y Shorts (`tools/concat_mcp/`, `tools/short_producer/`)**:
+    *   Integración de `concat_mcp`, actualización de `generate_voice.py` y `produce_short.py`, y nuevos skills de montaje y revisión en `.agents/skills/`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.28 (3 de Diciembre de 2026)
 
