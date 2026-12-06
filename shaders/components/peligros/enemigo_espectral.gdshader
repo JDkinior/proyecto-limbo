@@ -33,18 +33,66 @@ uniform float rugosidad : hint_range(0.0, 1.0) = 0.40;
 uniform float metalico : hint_range(0.0, 1.0) = 0.0;
 uniform float especular : hint_range(0.0, 1.0) = 0.5;
 
+group_uniforms ExpresionCejas;
+uniform float ceja_activa = 0.0;
+uniform float ceja_angulo_izq = 0.0;
+uniform float ceja_angulo_der = 0.0;
+uniform float ceja_altura_izq = 0.0;
+uniform float ceja_altura_der = 0.0;
+uniform vec3 ceja_centro_der = vec3(0.24, 0.14, 0.82);
+
+group_uniforms ExpresionBoca;
+uniform float boca_activa = 0.0;
+uniform vec3 centro_boca = vec3(0.0, -0.445, 0.872);
+uniform float apertura_boca : hint_range(0.5, 1.8) = 1.0;
+uniform float ancho_boca : hint_range(0.6, 1.4) = 1.0;
+uniform float curvatura_boca : hint_range(-0.15, 0.15) = 0.0;
+uniform float desplazamiento_y_boca : hint_range(-0.08, 0.08) = 0.0;
+
 varying float pos_y_local;
+
+vec3 aplicar_deformacion_boca(vec3 v) {
+	vec2 rel_xy = v.xy - centro_boca.xy;
+	float d = length(rel_xy / vec2(0.48, 0.28));
+	float w = (1.0 - smoothstep(0.62, 1.0, d)) * smoothstep(0.55, 0.72, v.z);
+	if (w <= 0.0001) {
+		return v;
+	}
+	float x_norm = rel_xy.x / 0.28;
+	vec3 offset = vec3(
+		rel_xy.x * (ancho_boca - 1.0),
+		rel_xy.y * (apertura_boca - 1.0) + curvatura_boca * (x_norm * x_norm) + desplazamiento_y_boca,
+		0.0
+	);
+	return v + offset * w;
+}
 
 void vertex() {
 	pos_y_local = VERTEX.y;
-	
-	// Ondulación etérea más pronunciada en la parte inferior (colas)
-	float factor_altura = clamp(-VERTEX.y - 0.35, 0.0, 1.5);
-	float onda_x = sin(TIME * velocidad_colas + VERTEX.y * 3.0) * ondulacion_colas * factor_altura;
-	float onda_z = cos(TIME * velocidad_colas * 0.8 + VERTEX.y * 2.5) * ondulacion_colas * factor_altura;
-	
-	VERTEX.x += onda_x;
-	VERTEX.z += onda_z;
+
+	if (ceja_activa > 0.5) {
+		bool es_der = VERTEX.x >= 0.0;
+		vec3 centro = vec3(es_der ? ceja_centro_der.x : -ceja_centro_der.x, ceja_centro_der.y, ceja_centro_der.z);
+		float ang = es_der ? ceja_angulo_der : ceja_angulo_izq;
+		float dy = es_der ? ceja_altura_der : ceja_altura_izq;
+		vec2 rel = VERTEX.xy - centro.xy;
+		float c = cos(ang);
+		float s = sin(ang);
+		VERTEX.x = centro.x + (rel.x * c - rel.y * s);
+		VERTEX.y = centro.y + (rel.x * s + rel.y * c) + dy;
+		VERTEX.z += 0.025;
+	} else {
+		if (boca_activa > 0.5) {
+			VERTEX = aplicar_deformacion_boca(VERTEX);
+		}
+		// Ondulación etérea más pronunciada en la parte inferior (colas, debajo de la boca)
+		float factor_altura = clamp(-VERTEX.y - 0.62, 0.0, 1.5);
+		float onda_x = sin(TIME * velocidad_colas + VERTEX.y * 3.0) * ondulacion_colas * factor_altura;
+		float onda_z = cos(TIME * velocidad_colas * 0.8 + VERTEX.y * 2.5) * ondulacion_colas * factor_altura;
+
+		VERTEX.x += onda_x;
+		VERTEX.z += onda_z;
+	}
 }
 
 void fragment() {

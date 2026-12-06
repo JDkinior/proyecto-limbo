@@ -144,6 +144,7 @@ tiempo_visible = 2.0
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=616583212]
 environment = SubResource("Environment_limbo1")
 script = ExtResource("3_yiysr")
+suavizar_bloom_en_editor = false
 entorno_vivo = SubResource("Environment_limbo1")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=130438159]

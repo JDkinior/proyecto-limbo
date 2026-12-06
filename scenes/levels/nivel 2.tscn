@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/components/mecanismos/manivela_continua.tscn" id="14_manivela"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqgeta" path="res://scenes/components/mecanismos/puerta_interactiva.tscn" id="15_puerta"]
 [ext_resource type="Material" path="res://assets/materiales/entorno/m_isla_espiritual.tres" id="16_mat_espiritual"]
+[ext_resource type="Script" uid="uid://clhfkhhn6ymsi" path="res://scripts/components/peligros/enemigo_espectral.gd" id="17_gvvpk"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges6" path="res://scenes/components/coleccionables/moneda_fantasma.tscn" id="17_moneda_fantasma"]
 [ext_resource type="PackedScene" uid="uid://c7t8u3rm7qv21" path="res://scenes/components/peligros/torbellino.tscn" id="18_torbellino"]
 [ext_resource type="PackedScene" uid="uid://b0f1k4r7x30aq" path="res://scenes/components/peligros/enemigo_espectral.tscn" id="19_enemigo"]
@@ -24,7 +25,7 @@
 [ext_resource type="PackedScene" path="res://scenes/components/peligros/plataforma_coliseo.tscn" id="24_im14f"]
 [ext_resource type="PackedScene" uid="uid://bgge3u86gubjn" path="res://scenes/components/peligros/boss_espectral.tscn" id="25_mufuf"]
 [ext_resource type="PackedScene" uid="uid://qwtd7jdl1qc7" path="res://scenes/entorno/estructuras/coliseo_boss.tscn" id="26_coliseo_escenario"]
-[ext_resource type="PackedScene" path="res://assets/modelos/interactivos/puerta_roca.glb" id="27_puerta_roca_glb"]
+[ext_resource type="PackedScene" uid="uid://dqrujgmbukxmt" path="res://assets/modelos/interactivos/puerta_roca.glb" id="27_puerta_roca_glb"]
 
 [sub_resource type="Sky" id="Sky_nivel"]
 sky_material = ExtResource("6_cielo_limbo")
@@ -39,7 +40,6 @@ tonemap_mode = 2
 tonemap_exposure = 1.04
 glow_enabled = true
 glow_intensity = 0.8
-glow_strength = 1.0
 glow_bloom = 0.12
 glow_blend_mode = 0
 glow_hdr_threshold = 0.95
@@ -249,10 +249,10 @@ disparadores_objetivo = [NodePath("../PalancaArena"), NodePath("../AuraArena")]
 transform = Transform3D(1.85, 0, 0, 0, 0.9, 0, 0, 0, 1.2, 0, 3.5, -88.5)
 disparador_objetivo = NodePath("../../ColiseoBoss/BossEspectral")
 
-[node name="MeshInstance3D" parent="Mecanismos/PuertaSalidaColiseo" index="1"]
+[node name="MeshInstance3D" parent="Mecanismos/PuertaSalidaColiseo" index="1" unique_id=193907512]
 visible = false
 
-[node name="ModeloPuertaRoca" parent="Mecanismos/PuertaSalidaColiseo" instance=ExtResource("27_puerta_roca_glb")]
+[node name="ModeloPuertaRoca" parent="Mecanismos/PuertaSalidaColiseo" unique_id=1007178628 instance=ExtResource("27_puerta_roca_glb")]
 
 [node name="Peligros" type="Node3D" parent="." unique_id=1072182209]
 
@@ -267,8 +267,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, -38)
 disparador_objetivo = NodePath("../../Mecanismos/InterruptorAuraDespeje")
 distancia_desplazamiento = 8.0
 
-[node name="EnemigoCentinela" parent="Peligros" unique_id=947237915 node_paths=PackedStringArray("plataforma_asignada") instance=ExtResource("19_enemigo")]
+[node name="EnemigoCentinela" type="CharacterBody3D" parent="Peligros" unique_id=947237915 node_paths=PackedStringArray("plataforma_asignada") groups=["enemigos_espectrales"] instance=ExtResource("19_enemigo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.954253, -48)
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("17_gvvpk")
 radio_zona_peligro = 7.5
 plataforma_asignada = NodePath("../../Islas/Isla8_ArenaCentinela")
 cantidad_enemigos = 2
@@ -380,26 +383,26 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.005552292, 0.027025223, -0
 [node name="PlataformasCombate" type="Node3D" parent="ColiseoBoss" unique_id=457614816]
 
 [node name="PlataformaColiseo_1" parent="ColiseoBoss/PlataformasCombate" unique_id=736756503 instance=ExtResource("24_im14f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 0.06, 3.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.7564616, 1.71, -4.2069674)
 retardo_elevacion = 0.2
 
 [node name="PlataformaColiseo_2" parent="ColiseoBoss/PlataformasCombate" unique_id=77606032 instance=ExtResource("24_im14f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.3, 0.06, -1.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62789935, 3.26, -5.866493)
 altura_elevada = 3.2
 retardo_elevacion = 0.35
 
 [node name="PlataformaColiseo_3" parent="ColiseoBoss/PlataformasCombate" unique_id=174118971 instance=ExtResource("24_im14f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0.06, -5.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.758362, 4.81, -5.1183214)
 altura_elevada = 4.75
 retardo_elevacion = 0.5
 
 [node name="PlataformaColiseo_4" parent="ColiseoBoss/PlataformasCombate" unique_id=475585823 instance=ExtResource("24_im14f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.06, -5.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7853956, 5.41, -1.1572374)
 altura_elevada = 5.35
 retardo_elevacion = 0.65
 
 [node name="PlataformaColiseo_5" parent="ColiseoBoss/PlataformasCombate" unique_id=1721205649 instance=ExtResource("24_im14f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0.06, -2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.438015, 5.91, 3.2787943)
 altura_elevada = 5.85
 retardo_elevacion = 0.8
 

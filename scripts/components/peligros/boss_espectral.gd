@@ -288,6 +288,8 @@ var _tween_principal: Tween = null
 var _tween_fade: Tween = null
 var _tweens_armadura: Array[Tween] = []
 var _visible_vivo_actual: bool = false
+var _expresion_helper: ExpresionEspectralHelper = null
+var _fade_actual: float = 0.0
 
 var _hud_canvas: CanvasLayer = null
 var _hud_raiz: Control = null
@@ -402,6 +404,9 @@ func _cachear_nodos_y_materiales() -> void:
 		var ojos_node := modelo_espectral.get_node_or_null("Boss_Ojos") as MeshInstance3D
 		if is_instance_valid(ojos_node):
 			ojos_node.set_surface_override_material(0, _mat_rojo)
+
+		_expresion_helper = ExpresionEspectralHelper.new()
+		_expresion_helper.configurar(modelo_espectral, _mat_cuerpo, _mat_rojo, true)
 
 	# 2. Cachear piezas de la armadura sólida y sus poses ensambladas originales
 	_mat_cristal_armadura = StandardMaterial3D.new()
@@ -2468,6 +2473,8 @@ func _establecer_tangibilidad(tangible: bool, forzar: bool = false) -> void:
 		_establecer_visibilidad_vivo(true)
 		if is_instance_valid(_mat_cuerpo):
 			_mat_cuerpo.set_shader_parameter("factor_tangible", 1.0)
+		if _expresion_helper != null:
+			_expresion_helper.sincronizar_materiales(_fade_actual, 1.0, _mat_rojo)
 		if is_instance_valid(halo_objetivo):
 			halo_objetivo.visible = true
 		if is_instance_valid(_particulas_congelado):
@@ -2487,6 +2494,8 @@ func _establecer_tangibilidad(tangible: bool, forzar: bool = false) -> void:
 		_establecer_visibilidad_vivo(false)
 		if is_instance_valid(_mat_cuerpo):
 			_mat_cuerpo.set_shader_parameter("factor_tangible", 0.0)
+		if _expresion_helper != null:
+			_expresion_helper.sincronizar_materiales(_fade_actual, 0.0, _mat_rojo)
 		if is_instance_valid(halo_objetivo):
 			halo_objetivo.visible = false
 		if is_instance_valid(_particulas_congelado):
@@ -2526,11 +2535,14 @@ func _establecer_visibilidad_vivo(visible_para_vivo: bool) -> void:
 				_mat_silueta_aviso.set_shader_parameter("factor_visibilidad", 0.88)
 
 func _set_transparencia_espectral(valor: float) -> void:
+	_fade_actual = valor
 	if is_instance_valid(_mat_cuerpo):
 		_mat_cuerpo.set_shader_parameter("fade", valor)
 	if is_instance_valid(_mat_rojo):
 		_mat_rojo.albedo_color.a = 1.0 - valor
 		_mat_rojo.emission_energy_multiplier = 4.2 * (1.0 - valor)
+	if _expresion_helper != null:
+		_expresion_helper.sincronizar_materiales(_fade_actual, 1.0 if _esta_tangible else 0.0, _mat_rojo)
 	if is_instance_valid(modelo_espectral):
 		_set_transparencia_recursivo(modelo_espectral, valor)
 
@@ -2900,6 +2912,8 @@ func _procesar_animacion_enojo(progreso: float, vivo: Node3D, fantasma: Node3D, 
 		else:
 			_mat_rojo.emission = Color(1.0, 0.06, 0.08, 1.0)
 			_mat_rojo.emission_energy_multiplier = 4.2
+	if _expresion_helper != null:
+		_expresion_helper.sincronizar_materiales(_fade_actual, 1.0 if _esta_tangible else 0.0, _mat_rojo)
 
 	# Traqueteo y separación de placas de armadura por la furia
 	for nombre_pieza in ARMADURA_PIEZAS_ORDEN:
@@ -3151,6 +3165,41 @@ func _restaurar_escala_y_rotacion_manos() -> void:
 
 func _animar_flotacion_y_manos(delta: float) -> void:
 	_actualizar_brillo_cristales_armadura(delta, false)
+
+	var expr := ExpresionEspectralHelper.Expresion.NEUTRAL_IDLE
+	var permitir_fidget: bool = false
+	match estado_actual:
+		Estado.DESPERTANDO:
+			expr = ExpresionEspectralHelper.Expresion.DESPERTANDO
+		Estado.COMBATE_INTANGIBLE:
+			expr = ExpresionEspectralHelper.Expresion.NEUTRAL_IDLE
+			permitir_fidget = true
+		Estado.PREPARANDO_TORNADO, Estado.PREPARANDO_APLASTAMIENTO:
+			expr = ExpresionEspectralHelper.Expresion.ANTICIPANDO_ATAQUE
+		Estado.LANZANDO_TORNADO, Estado.ROMPIENDO_PLATAFORMA, Estado.APLASTANDO_SUELO:
+			expr = ExpresionEspectralHelper.Expresion.RUGIDO_ATAQUE
+		Estado.APUNTANDO_PLATAFORMA:
+			expr = ExpresionEspectralHelper.Expresion.ACECHO
+		Estado.INVOCANDO_ESPECTROS:
+			expr = ExpresionEspectralHelper.Expresion.RITUAL_INVOCACION
+		Estado.TANGIBLE_VULNERABLE:
+			expr = ExpresionEspectralHelper.Expresion.PANICO_VULNERABLE
+		Estado.ATURDIDO_GOLPE:
+			var p_e_expr := clampf(_tiempo_en_enojo / maxf(_duracion_enojo_total, 0.01), 0.0, 1.0)
+			if p_e_expr < 0.14:
+				expr = ExpresionEspectralHelper.Expresion.DOLOR_IMPACTO
+			elif p_e_expr <= 0.88:
+				expr = ExpresionEspectralHelper.Expresion.FURIA_TOTAL
+			else:
+				expr = ExpresionEspectralHelper.Expresion.ACECHO
+		Estado.DERROTADO:
+			expr = ExpresionEspectralHelper.Expresion.DOLOR_IMPACTO
+
+	var fx: Dictionary = {}
+	if _expresion_helper != null:
+		fx = _expresion_helper.actualizar(delta, expr, permitir_fidget)
+		_expresion_helper.sincronizar_materiales(_fade_actual, 1.0 if _esta_tangible else 0.0, _mat_rojo)
+
 	if not is_instance_valid(nodo_visual) or _animando_transicion or _en_compresion_pisoton:
 		return
 
@@ -3412,9 +3461,13 @@ func _animar_flotacion_y_manos(delta: float) -> void:
 				offset_izq = Vector3(-0.14, -0.08, -0.18)
 				rot_z_izq = -0.18
 		_:
-			offset_y_base += sin(_tiempo_acumulado * 2.4) * 0.22
-			offset_izq = Vector3(0.0, cos(_tiempo_acumulado * 2.5 + 0.4) * 0.12, 0.0)
-			offset_der = Vector3(0.0, sin(_tiempo_acumulado * 2.5) * 0.12, 0.0)
+			offset_y_base += sin(_tiempo_acumulado * 2.4) * 0.22 + float(fx.get("offset_y", 0.0)) * 1.4
+			pitch_obj = float(fx.get("pitch", 0.0)) * 0.85
+			yaw_vis_obj = float(fx.get("yaw", 0.0)) * 0.85
+			var esc_resp: float = float(fx.get("escala_resp", 1.0))
+			escala_vis_obj = Vector3(esc_resp, 2.0 - esc_resp, esc_resp)
+			offset_izq = Vector3(0.0, cos(_tiempo_acumulado * 2.5 + 0.4) * 0.12 + float(fx.get("mano_y_izq", 0.0)), float(fx.get("mano_z_izq", 0.0)))
+			offset_der = Vector3(0.0, sin(_tiempo_acumulado * 2.5) * 0.12 + float(fx.get("mano_y_der", 0.0)), float(fx.get("mano_z_der", 0.0)))
 
 	if not (estado_actual in [Estado.ROMPIENDO_PLATAFORMA, Estado.PREPARANDO_APLASTAMIENTO, Estado.APLASTANDO_SUELO]):
 		nodo_visual.position.x = offset_x_temblor

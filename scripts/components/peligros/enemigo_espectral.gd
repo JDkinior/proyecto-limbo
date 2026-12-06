@@ -134,6 +134,8 @@ var _en_compresion_pisoton: bool = false
 var _tween_vertical: Tween = null
 var _pos_base_glb_mano_izq: Vector3 = Vector3(-1.44, -0.15, 0.25)
 var _pos_base_glb_mano_der: Vector3 = Vector3(1.44, -0.15, 0.25)
+var _expresion_helper: ExpresionEspectralHelper = null
+var _fade_actual: float = 0.0
 
 func esta_en_fase_compresion_pisada() -> bool:
 	return _en_compresion_pisoton
@@ -565,6 +567,9 @@ func _cachear_materiales() -> void:
 			var r_node = modelo_glb.get_node_or_null(nombre_rojo) as MeshInstance3D
 			if is_instance_valid(r_node):
 				r_node.set_surface_override_material(0, mat_rojo)
+
+		_expresion_helper = ExpresionEspectralHelper.new()
+		_expresion_helper.configurar(modelo_glb, _mat_cuerpo, _mat_rojo, false)
 
 func _configurar_capas_iniciales() -> void:
 	if is_instance_valid(modelo_glb):
@@ -1227,8 +1232,14 @@ func _finalizar_desvanecimiento_a_origen() -> void:
 	_set_transparencia_modelo(0.0)
 	if is_instance_valid(glb_mano_izq):
 		glb_mano_izq.position = _pos_base_glb_mano_izq
+		glb_mano_izq.rotation = Vector3.ZERO
 	if is_instance_valid(glb_mano_der):
 		glb_mano_der.position = _pos_base_glb_mano_der
+		glb_mano_der.rotation = Vector3.ZERO
+	if is_instance_valid(nodo_visual):
+		nodo_visual.rotation = Vector3.ZERO
+	if _expresion_helper != null:
+		_expresion_helper.resetear()
 	_ocultar_silueta_aviso()
 
 	if is_inside_tree():
@@ -1387,6 +1398,8 @@ func _establecer_tangibilidad(tangible: bool, forzar: bool = false) -> void:
 
 		if is_instance_valid(_mat_cuerpo) and _mat_cuerpo is ShaderMaterial:
 			(_mat_cuerpo as ShaderMaterial).set_shader_parameter("factor_tangible", 1.0)
+		if _expresion_helper != null:
+			_expresion_helper.sincronizar_materiales(_fade_actual, 1.0, _mat_rojo)
 
 		enemigo_revelado.emit()
 	else:
@@ -1400,6 +1413,8 @@ func _establecer_tangibilidad(tangible: bool, forzar: bool = false) -> void:
 
 		if is_instance_valid(_mat_cuerpo) and _mat_cuerpo is ShaderMaterial:
 			(_mat_cuerpo as ShaderMaterial).set_shader_parameter("factor_tangible", 0.0)
+		if _expresion_helper != null:
+			_expresion_helper.sincronizar_materiales(_fade_actual, 0.0, _mat_rojo)
 
 		enemigo_ocultado.emit()
 
@@ -1609,12 +1624,15 @@ func _aplicar_capas_modelo(mascara: int) -> void:
 		_asignar_capas_recursivo(nodo_ojos, mascara)
 
 func _set_transparencia_modelo(valor: float) -> void:
+	_fade_actual = valor
 	# Cuerpo (shader propio): uniform de fade; partes rojas: alfa del material
 	if _mat_cuerpo is ShaderMaterial:
 		(_mat_cuerpo as ShaderMaterial).set_shader_parameter("fade", valor)
 	if is_instance_valid(_mat_rojo):
 		_mat_rojo.albedo_color.a = 1.0 - valor
 		_mat_rojo.emission_energy_multiplier = 3.8 * (1.0 - valor)
+	if _expresion_helper != null:
+		_expresion_helper.sincronizar_materiales(_fade_actual, 1.0 if _esta_tangible else 0.0, _mat_rojo)
 	for raiz in [modelo_glb, mesh_cuerpo, nodo_manos, nodo_ojos]:
 		if is_instance_valid(raiz):
 			_set_transparencia_recursivo(raiz, valor)
@@ -2278,29 +2296,93 @@ func recibir_impacto(jugador: Node3D) -> void:
 ## ─────────────────────────────────────────────────────────────────────────────
 ## ANIMACIÓN PROCEDURAL DE FLOTACIÓN Y MANOS
 ## ─────────────────────────────────────────────────────────────────────────────
-func _animar_flotacion_y_manos(_delta: float) -> void:
+func _animar_flotacion_y_manos(delta: float) -> void:
 	if not is_instance_valid(nodo_visual) or not nodo_visual.visible:
 		return
 
-	if not _animando_transicion_vertical:
+	var expr := ExpresionEspectralHelper.Expresion.NEUTRAL_IDLE
+	var permitir_fidget: bool = false
+	var vel_h: float = Vector2(velocity.x, velocity.z).length()
+	match estado_actual:
+		Estado.MANIFESTANDOSE:
+			expr = ExpresionEspectralHelper.Expresion.DESPERTANDO
+		Estado.ACECHO_INVISIBLE:
+			if modo_guardia_plataforma or vel_h <= 0.35:
+				expr = ExpresionEspectralHelper.Expresion.NEUTRAL_IDLE
+				permitir_fidget = true
+			else:
+				expr = ExpresionEspectralHelper.Expresion.ACECHO
+		Estado.ANTICIPANDO_ATAQUE:
+			expr = ExpresionEspectralHelper.Expresion.ANTICIPANDO_ATAQUE
+		Estado.GOLPE_LETAL:
+			expr = ExpresionEspectralHelper.Expresion.RUGIDO_ATAQUE
+		Estado.TANGIBLE_VULNERABLE:
+			expr = ExpresionEspectralHelper.Expresion.PANICO_VULNERABLE
+		Estado.DERROTADO:
+			expr = ExpresionEspectralHelper.Expresion.DOLOR_IMPACTO
+
+	var fx: Dictionary = {}
+	if _expresion_helper != null:
+		fx = _expresion_helper.actualizar(delta, expr, permitir_fidget)
+		_expresion_helper.sincronizar_materiales(_fade_actual, 1.0 if _esta_tangible else 0.0, _mat_rojo)
+
+	var off_y_fx: float = float(fx.get("offset_y", 0.0))
+	var pitch_obj: float = float(fx.get("pitch", 0.0))
+	var roll_obj: float = float(fx.get("roll", 0.0))
+	var yaw_obj: float = float(fx.get("yaw", 0.0))
+	var mano_off_izq := Vector3(0.0, float(fx.get("mano_y_izq", 0.0)), float(fx.get("mano_z_izq", 0.0)))
+	var mano_off_der := Vector3(0.0, float(fx.get("mano_y_der", 0.0)), float(fx.get("mano_z_der", 0.0)))
+	var rot_z_izq: float = sin(_tiempo_acumulado * 2.0) * 0.10
+	var rot_z_der: float = -sin(_tiempo_acumulado * 2.0) * 0.10
+	var escala_mult_vis: float = float(fx.get("escala_resp", 1.0))
+
+	if estado_actual == Estado.ACECHO_INVISIBLE and not modo_guardia_plataforma and vel_h > 0.35:
+		pitch_obj = 0.14
+		roll_obj = sin(_tiempo_acumulado * 4.5) * 0.07
+		mano_off_izq += Vector3(0.0, sin(_tiempo_acumulado * 5.0) * 0.12, 0.24 + cos(_tiempo_acumulado * 5.0) * 0.10)
+		mano_off_der += Vector3(0.0, cos(_tiempo_acumulado * 5.0) * 0.12, 0.24 + sin(_tiempo_acumulado * 5.0) * 0.10)
+		rot_z_izq = 0.18
+		rot_z_der = -0.18
+	elif estado_actual == Estado.ANTICIPANDO_ATAQUE:
+		pitch_obj = -0.18
+		roll_obj = sin(_tiempo_acumulado * 42.0) * 0.03
+		mano_off_izq += Vector3(-0.18, 0.26, -0.22)
+		mano_off_der += Vector3(0.18, 0.26, -0.22)
+		rot_z_izq = -0.36
+		rot_z_der = 0.36
+	elif estado_actual == Estado.TANGIBLE_VULNERABLE:
+		pitch_obj = -0.12
+		roll_obj = sin(_tiempo_acumulado * 48.0) * 0.05
+		mano_off_izq += Vector3(0.24, 0.30 + sin(_tiempo_acumulado * 24.0) * 0.06, 0.28)
+		mano_off_der += Vector3(-0.24, 0.30 - sin(_tiempo_acumulado * 24.0) * 0.06, 0.28)
+		rot_z_izq = 0.42
+		rot_z_der = -0.42
+
+	var k_rot: float = clampf(12.0 * maxf(delta, 0.008), 0.0, 1.0)
+	if not _animando_transicion_vertical and not _en_compresion_pisoton:
 		var oscilacion_y = sin(_tiempo_acumulado * 3.0) * 0.08
-		nodo_visual.position.y = _pos_base_visual.y + oscilacion_y
+		nodo_visual.position.y = _pos_base_visual.y + oscilacion_y + off_y_fx
+		nodo_visual.rotation.x = lerpf(nodo_visual.rotation.x, pitch_obj, k_rot)
+		nodo_visual.rotation.y = lerpf(nodo_visual.rotation.y, yaw_obj, k_rot)
+		nodo_visual.rotation.z = lerpf(nodo_visual.rotation.z, roll_obj, k_rot)
+		if estado_actual in [Estado.ACECHO_INVISIBLE, Estado.TANGIBLE_VULNERABLE]:
+			nodo_visual.scale = nodo_visual.scale.lerp(_escala_base_visual * escala_mult_vis, k_rot)
 
 	if is_instance_valid(mano_izq) and is_instance_valid(mano_der):
 		var aleteo_izq = cos(_tiempo_acumulado * 2.8 + 0.5) * 0.05
 		var aleteo_der = sin(_tiempo_acumulado * 2.8) * 0.05
-		mano_izq.position.y = aleteo_izq
-		mano_der.position.y = aleteo_der
-		mano_izq.rotation.z = sin(_tiempo_acumulado * 2.0) * 0.10
-		mano_der.rotation.z = -sin(_tiempo_acumulado * 2.0) * 0.10
+		mano_izq.position.y = aleteo_izq + mano_off_izq.y * 0.5
+		mano_der.position.y = aleteo_der + mano_off_der.y * 0.5
+		mano_izq.rotation.z = rot_z_izq
+		mano_der.rotation.z = rot_z_der
 
-	if is_instance_valid(glb_mano_izq) and is_instance_valid(glb_mano_der):
+	if estado_actual != Estado.GOLPE_LETAL and is_instance_valid(glb_mano_izq) and is_instance_valid(glb_mano_der):
 		var aleteo_glb_izq = cos(_tiempo_acumulado * 2.8 + 0.5) * 0.10
 		var aleteo_glb_der = sin(_tiempo_acumulado * 2.8) * 0.10
-		glb_mano_izq.position.y = _pos_base_glb_mano_izq.y + aleteo_glb_izq
-		glb_mano_der.position.y = _pos_base_glb_mano_der.y + aleteo_glb_der
-		glb_mano_izq.rotation.z = sin(_tiempo_acumulado * 2.0) * 0.10
-		glb_mano_der.rotation.z = -sin(_tiempo_acumulado * 2.0) * 0.10
+		glb_mano_izq.position = _pos_base_glb_mano_izq + Vector3(mano_off_izq.x, aleteo_glb_izq + mano_off_izq.y, mano_off_izq.z)
+		glb_mano_der.position = _pos_base_glb_mano_der + Vector3(mano_off_der.x, aleteo_glb_der + mano_off_der.y, mano_off_der.z)
+		glb_mano_izq.rotation.z = rot_z_izq
+		glb_mano_der.rotation.z = rot_z_der
 		if is_instance_valid(_silueta_mano_izq) and is_instance_valid(_silueta_mano_der):
 			_silueta_mano_izq.position = glb_mano_izq.position
 			_silueta_mano_der.position = glb_mano_der.position
