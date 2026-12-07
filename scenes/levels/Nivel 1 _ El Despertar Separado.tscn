@@ -1,5 +1,6 @@
 [gd_scene format=4 uid="uid://dcbksm1k1yba2"]
 
+[ext_resource type="Environment" uid="uid://bs0ra1veliasy" path="res://assets/materiales/entorno/entorno_fantasma.tres" id="2_h141t"]
 [ext_resource type="PackedScene" uid="uid://cs78ggghqges5" path="res://scenes/characters/jugador.tscn" id="2_jugador"]
 [ext_resource type="PackedScene" uid="uid://c7t8u3rm7qv21" path="res://scenes/components/peligros/torbellino.tscn" id="3_b8igg"]
 [ext_resource type="PackedScene" uid="uid://c0thldihqr588" path="res://scenes/characters/fantasma.tscn" id="3_fantasma"]
@@ -26,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://scenes/entorno/islas_lejanas.tscn" id="25_btu23"]
 [ext_resource type="PackedScene" uid="uid://crystflow01" path="res://scenes/entorno/cristales/cristales_formacion_baja.tscn" id="25_cristal_baja"]
 [ext_resource type="PackedScene" uid="uid://kgwv6h80464g" path="res://assets/modelos/entorno/estructuras/ruina_isla.glb" id="28_22mwp"]
+[ext_resource type="Script" uid="uid://d2gf3kp6fwgfh" path="res://scripts/entorno/arboles/arbol_caida_proximidad.gd" id="29_arbol_caida"]
 
 [sub_resource type="Sky" id="Sky_limbo"]
 sky_material = ExtResource("18_cielo_mat")
@@ -51,59 +53,7 @@ fog_density = 0.008
 fog_sky_affect = 0.35
 fog_height_density = 1.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_33yto"]
-render_priority = 2
-shader = ExtResource("19_b8igg")
-shader_parameter/color_base = Color(0.56, 0.34, 0.14, 1)
-shader_parameter/color_punta = Color(0.83, 0.65, 0.25, 1)
-shader_parameter/color_base_secundario = Color(0.5, 0.29, 0.1, 1)
-shader_parameter/color_punta_secundario = Color(0.76, 0.56, 0.17, 1)
-shader_parameter/variacion_macro_escala = 0.12
-shader_parameter/variacion_brizna_fuerza = 0.45
-shader_parameter/suavizado_gradiente = 0.78
-shader_parameter/curva_gradiente = 1.3
-shader_parameter/saturacion = 0.9
-shader_parameter/brillo_autiluminado = 0.005
-shader_parameter/brillo_puntas = 0.03
-shader_parameter/translucidencia = 0.06
-shader_parameter/oclusion_base = 0.08
-shader_parameter/direccion_viento = Vector2(1, 0.4)
-shader_parameter/velocidad_viento = 2.2
-shader_parameter/fuerza_viento = 0.25
-shader_parameter/escala_onda = 2.5
-shader_parameter/turbulencia = 0.35
-shader_parameter/posicion_jugador = Vector3(0, 9999, 0)
-shader_parameter/posicion_fantasma = Vector3(0, 9999, 0)
-shader_parameter/radio_interaccion = 0.75
-shader_parameter/fuerza_interaccion = 0.45
-shader_parameter/usar_textura_ruido = false
-shader_parameter/desvanecimiento_distancia = true
-shader_parameter/distancia_fade_inicio = 40.0
-shader_parameter/distancia_fade_fin = 60.0
-shader_parameter/habilitar_caida_borde = true
-shader_parameter/caida_borde_vertical = 0.34
-shader_parameter/empuje_borde_exterior = 0.16
-
-[sub_resource type="ArrayMesh" id="ArrayMesh_h141t"]
-_surfaces = [{
-"aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
-"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
-"format": 34359742487,
-"index_count": 21,
-"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsACwAKAAwA"),
-"primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 13,
-"vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tM=")
-}]
-
-[sub_resource type="MultiMesh" id="MultiMesh_vdlxj"]
-transform_format = 1
-use_custom_data = true
-custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.65424)
-mesh = SubResource("ArrayMesh_h141t")
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_g1pch"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qa25u"]
 render_priority = 2
 shader = ExtResource("19_b8igg")
 shader_parameter/color_base = Color(0.02, 0.16, 0.36, 1)
@@ -136,14 +86,67 @@ shader_parameter/habilitar_caida_borde = true
 shader_parameter/caida_borde_vertical = 0.34
 shader_parameter/empuje_borde_exterior = 0.16
 
+[sub_resource type="ArrayMesh" id="ArrayMesh_g1pch"]
+_surfaces = [{
+"aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
+"format": 34359742487,
+"index_count": 21,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsACwAKAAwA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 13,
+"vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tM=")
+}]
+
+[sub_resource type="MultiMesh" id="MultiMesh_22mwp"]
+transform_format = 1
+use_custom_data = true
+custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.68964)
+mesh = SubResource("ArrayMesh_g1pch")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vdlxj"]
+render_priority = 2
+shader = ExtResource("19_b8igg")
+shader_parameter/color_base = Color(0.56, 0.34, 0.14, 1)
+shader_parameter/color_punta = Color(0.83, 0.65, 0.25, 1)
+shader_parameter/color_base_secundario = Color(0.5, 0.29, 0.1, 1)
+shader_parameter/color_punta_secundario = Color(0.76, 0.56, 0.17, 1)
+shader_parameter/variacion_macro_escala = 0.12
+shader_parameter/variacion_brizna_fuerza = 0.45
+shader_parameter/suavizado_gradiente = 0.78
+shader_parameter/curva_gradiente = 1.3
+shader_parameter/saturacion = 0.9
+shader_parameter/brillo_autiluminado = 0.005
+shader_parameter/brillo_puntas = 0.03
+shader_parameter/translucidencia = 0.06
+shader_parameter/oclusion_base = 0.08
+shader_parameter/direccion_viento = Vector2(1, 0.4)
+shader_parameter/velocidad_viento = 2.2
+shader_parameter/fuerza_viento = 0.25
+shader_parameter/escala_onda = 2.5
+shader_parameter/turbulencia = 0.35
+shader_parameter/posicion_jugador = Vector3(0, 9999, 0)
+shader_parameter/posicion_fantasma = Vector3(0, 9999, 0)
+shader_parameter/radio_interaccion = 0.75
+shader_parameter/fuerza_interaccion = 0.45
+shader_parameter/usar_textura_ruido = false
+shader_parameter/desvanecimiento_distancia = true
+shader_parameter/distancia_fade_inicio = 40.0
+shader_parameter/distancia_fade_fin = 60.0
+shader_parameter/habilitar_caida_borde = true
+shader_parameter/caida_borde_vertical = 0.34
+shader_parameter/empuje_borde_exterior = 0.16
+
 [node name="Nivel1ElDespertarSeparado" type="Node3D" unique_id=2020589322]
 script = ExtResource("16_nivel_base")
 titulo_capitulo_personalizado = "Las ruinas del Limbo"
 tiempo_visible = 2.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=616583212]
-environment = SubResource("Environment_limbo1")
+environment = ExtResource("2_h141t")
 script = ExtResource("3_yiysr")
+previsualizar_reino_espiritual = true
 suavizar_bloom_en_editor = false
 entorno_vivo = SubResource("Environment_limbo1")
 
@@ -159,7 +162,7 @@ directional_shadow_blend_splits = true
 directional_shadow_max_distance = 45.0
 
 [node name="Jugador" parent="." unique_id=1660849217 instance=ExtResource("2_jugador")]
-transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -19.172266, 1.276948, 62.872158)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.408773, 1.276948, 62.872158)
 
 [node name="Fantasma" parent="." unique_id=880578793 instance=ExtResource("3_fantasma")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.987074, 18.761597, 67.79175)
@@ -183,11 +186,2022 @@ semilla = 917931203
 cantidad_picos_rocosos = 4
 dispersion_picos = 0.42
 variacion_superficie = 0.12
+habilitar_monticulos = true
+altura_monticulos = 0.95
+escala_monticulos = 0.6499999999999999
+irregularidad_monticulos = 0.4
+suavizado_borde_monticulos = 1.0
 longitud_faldon_pasto = 0.8
 vuelo_faldon_pasto = 0.48
+activar_pincel_camino = true
+radio_pincel_camino = 1.0
+fuerza_pincel_camino = 1.0
+trazos_pintura_caminos = Array[Dictionary]([{
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.164549, 23.64399),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.145253, 23.182922),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.1507044, 22.869171),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.086152, 22.436157),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.0573463, 22.114029),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.2473593, 22.422157),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.275569, 22.953873),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.2683554, 23.296913),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.290963, 23.691185),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.012371, 23.443672),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9545841, 22.922623),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9248524, 22.60913),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8949308, 22.225197),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8965712, 21.79821),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8929853, 21.404682),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8899078, 21.003155),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8197231, 20.70475),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9250164, 21.201199),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9948702, 21.690735),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.0902376, 22.078362),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9950085, 21.723526),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8919668, 21.271633),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.6844263, 20.684101),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.432558, 20.024803),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.24749, 19.558464),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.168128, 19.213554),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.5906878, 19.45052),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9446058, 19.757969),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.9395666, 19.442764),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.827448, 19.02966),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.6792164, 18.535194),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.5686245, 18.20969),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.3849487, 17.725365),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.2375956, 17.42274),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.0919685, 17.142677),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.059249, 17.48079),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.1416388, 18.061985),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.18431, 18.440163),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.2696857, 19.132244),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.0859833, 18.790562),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.8611135, 18.210491),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.8190413, 17.899437),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.7409868, 17.585564),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.6225338, 17.100311),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4662428, 16.544296),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.421749, 16.187805),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3381567, 15.780071),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3305893, 15.392422),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.324112, 15.043568),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.2802181, 14.7405205),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.2730074, 14.379395),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.216878, 13.657059),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.165947, 13.171921),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.2943106, 13.60276),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3490705, 14.32655),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3566837, 14.7374),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.351225, 14.427891),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3001432, 13.864754),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3302755, 13.442944),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.394329, 12.752117),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.465887, 12.382038),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.533311, 11.728237),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.527543, 11.383209),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.5611477, 10.917599),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.5545378, 10.49897),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.549738, 10.194881),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.5970554, 10.564896),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.6427097, 10.869125),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.6476002, 11.222019),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.702485, 12.119511),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.6724157, 12.7077675),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.5613136, 13.123581),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.510621, 12.597458),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.503789, 12.276127),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.495944, 11.892647),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4883928, 11.497635),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4791727, 10.971149),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4729424, 10.612213),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4230986, 10.184475),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3699503, 9.370586),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.2404308, 8.966049),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.0624418, 8.388786),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.9427271, 8.0935135),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.7979031, 7.6788864),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.5397491, 7.1138306),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.3218994, 6.7409935),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.8942251, 6.225296),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.2083645, 6.659893),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.4863806, 6.999031),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.7316227, 7.2753754),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.9685068, 7.551491),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.248889, 7.931488),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4425154, 8.279594),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.5653362, 8.8099785),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.696185, 9.116219),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.7991714, 8.47327),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.6508522, 7.934311),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.4935408, 7.4323883),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.3324223, 6.882271),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(2.1789827, 6.5893517),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.9920444, 6.3532715),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.6207743, 6.168106),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.3097715, 5.9018097),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.98407745, 5.651577),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.7432003, 5.456703),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.1046753, 5.8240967),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.4761906, 6.3273125),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.2808237, 5.8725624),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.76510715, 5.1169395),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.6077099, 4.8179855),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.44760418, 4.482971),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.16094017, 4.0146866),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.000333786, 3.756096),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.014371872, 4.2239532),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.18276215, 4.7253647),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.34485912, 5.088627),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.47245026, 5.356304),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.22590828, 5.1304245),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.034282684, 4.8006554),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.16527748, 4.2996216),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.31370068, 3.6101227),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.45711327, 3.0971756),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.5678692, 2.6246414),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.61142445, 2.2840385),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.6887131, 1.8909492),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.731925, 1.5644379),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.55522823, 2.048092),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.40998077, 2.616928),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.27416992, 2.941391),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.07314491, 3.387062),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.06270218, 3.7858543),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.19490528, 4.145607),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.32765293, 4.5237236),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.46013546, 4.923458),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.64642334, 5.157196),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.7446356, 5.5175743),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.9562845, 5.870182),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.1586685, 6.1682014),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.501852, 6.449402),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.7803144, 6.7325287),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.5342226, 6.203636),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(1.2805643, 5.84235),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.7600374, 1.8591843),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8078728, 1.3439026),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.85042953, 0.89011765),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.88964176, 0.47568893),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.9279671, 0.07362366),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.98602295, -0.24029922),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0215359, -0.6046181),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8750286, -0.86904144),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.6539078, -0.6143837),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.57447433, -0.32526398),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.4878149, 0.42694855),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.47214222, 0.9653435),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.49786663, 1.2994804),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.80106163, 1.1342659),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8829746, 0.8286743),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0210514, 0.24728012),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0590124, -0.131176),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0916529, -0.45446777),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.1329775, -0.86325073),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.112524, -1.2417755),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0498629, -1.8322678),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.96601963, -2.2362251),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8733969, -2.5683022),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.7545805, -2.9826927),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.5574322, -3.6440277),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.4719944, -3.3167763),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.5623226, -2.867691),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0503235, -1.511013),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.000413, -1.9445648),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.829093, -2.396206),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.6309595, -2.967762),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.4492216, -3.4336205),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.318017, -3.7977104),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.21815681, -4.2120247),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.1550169, -4.755619),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.11028767, -5.100994),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.09736347, -5.46883),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.11703968, -5.8370056),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.1371355, -6.2126236),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.11952782, -5.8835144),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.023117065, -5.043194),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(0.045384407, -4.626484),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.08089161, -4.033966),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.13816166, -4.4699173),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.12794113, -4.8446693),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.12740707, -5.4153633),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.15243053, -5.8755493),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.20352936, -6.1966248),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.255723, -6.532318),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.36068058, -6.3515396),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.3628664, -6.7520523),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.43533802, -7.1611557),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.48585606, -7.515339),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.2947073, -7.1277275),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.1078949, -6.7555923),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.10693073, -7.0767097),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.319808, -7.5064125),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.6361532, -7.945549),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8873997, -8.307465),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0936451, -8.608799),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.3083019, -8.971542),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.4729147, -9.23962),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6212912, -9.584915),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7177086, -9.885712),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8461695, -10.248447),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.951148, -10.61997),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.055766, -10.952236),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.1479864, -11.463928),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.1763754, -11.843111),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.045579, -11.556307),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7340403, -10.970474),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5226164, -10.589317),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.3443594, -10.225609),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.0024061, -9.54356),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8896189, -9.249912),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.7797766, -8.929581),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.64293385, -8.301903),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.53788185, -7.8296165),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.76341724, -8.212841),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-0.8925295, -8.490776),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.025856, -8.802578),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.4218111, -9.709816),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.606349, -10.207417),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8660526, -10.934435),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9747477, -11.328285),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.0876951, -11.759121),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2035608, -12.208977),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.271284, -12.742237),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.346406, -13.364103),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4306517, -13.714867),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4781342, -14.334414),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.5045595, -14.679834),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4458904, -14.298693),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4181662, -13.932838),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4170046, -13.5368),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.396205, -12.897888),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3057737, -12.455526),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.130313, -11.965872),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9660215, -11.590233),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8375902, -11.307671),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9973764, -11.6469),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.5226583, -15.134804),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.5515547, -15.53583),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4754982, -15.842516),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3545036, -16.123737),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2095633, -16.416925),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.0404606, -16.748995),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8461237, -17.185518),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7252684, -17.525946),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6436329, -17.908249),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5583582, -18.307903),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5145226, -18.618357),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.557991, -18.241293),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6415653, -17.719248),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.680789, -17.408836),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7065382, -17.712982),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6478605, -18.298973),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5617828, -18.930061),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.564023, -19.37086),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5441046, -19.771797),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5985689, -20.252312),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6791697, -20.62834),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7628698, -20.956646),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9290819, -21.350105),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.1219263, -21.635798),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2681475, -21.970425),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.389348, -22.275429),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3697958, -21.88589),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3006716, -21.547108),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2349195, -21.25324),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.059103, -20.707747),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9221487, -20.336653),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6189156, -19.950417),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8507509, -20.45766),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.039178, -20.866137),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3488913, -21.468637),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.5583582, -21.950005),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.7070475, -22.212488),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.885538, -22.478004),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.967308, -22.87913),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-3.0207367, -23.250788),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.960723, -23.597513),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.5742502, -23.713537),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2362223, -23.696413),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.0848684, -23.407225),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3220577, -24.08621),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4558039, -24.369385),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3060827, -25.179358),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2395382, -25.53911),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.0671082, -26.202713),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9935484, -26.543398),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9163876, -26.84813),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.812645, -27.292599),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7636175, -27.60891),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7193632, -28.068792),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7004204, -28.404081),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8685265, -27.827112),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9126654, -27.417717),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.9290228, -27.107378),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.969409, -26.672638),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.122532, -27.223684),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.1757727, -27.62083),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2302885, -28.027653),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.3184395, -28.44172),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2388792, -27.615772),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2086143, -27.085224),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2967129, -27.521175),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.0977507, -27.946095),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6986818, -28.350101),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5580006, -28.035603),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.685914, -27.258644),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.7969484, -26.943995),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8418531, -27.246088),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.6745272, -27.751717),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.5006552, -28.225655),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.4794722, -28.563385),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-1.8356571, -28.535137),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.2188892, -28.402435),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.4974785, -28.192078),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.477006, -27.869717),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(-2.454072, -27.50868),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.1719923, 23.814941),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.462432, 23.681984),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.456254, 23.362984),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.402751, 23.7183),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.146202, 23.893982),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.1535625, 23.939148),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.168145, 24.028603),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8881378, 23.522293),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(4.206403, 23.95008),
+"radio": 1.0,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 1.0,
+"pos": Vector2(3.8200645, 23.935562),
+"radio": 1.0,
+"tipo": 0
+}])
 cantidad_rocas_satelite = 6
-margen_borde = 2.0
-radio_despeje_centro = 1.8
+densidad_decoracion = 0.55
+incluir_arboles = false
+incluir_cristales = false
+margen_borde = 1.6
+radio_despeje_centro = 4.6
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo2_Desvio" parent="Islas" unique_id=1504499532 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.4095037, 0, 0.9123086, 0, 1, 0, -0.9123086, 0, -0.4095037, -30.12355, 1.3012636, 21.643642)
@@ -204,12 +2218,14 @@ semilla = 270991677
 cantidad_picos_rocosos = 2
 dispersion_picos = 0.15000000000000002
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 cantidad_rocas_satelite = 2
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo3_MonedaLateral" parent="Islas" unique_id=762570022 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.95695776, 0, 0.2902275, 0, 1, 0, -0.2902275, 0, -0.95695776, -31.262056, 2.6227148, 13.341639)
@@ -224,11 +2240,13 @@ anillos_superficie = 2
 intensidad_variacion = 0.35
 semilla = 270991677
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo4_Salto" parent="Islas" unique_id=1212818058 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.88400203, 0, -0.4674831, 0, 1, 0, 0.4674831, 0, -0.88400203, -11.471061, 1.5046937, 4.7554874)
@@ -243,11 +2261,13 @@ anillos_superficie = 2
 intensidad_variacion = 0.35
 semilla = 53086525
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo5_Boton" parent="Islas" unique_id=737052312 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.96617234, 0, 0.25789732, 0, 1, 0, -0.25789732, 0, 0.96617234, -14.217125, 4.831658, -4.0545063)
@@ -263,11 +2283,13 @@ intensidad_variacion = 0.35
 semilla = 1077774039
 dispersion_picos = 0.65
 variacion_superficie = 0.54
+suavizado_borde_monticulos = 0.75
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 cantidad_rocas_satelite = 5
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo6_Espiritual1" parent="Islas" unique_id=1519213400 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, -7.8753605, 3.168763, -11.132851)
@@ -288,11 +2310,13 @@ intensidad_variacion = 0.35
 semilla = 214170899
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo7_Descanso" parent="Islas" unique_id=1438573486 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, -13.073839, 3.0152333, -19.561415)
@@ -307,11 +2331,13 @@ anillos_superficie = 2
 intensidad_variacion = 0.35
 semilla = 2788537717
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo8_Espiritual2" parent="Islas" unique_id=609649029 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -9.432083, 1.8002627, -29.532461)
@@ -332,11 +2358,13 @@ intensidad_variacion = 0.35
 semilla = 430931341
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaVivo9_Espiritual3" parent="Islas" unique_id=700861603 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
 transform = Transform3D(-0.18806663, -0.0002267308, 0.9821563, 0.00038252972, 0.9999999, 0.00030409204, -0.98215616, 0.00043289037, -0.18806651, -15.19759, 1.8002627, -37.30623)
@@ -357,11 +2385,13 @@ intensidad_variacion = 0.35
 semilla = 2518550108
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma1_Inicio" parent="Islas" unique_id=1059929256 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.744114, 17.772877, 67.51429)
@@ -375,7 +2405,9 @@ cantidad_picos_rocosos = 4
 dispersion_picos = 0.30000000000000004
 generar_pasto = false
 pasto_distancia = false
+suavizado_borde_monticulos = 0.75
 cantidad_rocas_satelite = 6
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma2_Descenso1" parent="Islas" unique_id=1874747314 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.597092, 14.647307, 58.741142)
@@ -393,11 +2425,13 @@ cantidad_picos_rocosos = 2
 dispersion_picos = 0.28
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 cantidad_rocas_satelite = 2
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma3_Descenso2" parent="Islas" unique_id=2020533492 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.7626, 10.408921, 44.291782)
@@ -415,11 +2449,13 @@ cantidad_picos_rocosos = 2
 dispersion_picos = 0.28
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 cantidad_rocas_satelite = 2
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma4_Pradera" parent="Islas" unique_id=28966886 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.91710246, 0, 0.39865232, 0, 1, 0, -0.39865232, 0, 0.91710246, 12.97432, 0, 22.797836)
@@ -431,6 +2467,7 @@ intensidad_variacion = 0.38
 semilla = 3210152467
 dispersion_picos = 0.8
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 forma_pincel_terreno = 2
 fuerza_pincel_terreno = 0.9
@@ -547,6 +2584,7 @@ deformaciones_escultura = Array[Dictionary]([{
 "pos": Vector2(-3.650671, 7.367195),
 "radio": 3.5
 }])
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma5_Espiritual1" parent="Islas" unique_id=1921573475 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 12.391792, 2.221201, 7.1831894)
@@ -568,12 +2606,14 @@ cantidad_picos_rocosos = 4
 dispersion_picos = 0.30000000000000004
 generar_pasto = false
 variacion_superficie = 0.7
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 estilo_montana = 0
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma6_Espiritual2" parent="Islas" unique_id=1108238957 node_paths=PackedStringArray("disparador_objetivo") instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.65059483, 0, -0.75942504, 0, 1, 0, 0.75942504, 0, 0.65059483, 9.642242, 5.2362347, -0.92137754)
@@ -595,12 +2635,14 @@ semilla = 919417849
 dispersion_picos = 0.4
 generar_pasto = false
 variacion_superficie = 0.7
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 estilo_montana = 0
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma7_Interruptor1" parent="Islas" unique_id=1230567480 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 7.713025, 1.7193696, -14.317327)
@@ -615,11 +2657,13 @@ anillos_superficie = 2
 intensidad_variacion = 0.64
 semilla = 2368923981
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma8_Espiritual3" parent="Islas" unique_id=1972329482 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 11.629874, -1.4540732, -23.078794)
@@ -638,11 +2682,13 @@ intensidad_variacion = 0.64
 semilla = 1893683893
 generar_pasto = false
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaFantasma9_Interruptor2" parent="Islas" unique_id=575622633 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.56291914, 0, 0.826512, 0, 1, 0, -0.826512, 0, 0.56291914, 4.6757393, 3.4638996, -31.335466)
@@ -657,11 +2703,13 @@ anillos_superficie = 2
 intensidad_variacion = 0.64
 semilla = 1618639260
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.5
 vuelo_faldon_pasto = 0.3
 margen_borde = 1.0
 radio_despeje_centro = 0.8
+vista_fantasma_en_editor = true
 
 [node name="IslaMeta_Montana" parent="Islas" unique_id=272243538 instance=ExtResource("22_qh0qo")]
 transform = Transform3D(0.14227903, 0, 0.98982656, 0, 1, 0, -0.98982656, 0, 0.14227903, -1.4596939, 0, -62.880287)
@@ -678,6 +2726,7 @@ semilla = 4226089438
 cantidad_picos_rocosos = 4
 dispersion_picos = 0.42
 variacion_superficie = 1.0
+suavizado_borde_monticulos = 0.75
 habilitar_mesetas_superficie = true
 generar_faldon_pasto = true
 longitud_faldon_pasto = 0.8
@@ -1279,6 +3328,7 @@ densidad_decoracion = 0.85
 incluir_cristales = false
 margen_borde = 2.0
 radio_despeje_centro = 2.4
+vista_fantasma_en_editor = true
 
 [node name="Mecanismos" type="Node3D" parent="." unique_id=262988224]
 
@@ -1321,7 +3371,7 @@ disparador_objetivo = NodePath("../../Mecanismos/BotonPresion1")
 [node name="Coleccionables" type="Node3D" parent="." unique_id=720165543]
 
 [node name="MonedaVivo1" parent="Coleccionables" unique_id=935568042 instance=ExtResource("8_moneda_vivo")]
-transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -11.472989, 1.2, 16.785141)
+transform = Transform3D(0.971203, 0, -0.23825344, 0, 1, 0, 0.23825344, 0, 0.971203, -15.228109, 2.0914743, 19.270174)
 
 [node name="MonedaVivo2" parent="Coleccionables" unique_id=148956923 instance=ExtResource("8_moneda_vivo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.632877, 2.7633646, 5.1166496)
@@ -1363,16 +3413,16 @@ transform = Transform3D(-0.999703, 0, 0.024369001, 0, 1, 0, -0.024369001, 0, -0.
 [node name="Faroles" type="Node3D" parent="Decoraciones" unique_id=1083847102]
 
 [node name="Farol1" parent="Decoraciones/Faroles" unique_id=193381668 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.7571135, 0, -0.65328336, 0, 1, 0, 0.65328336, 0, 0.7571135, -20.058046, 0.4983313, 29.039795)
+transform = Transform3D(0.7571135, 0, -0.65328336, 0, 1, 0, 0.65328336, 0, 0.7571135, -22.671192, 1.4067366, 36.08769)
 
 [node name="Farol2" parent="Decoraciones/Faroles" unique_id=535821072 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.9875479, -0.15629166, 0.017954513, 0.15544242, 0.9869665, 0.04165068, -0.024230152, -0.03834114, 0.9989709, -10.775079, 1.4144793, 28.77677)
+transform = Transform3D(0.9875479, -0.15629166, 0.017954513, 0.15544242, 0.9869665, 0.04165068, -0.024230152, -0.03834114, 0.9989709, -14.672571, 1.7300394, 39.48721)
 
 [node name="Farol3" parent="Decoraciones/Faroles" unique_id=1573612018 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.87644565, 0, -0.48150104, 0, 1, 0, 0.48150104, 0, 0.87644565, -17.74278, 1.157411, 22.483341)
+transform = Transform3D(0.87644565, 0, -0.48150104, 0, 1, 0, 0.48150104, 0, 0.87644565, -18.44375, 1.1589669, 19.918236)
 
 [node name="Farol4" parent="Decoraciones/Faroles" unique_id=467421392 instance=ExtResource("16_0m24d")]
-transform = Transform3D(0.978065, -0.09848797, -0.18354607, 0.10124779, 0.9948449, 0.00570231, 0.18203828, -0.02416086, 0.9829946, -9.695652, 1.0234628, 19.063972)
+transform = Transform3D(0.978065, -0.09848797, -0.18354607, 0.10124779, 0.9948449, 0.00570231, 0.18203828, -0.02416086, 0.9829946, -11.270386, 0.9047723, 18.293844)
 
 [node name="Farol5" parent="Decoraciones/Faroles" unique_id=967621521 instance=ExtResource("16_0m24d")]
 transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, -13.260125, 1.934897, 4.4236636)
@@ -1403,26 +3453,123 @@ script = null
 
 [node name="Arboles" type="Node3D" parent="Decoraciones" unique_id=1083847104]
 
+[node name="Arbol8" parent="Decoraciones/Arboles" unique_id=2081343474 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.9206588, 0, -0.39036825, 0, 1, 0, 0.39036825, 0, 0.9206588, -14.515365, 0.6427946, 57.672344)
+
 [node name="Arbol1" parent="Decoraciones/Arboles" unique_id=780048475 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(0.89339554, 0, 0.44927126, 0, 1, 0, -0.44927126, 0, 0.89339554, -21.5225, -0.015048742, 35.756943)
+transform = Transform3D(0.89339554, 0, 0.44927126, 0, 1, 0, -0.44927126, 0, 0.89339554, -23.06277, 0.93914866, 57.914963)
 
 [node name="Arbol2" parent="Decoraciones/Arboles" unique_id=962204028 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(-0.8206376, 0, -0.7324985, 0, 1.1, 0, 0.7324985, 0, -0.8206376, -12.432128, 0.09794569, 36.235565)
+transform = Transform3D(-0.93003786, 0, -0.58739233, 0, 1.1, 0, 0.58739233, 0, -0.93003786, -12.652807, 0.6194167, 44.897305)
 
 [node name="Arbol3" parent="Decoraciones/Arboles" unique_id=762732136 instance=ExtResource("20_l6yfi")]
-transform = Transform3D(0.94000125, 0, 0.34117126, 0, 1, 0, -0.34117126, 0, 0.94000125, -21.139338, 0.12170839, 27.691212)
+transform = Transform3D(-0.73202693, 0, 0.68127614, 0, 1.11432, 0, -0.68127614, 0, -0.73202693, -22.62487, 0.65408087, 27.691212)
 
 [node name="Arbol4" parent="Decoraciones/Arboles" unique_id=1351562283 instance=ExtResource("18_f8u8v")]
-transform = Transform3D(0.87806946, 0, 0.47853333, 0, 1, 0, -0.47853333, 0, 0.87806946, -8.78537, 1.377356, 27.561258)
+transform = Transform3D(0.87806946, 0, 0.47853333, 0, 1.0708079, 0, -0.47853333, 0, 0.87806946, -11.968374, 0.91003966, 27.561258)
 
 [node name="Arbol5" parent="Decoraciones/Arboles" unique_id=250460251 instance=ExtResource("21_l6yfi")]
-transform = Transform3D(0.90150523, 0, 0.7920155, 0, 1.1999999, 0, -0.7920155, 0, 0.90150523, -18.1684, 0.841115, 20.945896)
+transform = Transform3D(0.90150523, 0, 0.7920155, 0, 1.1999999, 0, -0.7920155, 0, 0.90150523, -20.436642, 0.55153966, 17.867022)
 
-[node name="Arbol6" parent="Decoraciones/Arboles" unique_id=2081343474 instance=ExtResource("21_eo0eg")]
-transform = Transform3D(1.054672, 0, -0.7600442, 0, 1.3, 0, 0.7600442, 0, 1.054672, -8.610309, 0.27947593, 17.7788)
+[node name="Arbol6" parent="Decoraciones/Arboles" unique_id=1302401389 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.88008654, 0, -0.9567904, 0, 1.1499053, 0, 0.9567904, 0, 0.88008654, -10.0144415, 0.51474607, 16.855066)
 
 [node name="Arbol7" parent="Decoraciones/Arboles" unique_id=1544037306 instance=ExtResource("20_l6yfi")]
 transform = Transform3D(1.1970356, 0, 0.5070562, 0, 1.3, 0, -0.5070562, 0, 1.1970356, -15.773237, 4.677419, -5.308539)
+
+[node name="Arbol9" parent="Decoraciones/Arboles" unique_id=1067009931 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(0.18542314, 0, 1.4280123, 0, 1.9425788, 0, -1.4280123, 0, 0.18542314, -8.610814, 0.3445673, 22.749685)
+
+[node name="Arbol10" parent="Decoraciones/Arboles" unique_id=1487249778 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.70761555, 0, -0.7065977, 0, 0.896504, 0, 0.7065977, 0, 0.70761555, -14.817268, 0.6427946, 51.128197)
+
+[node name="Arbol11" parent="Decoraciones/Arboles" unique_id=509546943 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(1, 0, 0, 0, 1.2696111, 0, 0, 0, 1, -11.301302, 0.7777921, 49.004547)
+
+[node name="Arbol_Otono_032" parent="Decoraciones/Arboles" unique_id=46643370 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.8776398, 0, -0.4793208, 0, 1.0703675, 0, 0.4793208, 0, 0.8776398, -25.976498, 1.1511902, 53.641922)
+
+[node name="Arbol_Otono_022" parent="Decoraciones/Arboles" unique_id=1823129783 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.80276006, 0, -0.59630215, 0, 1, 0, 0.59630215, 0, 0.80276006, -14.737606, 1.0474986, 37.628693)
+
+[node name="Arbol_Otono_012" parent="Decoraciones/Arboles" unique_id=1377549784 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.7727368, 0, 0.6347266, 0, 0.93477476, 0, -0.6347266, 0, 0.7727368, -24.238892, 0.94964755, 36.40058)
+
+[node name="Arbol_Otono_023" parent="Decoraciones/Arboles" unique_id=770830855 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(-0.15288621, 0, -0.98824376, 0, 1.1626832, 0, 0.98824376, 0, -0.15288621, -25.713406, 1.124737, 42.11352)
+
+[node name="Arbol_Otono_033" parent="Decoraciones/Arboles" unique_id=1692478952 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.1004505, 1.12121, 31.914078)
+
+[node name="Arbol_Otono_042" parent="Decoraciones/Arboles" unique_id=484427775 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.695635, 1.317667, 40.179928)
+
+[node name="Arbol_Otono_024" parent="Decoraciones/Arboles" unique_id=977992304 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.8281997, 0, -0.5604331, 0, 1, 0, 0.5604331, 0, 0.8281997, -26.626242, 0.51513124, 31.530983)
+
+[node name="Arbol_Otono_013" parent="Decoraciones/Arboles" unique_id=389384072 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.8762114, 0, -0.4819269, 0, 1, 0, 0.4819269, 0, 0.8762114, -10.54479, 0.7016332, 35.999504)
+
+[node name="Arbol_Otono_043" parent="Decoraciones/Arboles" unique_id=1431450178 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(1, 0, 0, 0, 1.3118724, 0, 0, 0, 1, -11.565621, 0.77800477, 54.804665)
+
+[node name="Arbol_Otono_014" parent="Decoraciones/Arboles" unique_id=1720749843 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.9884486, 0, -0.15155631, 0, 1, 0, 0.15155631, 0, 0.9884486, -24.343397, 0.43633503, 22.79353)
+
+[node name="Arbol_Otono_025" parent="Decoraciones/Arboles" unique_id=1593639272 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.8813786, 0, 0.47241065, 0, 1, 0, -0.47241065, 0, 0.8813786, -13.865038, 0.7496481, 24.22612)
+
+[node name="Arbol_Otono_015" parent="Decoraciones/Arboles" unique_id=288234432 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.9439471, 0, 0.33009687, 0, 1, 0, -0.33009687, 0, 0.9439471, -18.360546, 0.38556337, 13.390599)
+
+[node name="Arbol_Otono_026" parent="Decoraciones/Arboles" unique_id=1552923137 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.9481369, 0, 0.31786203, 0, 1, 0, -0.31786203, 0, 0.9481369, -27.920877, 0.72325814, 50.013092)
+
+[node name="Arbol12" parent="Decoraciones/Arboles" unique_id=1491210264 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.9206588, 0, -0.39036825, 0, 0.9603505, 0, 0.39036825, 0, 0.9206588, -23.795633, 0.96792984, 47.171757)
+
+[node name="Arbol_Otono_016" parent="Decoraciones/Arboles" unique_id=767941624 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(-0.050024047, 0, -0.998748, 0, 0.9188519, 0, 0.998748, 0, -0.050024047, -20.136784, 0.38556337, 23.858223)
+
+[node name="Arbol_Otono_044" parent="Decoraciones/Arboles" unique_id=341394121 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(1, 0, 0, 0, 1.4870092, 0, 0, 0, 1, -25.19763, 0.6203194, 60.373753)
+
+[node name="Arbol_Otono_034" parent="Decoraciones/Arboles" unique_id=582715562 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.94632304, 0, 0.32322234, 0, 1, 0, -0.32322234, 0, 0.94632304, -18.70993, 0.29608, 69.72807)
+
+[node name="Arbol_Otono_035" parent="Decoraciones/Arboles" unique_id=973629274 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(0.78595203, 0, -0.5666608, 0, 0.86334014, 0, 0.5100693, 0, 0.87315243, -24.516556, 0.3190626, 68.4512)
+
+[node name="Arbol_Otono_027" parent="Decoraciones/Arboles" unique_id=1895476320 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(0.7998977, 0, -0.6001366, 0, 1, 0, 0.6001366, 0, 0.7998977, -12.41329, 0.44085592, 60.76159)
+
+[node name="Arbol_Otono_017" parent="Decoraciones/Arboles" unique_id=1322201346 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(0.8890083, 0, -0.45789114, 0, 1.1468492, 0, 0.45789114, 0, 0.8890083, -14.63458, 0.47314912, 63.275337)
+
+[node name="Arbol_Otono_036" parent="Decoraciones/Arboles" unique_id=620453955 instance=ExtResource("21_eo0eg")]
+transform = Transform3D(-0.84873635, 0, 0.5288161, 0, 1.2199104, 0, -0.5288161, 0, -0.84873635, -23.39992, 0.29608, 64.396065)
+
+[node name="Arbol_Otono_028" parent="Decoraciones/Arboles" unique_id=1459519278 instance=ExtResource("20_l6yfi")]
+transform = Transform3D(-0.65521073, 0.009700447, -0.755401, -0.039018594, 1.1766617, 0.0447185, 0.7544377, 0.0692801, -0.6537348, -21.276554, 0.9188231, 51.727665)
+
+[node name="Arbol_Otono_018" parent="Decoraciones/Arboles" unique_id=650155628 instance=ExtResource("18_f8u8v")]
+transform = Transform3D(-0.011524588, 0, -0.9999336, 0, 1, 0, 0.9999336, 0, -0.011524588, -21.065302, 0.43633503, 42.14077)
+script = ExtResource("29_arbol_caida")
+caida_habilitada = true
+offset_deteccion_mundo = Vector3(2.8, 0.5, 2.2)
+radio_activacion = 6.0
+altura_activacion = 3.5
+direccion_caida_mundo = Vector3(1, 0, -0.05)
+angulo_caida_grados = 85.0
+duracion_caida = 1.15
+duracion_rebote = 0.45
+amplitud_rebote_grados = 4.0
+hundimiento_base_final = 0.0
+ajustar_a_terreno = true
+radio_tronco_reposo = 0.36
+
+[node name="Arbol_Otono_045" parent="Decoraciones/Arboles" unique_id=1261478131 instance=ExtResource("21_l6yfi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.776055, 1.075037, 40.92469)
 
 [node name="Fondo" type="Node3D" parent="Decoraciones" unique_id=1083847105]
 
@@ -1438,6 +3585,7 @@ escala_minima = 0.75
 escala_maxima = 2.55
 amplitud_flotacion = 1.05
 semilla = 2967901834
+vista_fantasma_en_editor = true
 
 [node name="ZonaReunionFinal" type="Node3D" parent="." unique_id=822277863]
 
@@ -1446,14 +3594,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3980384, 0, -62.513897)
 
 [node name="PastoArea" parent="." unique_id=1863511703 instance=ExtResource("17_pasto_area")]
 transform = Transform3D(0.9506353, 0, -0.31031018, 0, 1, 0, 0.31031018, 0, 0.9506353, 9.139502, 0, 1.6056328)
-material_override = SubResource("ShaderMaterial_33yto")
-custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.65424)
+material_override = SubResource("ShaderMaterial_qa25u")
+custom_aabb = AABB(-51.157482, -1.045459, -83.812645, 69.61724, 7.494117, 160.68964)
 visibility_range_end_margin = 4.0
-multimesh = SubResource("MultiMesh_vdlxj")
+multimesh = SubResource("MultiMesh_22mwp")
 activar_pincel = true
+radio_pincel = 0.5
 densidad_pincel = 100
+bajar_altura_cerca_camino = true
 archivo_datos_pasto = "res://scenes/levels/pasto_nivel_1___el_despertar_separado_datos.res"
 solo_pintar_en_objetos = Array[NodePath]([NodePath("../Islas/IslaVivo1_Inicio"), NodePath("../Islas/IslaVivo2_Desvio"), NodePath("../Islas/IslaVivo3_MonedaLateral"), NodePath("../Islas/IslaVivo4_Salto"), NodePath("../Islas/IslaVivo5_Boton"), NodePath("../Islas/IslaVivo6_Espiritual1"), NodePath("../Islas/IslaVivo7_Descanso"), NodePath("../Islas/IslaVivo8_Espiritual2"), NodePath("../Islas/IslaVivo9_Espiritual3"), NodePath("../Islas/IslaFantasma1_Inicio"), NodePath("../Islas/IslaFantasma2_Descenso1"), NodePath("../Islas/IslaFantasma3_Descenso2"), NodePath("../Islas/IslaFantasma4_Pradera"), NodePath("../Islas/IslaFantasma5_Espiritual1"), NodePath("../Islas/IslaFantasma6_Espiritual2"), NodePath("../Islas/IslaFantasma7_Interruptor1"), NodePath("../Islas/IslaFantasma8_Espiritual3"), NodePath("../Islas/IslaFantasma9_Interruptor2"), NodePath("../Islas/IslaMeta_Montana")])
 cantidad_instancias = 20000
-material_fisico = SubResource("ShaderMaterial_33yto")
-material_espiritual = SubResource("ShaderMaterial_g1pch")
+material_fisico = SubResource("ShaderMaterial_vdlxj")
+material_espiritual = SubResource("ShaderMaterial_qa25u")
