@@ -233,3 +233,122 @@ func test_forma_conica_y_cortes_isla_ancha() -> void:
 			normales_opuestas += 1
 
 	assert_eq(normales_opuestas, 0, "La isla ancha no debe tener normales invertidas")
+
+
+func test_salud_monticulos_suaves() -> void:
+	var configs = [
+		{"ancho": 14.0, "largo": 14.0, "suavizado_borde": 0.75},
+		{"ancho": 12.0, "largo": 34.0, "suavizado_borde": 0.0}
+	]
+
+	for cfg in configs:
+		var isla_plana = track(IslaFlotante.new()) as IslaFlotante
+		isla_plana.preset = IslaFlotante.PresetTamano.PERSONALIZADA
+		isla_plana.ancho = cfg["ancho"]
+		isla_plana.largo = cfg["largo"]
+		isla_plana.profundidad_roca = 8.0
+		isla_plana.variacion_superficie = 0.0
+		isla_plana.habilitar_monticulos = false
+		isla_plana.generar_rocas_satelite = false
+		isla_plana.generar_pasto = false
+		isla_plana.semilla = 13579
+		isla_plana.regenerar()
+
+		var isla = track(IslaFlotante.new()) as IslaFlotante
+		isla.preset = IslaFlotante.PresetTamano.PERSONALIZADA
+		isla.ancho = cfg["ancho"]
+		isla.largo = cfg["largo"]
+		isla.profundidad_roca = 8.0
+		isla.variacion_superficie = 0.0
+		isla.habilitar_monticulos = true
+		isla.altura_monticulos = 1.5
+		isla.escala_monticulos = 1.0
+		isla.irregularidad_monticulos = 0.5
+		isla.suavizado_borde_monticulos = cfg["suavizado_borde"]
+		isla.generar_rocas_satelite = false
+		isla.generar_pasto = false
+		isla.semilla = 13579
+		isla.regenerar()
+
+		var mesh_inst = isla.get_node_or_null("MeshInstance3D") as MeshInstance3D
+		assert_ne(mesh_inst, null, "La isla con montículos debe instanciar MeshInstance3D")
+		var mesh = mesh_inst.mesh
+		assert_ne(mesh, null, "La malla con montículos no debe ser nula")
+
+		var arr = mesh.surface_get_arrays(0)
+		var verts = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var norms = arr[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var indices = arr[Mesh.ARRAY_INDEX] as PackedInt32Array
+
+		var sup_min_y := INF
+		var sup_max_y := -INF
+		for v in verts:
+			assert_true(v.is_finite(), "Todos los vértices con montículos deben ser finitos")
+			if v.y >= -0.5:
+				sup_min_y = minf(sup_min_y, v.y)
+				sup_max_y = maxf(sup_max_y, v.y)
+
+		assert_true((sup_max_y - sup_min_y) > 0.35, "La superficie con montículos debe tener elevación natural (>0.35m)")
+
+		# Verificar diferencia respecto a isla plana
+		var dif_max := 0.0
+		for sx in [-4.0, -1.5, 0.0, 2.0, 4.5]:
+			for sz in [-4.0, -1.5, 0.0, 2.0, 4.5]:
+				var pos := Vector2(sx, sz)
+				dif_max = maxf(dif_max, absf(isla.calcular_altura_en(pos) - isla_plana.calcular_altura_en(pos)))
+		assert_true(dif_max > 0.25, "Las alturas con montículos deben diferir de la superficie plana")
+
+		var normales_opuestas := 0
+		var num_tris := indices.size() / 3
+		for t in range(num_tris):
+			var v0 = verts[indices[t * 3]]
+			var v1 = verts[indices[t * 3 + 1]]
+			var v2 = verts[indices[t * 3 + 2]]
+			var n_avg = (norms[indices[t * 3]] + norms[indices[t * 3 + 1]] + norms[indices[t * 3 + 2]]).normalized()
+			var geo_n = (v2 - v0).cross(v1 - v0).normalized()
+			if geo_n.dot(n_avg) < 0.0:
+				normales_opuestas += 1
+
+		assert_eq(normales_opuestas, 0, "La isla con montículos no debe tener normales invertidas")
+
+	# Verificar determinismo con semilla
+	var isla_misma_semilla = track(IslaFlotante.new()) as IslaFlotante
+	isla_misma_semilla.preset = IslaFlotante.PresetTamano.PERSONALIZADA
+	isla_misma_semilla.ancho = 14.0
+	isla_misma_semilla.largo = 14.0
+	isla_misma_semilla.variacion_superficie = 0.0
+	isla_misma_semilla.habilitar_monticulos = true
+	isla_misma_semilla.altura_monticulos = 1.5
+	isla_misma_semilla.semilla = 13579
+	isla_misma_semilla.regenerar()
+
+	var isla_otra_semilla = track(IslaFlotante.new()) as IslaFlotante
+	isla_otra_semilla.preset = IslaFlotante.PresetTamano.PERSONALIZADA
+	isla_otra_semilla.ancho = 14.0
+	isla_otra_semilla.largo = 14.0
+	isla_otra_semilla.variacion_superficie = 0.0
+	isla_otra_semilla.habilitar_monticulos = true
+	isla_otra_semilla.altura_monticulos = 1.5
+	isla_otra_semilla.semilla = 99991
+	isla_otra_semilla.regenerar()
+
+	var isla_ref = track(IslaFlotante.new()) as IslaFlotante
+	isla_ref.preset = IslaFlotante.PresetTamano.PERSONALIZADA
+	isla_ref.ancho = 14.0
+	isla_ref.largo = 14.0
+	isla_ref.variacion_superficie = 0.0
+	isla_ref.habilitar_monticulos = true
+	isla_ref.altura_monticulos = 1.5
+	isla_ref.semilla = 13579
+	isla_ref.regenerar()
+
+	var dif_misma := 0.0
+	var dif_otra := 0.0
+	for sx in [-3.0, 0.0, 3.0]:
+		for sz in [-3.0, 0.0, 3.0]:
+			var p := Vector2(sx, sz)
+			dif_misma = maxf(dif_misma, absf(isla_ref.calcular_altura_en(p) - isla_misma_semilla.calcular_altura_en(p)))
+			dif_otra = maxf(dif_otra, absf(isla_ref.calcular_altura_en(p) - isla_otra_semilla.calcular_altura_en(p)))
+
+	assert_true(dif_misma < 0.0001, "Misma semilla debe producir exactamente las mismas alturas de montículos")
+	assert_true(dif_otra > 0.05, "Distinta semilla debe producir montículos diferentes")

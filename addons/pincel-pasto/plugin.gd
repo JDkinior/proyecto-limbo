@@ -77,6 +77,10 @@ var _spin_margen_borde: SpinBox = null
 var _chk_evitar_obstaculos: CheckBox = null
 var _spin_radio_obs: SpinBox = null
 var _chk_vista_movil: CheckBox = null
+var _chk_bajar_altura_camino: CheckBox = null
+var _spin_margen_camino: SpinBox = null
+var _spin_altura_min_camino: SpinBox = null
+var _btn_aplicar_altura_camino: Button = null
 
 # Gestor de plataformas
 var _popup_plataformas: PopupPanel = null
@@ -1227,6 +1231,49 @@ func _crear_popup_ajustes() -> void:
 	_chk_vista_movil.toggled.connect(_on_vista_movil_toggled)
 	vbox.add_child(_chk_vista_movil)
 
+	var sep_camino = HSeparator.new()
+	vbox.add_child(sep_camino)
+
+	_chk_bajar_altura_camino = CheckBox.new()
+	_chk_bajar_altura_camino.text = "🛤️ Reducir altura cerca de caminos"
+	_chk_bajar_altura_camino.tooltip_text = "Hace el pasto progresivamente más bajo conforme se acerca al borde de un camino pintado."
+	_chk_bajar_altura_camino.toggled.connect(_on_bajar_altura_camino_toggled)
+	vbox.add_child(_chk_bajar_altura_camino)
+
+	var hbox_camino = HBoxContainer.new()
+	var lbl_marg_cam = Label.new()
+	lbl_marg_cam.text = "Margen:"
+	hbox_camino.add_child(lbl_marg_cam)
+	_spin_margen_camino = SpinBox.new()
+	_spin_margen_camino.min_value = 0.2
+	_spin_margen_camino.max_value = 5.0
+	_spin_margen_camino.step = 0.1
+	_spin_margen_camino.value = 1.2
+	_spin_margen_camino.suffix = " m"
+	_spin_margen_camino.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spin_margen_camino.value_changed.connect(_on_margen_camino_changed)
+	hbox_camino.add_child(_spin_margen_camino)
+
+	var lbl_min_cam = Label.new()
+	lbl_min_cam.text = "Alt. mín:"
+	hbox_camino.add_child(lbl_min_cam)
+	_spin_altura_min_camino = SpinBox.new()
+	_spin_altura_min_camino.min_value = 10
+	_spin_altura_min_camino.max_value = 90
+	_spin_altura_min_camino.step = 5
+	_spin_altura_min_camino.value = 25
+	_spin_altura_min_camino.suffix = "%"
+	_spin_altura_min_camino.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spin_altura_min_camino.value_changed.connect(_on_altura_min_camino_changed)
+	hbox_camino.add_child(_spin_altura_min_camino)
+	vbox.add_child(hbox_camino)
+
+	_btn_aplicar_altura_camino = Button.new()
+	_btn_aplicar_altura_camino.text = "✂️ Aplicar degradado a pasto existente"
+	_btn_aplicar_altura_camino.tooltip_text = "Ajusta la altura del pasto ya pintado según su distancia al borde de los caminos (Ctrl+Z para deshacer)."
+	_btn_aplicar_altura_camino.pressed.connect(_on_aplicar_altura_camino_pressed)
+	vbox.add_child(_btn_aplicar_altura_camino)
+
 	# --- Gestión de Presets ---
 	var hbox_presets = HBoxContainer.new()
 	_btn_guardar_pincel = Button.new()
@@ -1296,7 +1343,7 @@ func _on_ajustes_pressed() -> void:
 		return
 	var rect = _btn_ajustes.get_global_rect()
 	var pos = Vector2i(int(rect.position.x), int(rect.position.y + rect.size.y + 4))
-	_popup_ajustes.popup(Rect2i(pos, Vector2i(320, 420)))
+	_popup_ajustes.popup(Rect2i(pos, Vector2i(320, 500)))
 
 func _actualizar_texto_boton_ajustes() -> void:
 	if not is_instance_valid(_btn_ajustes):
@@ -1347,6 +1394,12 @@ func _sincronizar_toolbar_con_nodo() -> void:
 			_spin_margen_obs_plat.set_value_no_signal(_radio_obstaculos_plat)
 	if "simular_modo_movil_en_editor" in _nodo_pasto and is_instance_valid(_chk_vista_movil):
 		_chk_vista_movil.set_pressed_no_signal(_nodo_pasto.simular_modo_movil_en_editor)
+	if "bajar_altura_cerca_camino" in _nodo_pasto and is_instance_valid(_chk_bajar_altura_camino):
+		_chk_bajar_altura_camino.set_pressed_no_signal(_nodo_pasto.bajar_altura_cerca_camino)
+	if "margen_altura_camino" in _nodo_pasto and is_instance_valid(_spin_margen_camino):
+		_spin_margen_camino.set_value_no_signal(_nodo_pasto.margen_altura_camino)
+	if "altura_minima_camino" in _nodo_pasto and is_instance_valid(_spin_altura_min_camino):
+		_spin_altura_min_camino.set_value_no_signal(round(_nodo_pasto.altura_minima_camino * 100.0))
 	_actualizar_texto_boton_ajustes()
 	_actualizar_budget_ui()
 	_actualizar_color_cursor()
@@ -1377,6 +1430,57 @@ func _on_vista_movil_toggled(activo: bool) -> void:
 	if is_instance_valid(_nodo_pasto) and "simular_modo_movil_en_editor" in _nodo_pasto:
 		_nodo_pasto.simular_modo_movil_en_editor = activo
 	_actualizar_budget_ui()
+
+func _aplicar_degradado_altura_con_undo(nombre_accion: String = "Ajustar altura de pasto en caminos") -> void:
+	if not is_instance_valid(_nodo_pasto) or not _nodo_pasto.has_method("aplicar_degradado_altura_caminos"):
+		return
+	var archivo_actual = _nodo_pasto.archivo_datos_pasto if "archivo_datos_pasto" in _nodo_pasto else ""
+	var id_undo: int = -1
+	if _nodo_pasto.has_method("guardar_snapshot_actual"):
+		id_undo = _nodo_pasto.guardar_snapshot_actual()
+
+	var actualizadas: int = _nodo_pasto.aplicar_degradado_altura_caminos()
+	if actualizadas > 0:
+		var ur = get_undo_redo()
+		if ur != null and id_undo != -1 and _nodo_pasto.has_method("guardar_snapshot_actual") and _nodo_pasto.has_method("restaurar_snapshot_undo"):
+			var id_do: int = _nodo_pasto.guardar_snapshot_actual()
+			ur.create_action(nombre_accion)
+			ur.add_do_method(_nodo_pasto, "restaurar_snapshot_undo", id_do, archivo_actual)
+			ur.add_undo_method(_nodo_pasto, "restaurar_snapshot_undo", id_undo, archivo_actual)
+			ur.commit_action(false)
+		print("[PincelPasto] Altura ajustada en ", actualizadas, " briznas cerca de caminos.")
+
+func _on_bajar_altura_camino_toggled(activo: bool) -> void:
+	if is_instance_valid(_nodo_pasto) and "bajar_altura_cerca_camino" in _nodo_pasto:
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = true
+		_nodo_pasto.bajar_altura_cerca_camino = activo
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = false
+		_aplicar_degradado_altura_con_undo("Alternar altura de pasto en caminos")
+
+func _on_margen_camino_changed(val: float) -> void:
+	if is_instance_valid(_nodo_pasto) and "margen_altura_camino" in _nodo_pasto:
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = true
+		_nodo_pasto.margen_altura_camino = float(val)
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = false
+		if "bajar_altura_cerca_camino" in _nodo_pasto and _nodo_pasto.bajar_altura_cerca_camino:
+			_aplicar_degradado_altura_con_undo("Ajustar margen de pasto en caminos")
+
+func _on_altura_min_camino_changed(val: float) -> void:
+	if is_instance_valid(_nodo_pasto) and "altura_minima_camino" in _nodo_pasto:
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = true
+		_nodo_pasto.altura_minima_camino = clampf(float(val) / 100.0, 0.1, 0.9)
+		if "_suprimir_auto_degradado_camino" in _nodo_pasto:
+			_nodo_pasto._suprimir_auto_degradado_camino = false
+		if "bajar_altura_cerca_camino" in _nodo_pasto and _nodo_pasto.bajar_altura_cerca_camino:
+			_aplicar_degradado_altura_con_undo("Ajustar altura mínima de pasto en caminos")
+
+func _on_aplicar_altura_camino_pressed() -> void:
+	_aplicar_degradado_altura_con_undo("Aplicar degradado de altura en caminos")
 
 func _on_plataformas_pressed() -> void:
 	if not is_instance_valid(_popup_plataformas):

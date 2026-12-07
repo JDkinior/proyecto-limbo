@@ -50,6 +50,33 @@ const RecursoDatosPasto = preload("res://scripts/entorno/vegetacion/recurso_dato
 ## Si se establece en 0.0, se calcula automáticamente según la densidad del pincel.
 @export_range(0.0, 1.5, 0.01) var distancia_minima_repintar: float = 0.0
 
+var _suprimir_auto_degradado_camino: bool = false
+
+## Reduce progresivamente la altura del pasto conforme se acerca al borde de un camino pintado.
+@export var bajar_altura_cerca_camino: bool = false:
+	set(valor):
+		if bajar_altura_cerca_camino == valor:
+			return
+		bajar_altura_cerca_camino = valor
+		if not _suprimir_auto_degradado_camino and Engine.is_editor_hint() and is_inside_tree() and is_node_ready():
+			aplicar_degradado_altura_caminos()
+## Distancia exterior (en metros) desde el borde del camino donde el pasto pasa de bajo a altura normal.
+@export_range(0.2, 5.0, 0.1) var margen_altura_camino: float = 1.2:
+	set(valor):
+		if is_equal_approx(margen_altura_camino, valor):
+			return
+		margen_altura_camino = valor
+		if not _suprimir_auto_degradado_camino and bajar_altura_cerca_camino and Engine.is_editor_hint() and is_inside_tree() and is_node_ready():
+			aplicar_degradado_altura_caminos()
+## Factor de altura mínima (0.1 a 0.9) justo en el borde / interior del camino.
+@export_range(0.1, 0.9, 0.05) var altura_minima_camino: float = 0.25:
+	set(valor):
+		if is_equal_approx(altura_minima_camino, valor):
+			return
+		altura_minima_camino = valor
+		if not _suprimir_auto_degradado_camino and bajar_altura_cerca_camino and Engine.is_editor_hint() and is_inside_tree() and is_node_ready():
+			aplicar_degradado_altura_caminos()
+
 @export_group("Datos de Pasto Pintado (Binario)")
 ## Ruta al archivo binario (.res) que almacena las instancias pintadas.
 ## Almacenar las instancias en un archivo .res externo evita inflar la escena .tscn
@@ -771,6 +798,12 @@ func _obtener_info_superficie_en(pos_mundo: Vector3, normal_defecto: Vector3) ->
 
 
 ## Agrega un conjunto de briznas con posiciones y normales ya verificadas en superficie
+func _calcular_factor_altura_camino_en(isla: Node, pos_mundo: Vector3) -> float:
+	if not bajar_altura_cerca_camino or not is_instance_valid(isla) or not isla.has_method("calcular_factor_altura_cerca_camino"):
+		return 1.0
+	return float(isla.calcular_factor_altura_cerca_camino(pos_mundo, margen_altura_camino, altura_minima_camino))
+
+
 func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mundo: Array[Vector3], plataforma_ids_nuevas: PackedInt32Array = PackedInt32Array()) -> void:
 	if modo_distribucion != 0:
 		modo_distribucion = 0
@@ -816,7 +849,9 @@ func agregar_instancias_pintadas(posiciones_mundo: Array[Vector3], normales_mund
 
 		var rot_y = rng.randf_range(0.0, TAU)
 		var factor_esc = rng.randf_range(esc_range.x, esc_range.y)
-		var escala = Vector3(factor_esc, factor_esc, factor_esc)
+		var factor_alt = _calcular_factor_altura_camino_en(info_sup.isla, pos_m)
+		var factor_xz = lerpf(1.0, factor_alt, 0.45)
+		var escala = Vector3(factor_esc * factor_xz, factor_esc * factor_alt, factor_esc * factor_xz)
 
 		var t = Transform3D()
 		if alinear_con_superficie and abs(local_norm.dot(Vector3.UP)) < 0.999:
@@ -1100,7 +1135,9 @@ func pintar_en_posicion(pos_mundo: Vector3, normal_mundo: Vector3) -> void:
 
 		var rot_y = rng.randf_range(0.0, TAU)
 		var factor_esc = rng.randf_range(esc_range.x, esc_range.y)
-		var escala = Vector3(factor_esc, factor_esc, factor_esc)
+		var factor_alt = _calcular_factor_altura_camino_en(info_sup.isla, pos_m)
+		var factor_xz = lerpf(1.0, factor_alt, 0.45)
+		var escala = Vector3(factor_esc * factor_xz, factor_esc * factor_alt, factor_esc * factor_xz)
 
 		var t = Transform3D()
 		if alinear_con_superficie and abs(local_normal.dot(Vector3.UP)) < 0.999:
@@ -3219,7 +3256,8 @@ func rellenar_plataforma(nodo_plataforma: Node, config: Dictionary = {}) -> int:
 				var pos_mundo: Vector3 = xf_isla * Vector3(lx, float(info.get("altura", 0.0)), lz)
 				if evitar_obs and not obstaculos.is_empty() and _punto_en_obstaculo(pos_mundo, obstaculos, margen_obs):
 					continue
-				var t_brizna: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_mundo, norm_mundo, rng, esc_min, esc_max, rad_max_pend)
+				var f_alt: float = _calcular_factor_altura_camino_en(nodo_plataforma, pos_mundo)
+				var t_brizna: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_mundo, norm_mundo, rng, esc_min, esc_max, rad_max_pend, f_alt)
 				nuevas.append(t_brizna)
 	elif is_inside_tree() and get_world_3d() != null:
 		var aabb_g: AABB = _calcular_aabb_global_plataforma(nodo_plataforma)
@@ -3250,7 +3288,8 @@ func rellenar_plataforma(nodo_plataforma: Node, config: Dictionary = {}) -> int:
 				var pos_m: Vector3 = hit.position
 				if evitar_obs and not obstaculos.is_empty() and _punto_en_obstaculo(pos_m, obstaculos, margen_obs):
 					continue
-				var t_g: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_m, norm_m, rng, esc_min, esc_max, rad_max_pend)
+				var f_alt_g: float = _calcular_factor_altura_camino_en(nodo_plataforma, pos_m)
+				var t_g: Transform3D = _crear_transform_brizna(inv_xf_pasto, inv_basis, pos_m, norm_m, rng, esc_min, esc_max, rad_max_pend, f_alt_g)
 				nuevas.append(t_g)
 
 	if not nuevas.is_empty():
@@ -3262,7 +3301,7 @@ func rellenar_plataforma(nodo_plataforma: Node, config: Dictionary = {}) -> int:
 
 	return nuevas.size()
 
-func _crear_transform_brizna(inv_xf_pasto: Transform3D, inv_basis: Basis, pos_mundo: Vector3, norm_mundo: Vector3, rng: RandomNumberGenerator, esc_min: float, esc_max: float, rad_max_pend: float) -> Transform3D:
+func _crear_transform_brizna(inv_xf_pasto: Transform3D, inv_basis: Basis, pos_mundo: Vector3, norm_mundo: Vector3, rng: RandomNumberGenerator, esc_min: float, esc_max: float, rad_max_pend: float, factor_altura_y: float = 1.0) -> Transform3D:
 	var local_pos: Vector3 = inv_xf_pasto * pos_mundo
 	var local_norm: Vector3 = (inv_basis * norm_mundo).normalized() if alinear_con_superficie else Vector3.UP
 	var rot_y: float = rng.randf_range(0.0, TAU)
@@ -3275,7 +3314,8 @@ func _crear_transform_brizna(inv_xf_pasto: Transform3D, inv_basis: Basis, pos_mu
 		if eje_rot.length_squared() > 0.001:
 			t = t.rotated(eje_rot, angulo_rot)
 	t = t.rotated_local(Vector3.UP, rot_y)
-	t = t.scaled_local(Vector3(factor_esc, factor_esc, factor_esc))
+	var factor_xz: float = lerpf(1.0, factor_altura_y, 0.45)
+	t = t.scaled_local(Vector3(factor_esc * factor_xz, factor_esc * factor_altura_y, factor_esc * factor_xz))
 	t.origin = local_pos - local_norm * enterramiento_raiz
 	return t
 
@@ -3297,6 +3337,62 @@ func reconstruir_todas_las_plataformas(overrides: Dictionary = {}) -> int:
 		if configuracion_plataformas.has(ruta) and not es_plataforma_bloqueada(ruta):
 			total_gen += reconstruir_plataforma(plat, overrides)
 	return total_gen
+
+
+## Aplica o restaura el degradado de altura del pasto cerca de caminos pintados sobre las briznas existentes.
+func aplicar_degradado_altura_caminos() -> int:
+	_asegurar_datos_editables()
+	if datos_pasto_pintado.is_empty():
+		return 0
+
+	_indices_por_isla.clear()
+	var islas: Array[Node] = _obtener_islas_escena()
+	if islas.is_empty():
+		return 0
+
+	var actualizadas: int = 0
+	var xf_global: Transform3D = global_transform
+	for isla in islas:
+		if not is_instance_valid(isla) or not isla.has_method("calcular_factor_altura_cerca_camino"):
+			continue
+		var indices: Array = _obtener_indices_de_isla(isla)
+		if indices.is_empty():
+			continue
+
+		var uso_fast: bool = false
+		if bajar_altura_cerca_camino and isla.has_method("_compilar_trazos_camino_rapidos"):
+			isla._compilar_trazos_camino_rapidos()
+			uso_fast = true
+
+		for idx in indices:
+			var t: Transform3D = datos_pasto_pintado[idx]
+			var current_x: float = t.basis.x.length()
+			var current_y: float = t.basis.y.length()
+			var current_z: float = t.basis.z.length()
+			if current_x <= 0.0001 or current_y <= 0.0001 or current_z <= 0.0001:
+				continue
+			var base_scale: float = maxf((current_x - 0.45 * current_y) / 0.55, 0.05)
+			var factor_alt: float = 1.0
+			if bajar_altura_cerca_camino:
+				var pos_mundo: Vector3 = xf_global * t.origin
+				factor_alt = float(isla.calcular_factor_altura_cerca_camino(pos_mundo, margen_altura_camino, altura_minima_camino))
+			var target_y: float = base_scale * factor_alt
+			var target_xz: float = base_scale * lerpf(1.0, factor_alt, 0.45)
+			if absf(current_y - target_y) > 0.001 or absf(current_x - target_xz) > 0.001:
+				t.basis.x = t.basis.x.normalized() * target_xz
+				t.basis.y = t.basis.y.normalized() * target_y
+				t.basis.z = t.basis.z.normalized() * target_xz
+				datos_pasto_pintado[idx] = t
+				actualizadas += 1
+
+		if uso_fast and "_cam_fast_activo" in isla:
+			isla._cam_fast_activo = false
+
+	if actualizadas > 0:
+		_datos_modificados = true
+		_actualizar_multimesh_pintado()
+
+	return actualizadas
 
 func ralear_en_posicion(pos_mundo: Vector3, radio: float, intensidad: float = 0.35) -> int:
 	if modo_distribucion != 0:

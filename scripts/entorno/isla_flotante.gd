@@ -378,6 +378,37 @@ var radio_maximo_vuelo: float:
 		variacion_superficie = clampf(valor, 0.0, 1.0)
 		_marcar_cambio_manual()
 
+@export_subgroup("Montículos y Relieve Suave")
+## Activa la generación procedural de montículos y lomas suaves naturales sobre la superficie.
+@export var habilitar_monticulos: bool = false:
+	set(valor):
+		habilitar_monticulos = valor
+		_marcar_cambio_manual()
+
+## Altura máxima de los montículos naturales sobre la superficie base (metros).
+@export_range(0.2, 6.0, 0.05, "or_greater") var altura_monticulos: float = 1.35:
+	set(valor):
+		altura_monticulos = maxf(valor, 0.05)
+		_marcar_cambio_manual()
+
+## Escala horizontal de las lomas y montículos (mayor = montículos más amplios y espaciados).
+@export_range(0.3, 3.0, 0.05) var escala_monticulos: float = 1.0:
+	set(valor):
+		escala_monticulos = clampf(valor, 0.2, 5.0)
+		_marcar_cambio_manual()
+
+## Nivel de variación e irregularidad orgánica entre alturas y formas de los montículos.
+@export_range(0.0, 1.0, 0.05) var irregularidad_monticulos: float = 0.45:
+	set(valor):
+		irregularidad_monticulos = clampf(valor, 0.0, 1.0)
+		_marcar_cambio_manual()
+
+## Atenuación de los montículos cerca del borde para mantener un acantilado perimetral limpio.
+@export_range(0.0, 1.0, 0.05) var suavizado_borde_monticulos: float = 0.55:
+	set(valor):
+		suavizado_borde_monticulos = clampf(valor, 0.0, 1.0)
+		_marcar_cambio_manual()
+
 @export_subgroup("Mesetas y Niveles de Superficie")
 ## Activa la división de la superficie en múltiples niveles y mesetas transitables estilizadas.
 @export var habilitar_mesetas_superficie: bool = false:
@@ -745,6 +776,26 @@ var _cam_inv_r2: PackedFloat32Array = PackedFloat32Array()
 var _cam_fuerza: PackedFloat32Array = PackedFloat32Array()
 var _cam_tipo: PackedInt32Array = PackedInt32Array()
 var _cam_borrar: PackedByteArray = PackedByteArray()
+
+# Caché rápida de pintura de caminos (actualización incremental de UV/UV2 sin reconstruir geometría)
+var _paint_cache_mesh: ArrayMesh = null
+var _paint_surface_arrays: Array = []
+var _paint_surface_material: Material = null
+var _paint_uv: PackedVector2Array = PackedVector2Array()
+var _paint_uv2: PackedVector2Array = PackedVector2Array()
+var _paint_sup_indices: PackedInt32Array = PackedInt32Array()
+var _paint_sup_x: PackedFloat32Array = PackedFloat32Array()
+var _paint_sup_z: PackedFloat32Array = PackedFloat32Array()
+var _paint_uv_pendiente: bool = false
+var _paint_recalculo_completo: bool = false
+var _paint_trazos_pendientes: Array[Dictionary] = []
+
+# Caché interna de cúpulas procedurales para montículos suaves
+var _monticulos_cache_clave: Array = []
+var _monticulos_pos: PackedVector2Array = PackedVector2Array()
+var _monticulos_rad: PackedVector2Array = PackedVector2Array()
+var _monticulos_rot_cs: PackedVector2Array = PackedVector2Array()
+var _monticulos_alt: PackedFloat32Array = PackedFloat32Array()
 
 # Preload de materiales y decoración por defecto
 const MAT_HIERBA_DEFAULT = preload("res://assets/materiales/entorno/m_isla_hierba.tres")
@@ -1169,6 +1220,7 @@ func _aplicar_preset(tipo: PresetTamano) -> void:
 
 ## Reconstruye completamente la geometría, colisiones y decoración de la isla.
 func regenerar() -> void:
+	_invalidar_cache_pintura_malla()
 	_borde_uv_actualizado_v2 = true
 	_ultimo_estado_fantasma_mat = -1
 	_asegurar_nodos_hijos()
@@ -1286,12 +1338,14 @@ func regenerar() -> void:
 	# ==========================================================================
 	# SUPERFICIE SUPERIOR (Terreno Transitable: Pasto o Roca según generar_pasto)
 	# ==========================================================================
-	var tiene_relieve: bool = habilitar_montanas or not deformaciones_escultura.is_empty() or habilitar_mesetas_superficie
+	var tiene_relieve: bool = habilitar_montanas or not deformaciones_escultura.is_empty() or habilitar_mesetas_superficie or habilitar_monticulos
 	var num_anillos_sup: int = anillos_superficie
 	var sub_ang: int = 1
 	if tiene_relieve:
 		if habilitar_montanas:
 			num_anillos_sup = maxi(anillos_superficie, clampi(int(ceilf(maxf(ancho, largo) * 0.5 / 0.85)), 24, 36))
+		elif habilitar_monticulos:
+			num_anillos_sup = maxi(anillos_superficie, clampi(int(ceilf(maxf(ancho, largo) * 0.5 / 1.15)), 18, 32))
 		else:
 			num_anillos_sup = maxi(anillos_superficie, 20)
 		var perim_aprox: float = PI * (ancho + largo) * 0.5
@@ -2772,22 +2826,117 @@ func _calcular_altura_superficie_interna(pos_xz: Vector2) -> float:
 		var mask_borde: float = lerpf(0.30, 1.0, _calcular_mascara_borde_isla(pos_xz))
 		y += (n_suave + n_detalle) * (variacion_superficie * 0.65 * mask_borde)
 
-	# 2. Mesetas y Terrazas de Superficie
+	# 2. Montículos y Relieve Suave
 	var h_relieve = 0.0
+	if habilitar_monticulos:
+		h_relieve += _evaluar_monticulos_superficie(pos_xz)
+
+	# 3. Mesetas y Terrazas de Superficie
 	if habilitar_mesetas_superficie:
 		h_relieve += _evaluar_mesetas_superficie(pos_xz)
 
-	# 3. Montañas y Relieve Procedural
+	# 4. Montañas y Relieve Procedural
 	if habilitar_montanas:
 		h_relieve += _evaluar_relieve_procedural(pos_xz)
 
 	y += h_relieve
 
-	# 4. Deformaciones manuales esculpidas con pincel
+	# 5. Deformaciones manuales esculpidas con pincel
 	if not deformaciones_escultura.is_empty():
 		y += _evaluar_deformaciones_escultura(pos_xz, h_relieve)
 
 	return y
+
+
+## Genera y cachea cúpulas elípticas suaves distribuidas con Mitchell's Best-Candidate (blue noise)
+func _asegurar_cache_monticulos() -> void:
+	var clave := [semilla, ancho, largo, altura_monticulos, escala_monticulos, irregularidad_monticulos]
+	if _monticulos_cache_clave == clave and _monticulos_pos.size() > 0:
+		return
+
+	_monticulos_cache_clave = clave
+	_monticulos_pos.clear()
+	_monticulos_rad.clear()
+	_monticulos_rot_cs.clear()
+	_monticulos_alt.clear()
+
+	var rx: float = ancho * 0.5
+	var rz: float = largo * 0.5
+	var dim_min: float = minf(ancho, largo)
+	var area_elipse: float = PI * rx * rz
+	var radio_base: float = clampf(dim_min * 0.36, 2.8, 9.0) * maxf(escala_monticulos, 0.3)
+	var area_domo: float = PI * radio_base * radio_base
+	var cantidad: int = clampi(int(roundf((area_elipse / maxf(area_domo, 1.0)) * 1.55)), 3, 18)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semilla + 619
+
+	for i in range(cantidad):
+		var mejor_pos := Vector2.ZERO
+		var mejor_dist_sq: float = -1.0
+		var num_candidatos: int = 1 if i == 0 else 16
+
+		for _c in range(num_candidatos):
+			var u: float = sqrt(rng.randf()) * 0.78
+			var ang: float = rng.randf() * TAU
+			var cand := Vector2(cos(ang) * rx * u, sin(ang) * rz * u)
+
+			if i == 0:
+				mejor_pos = cand
+				break
+
+			var min_d2: float = INF
+			for j in range(_monticulos_pos.size()):
+				var d2: float = cand.distance_squared_to(_monticulos_pos[j])
+				if d2 < min_d2:
+					min_d2 = d2
+
+			if min_d2 > mejor_dist_sq:
+				mejor_dist_sq = min_d2
+				mejor_pos = cand
+
+		var factor_r: float = rng.randf_range(0.80, 1.25)
+		var elong: float = rng.randf_range(1.0, 1.0 + 0.45 * irregularidad_monticulos)
+		var rad_a: float = radio_base * factor_r * elong
+		var rad_b: float = radio_base * factor_r / sqrt(elong)
+		var rot: float = rng.randf() * TAU
+
+		var h_base: float = rng.randf_range(0.72, 1.02) if i < maxi(2, cantidad / 2) else rng.randf_range(0.36, 0.72)
+		var h_final: float = lerpf(0.85, h_base, clampf(0.35 + irregularidad_monticulos * 0.65, 0.0, 1.0)) * altura_monticulos
+
+		_monticulos_pos.append(mejor_pos)
+		_monticulos_rad.append(Vector2(rad_a, rad_b))
+		_monticulos_rot_cs.append(Vector2(cos(rot), sin(rot)))
+		_monticulos_alt.append(h_final)
+
+
+## Evalúa montículos suaves tipo cúpula (perfil CUPULA_SUAVE (1-t²)²) fusionados con _smooth_max
+func _evaluar_monticulos_superficie(pos_xz: Vector2) -> float:
+	_asegurar_cache_monticulos()
+
+	var h_total: float = 0.0
+	var k_blend: float = maxf(altura_monticulos * 0.35, 0.12)
+	var n_monticulos: int = _monticulos_pos.size()
+
+	for i in range(n_monticulos):
+		var d: Vector2 = pos_xz - _monticulos_pos[i]
+		var cs: Vector2 = _monticulos_rot_cs[i]
+		var rad: Vector2 = _monticulos_rad[i]
+		var lx: float = (d.x * cs.x + d.y * cs.y) / rad.x
+		var lz: float = (-d.x * cs.y + d.y * cs.x) / rad.y
+		var t2: float = lx * lx + lz * lz
+		if t2 >= 1.0:
+			continue
+
+		var w: float = 1.0 - t2
+		var dome_h: float = _monticulos_alt[i] * (w * w)
+		if h_total <= 0.0001:
+			h_total = dome_h
+		else:
+			h_total = _smooth_max(h_total, dome_h, k_blend)
+
+	var mask_borde: float = lerpf(1.0 - suavizado_borde_monticulos, 1.0, _calcular_mascara_borde_isla(pos_xz))
+	return h_total * mask_borde
 
 
 ## Evalúa la elevación escalonada según el estilo de meseta configurado
@@ -2967,6 +3116,7 @@ func _construir_firma_geometria_bytes() -> PackedByteArray:
 		irregularidad_contorno, segmentos_perimetro, anillos_roca, anillos_superficie, intensidad_variacion, semilla,
 		cantidad_picos_rocosos, dispersion_picos, facetado_triangular_irregular, suavizado_automatico_roca, angulo_suavizado_roca, intensidad_suavizado_roca,
 		generar_pasto, pasto_distancia, altura_superficie, variacion_superficie,
+		habilitar_monticulos, altura_monticulos, escala_monticulos, irregularidad_monticulos, suavizado_borde_monticulos,
 		habilitar_mesetas_superficie, estilo_mesetas_superficie, cantidad_niveles_meseta, altura_desnivel_mesetas, nitidez_escalon_mesetas, angulo_mesetas, escala_mesetas,
 		generar_faldon_pasto, longitud_faldon_pasto, vuelo_faldon_pasto,
 		habilitar_montanas, estilo_montana, altura_montana, radio_montana, posicion_montana, cantidad_picos_montana, escalonamiento_terrazas, niveles_terraza, rugosidad_montana, roca_en_pendientes, angulo_corte_roca,
@@ -3015,6 +3165,10 @@ func _compilar_trazos_rapidos() -> void:
 	else:
 		_esc_fast_activo = false
 
+	_compilar_trazos_camino_rapidos()
+
+
+func _compilar_trazos_camino_rapidos() -> void:
 	var n_cam_raw: int = trazos_pintura_caminos.size()
 	if n_cam_raw > 0:
 		_cam_pos.resize(n_cam_raw)
@@ -3392,6 +3546,380 @@ func calcular_pesos_superficie_en(pos_mundo: Vector3) -> Vector4:
 	return _evaluar_peso_camino(Vector2(pos_local.x, pos_local.z))
 
 
+## Calcula el factor multiplicador de altura de pasto [altura_minima, 1.0] según cercanía a un camino pintado.
+## Devuelve 1.0 si no hay caminos o está más allá de margen_exterior metros del borde del camino.
+func calcular_factor_altura_cerca_camino(pos_mundo: Vector3, margen_exterior: float = 1.2, altura_minima: float = 0.25) -> float:
+	if trazos_pintura_caminos.is_empty():
+		return 1.0
+
+	var pos_local = to_local(pos_mundo) if is_inside_tree() else (pos_mundo - position)
+	var pos_xz := Vector2(pos_local.x, pos_local.z)
+	var min_h: float = clampf(altura_minima, 0.05, 1.0)
+
+	var pesos: Vector4 = _evaluar_peso_camino(pos_xz)
+	var peso_camino: float = maxf(pesos.x, pesos.y)
+	var prox_peso: float = clampf(peso_camino / 0.35, 0.0, 1.0)
+	if prox_peso >= 1.0:
+		return min_h
+
+	var prox_ext: float = 0.0
+	if margen_exterior > 0.001:
+		if _cam_fast_activo:
+			var n_cam: int = _cam_pos.size()
+			for i in range(n_cam):
+				if _cam_borrar[i] != 0:
+					continue
+				var tipo: int = _cam_tipo[i]
+				if tipo != 0 and tipo != 1:
+					continue
+				var r: float = _cam_r[i]
+				if r <= 0.0001:
+					continue
+				var r_vis: float = r * 0.72
+				var r_lim: float = r_vis + margen_exterior
+				var pos_c: Vector2 = _cam_pos[i]
+				var dx: float = pos_xz.x - pos_c.x
+				if absf(dx) >= r_lim:
+					continue
+				var dz: float = pos_xz.y - pos_c.y
+				if absf(dz) >= r_lim:
+					continue
+				var dist: float = sqrt(dx * dx + dz * dz)
+				var dist_borde: float = maxf(0.0, dist - r_vis)
+				if dist_borde < margen_exterior:
+					var p_c: Vector4 = _evaluar_peso_camino(pos_c)
+					if maxf(p_c.x, p_c.y) > 0.05:
+						var t: float = 1.0 - (dist_borde / margen_exterior)
+						if t > prox_ext:
+							prox_ext = t
+		else:
+			for tr in trazos_pintura_caminos:
+				if bool(tr.get("borrar", false)):
+					continue
+				var tipo: int = int(tr.get("tipo", 0))
+				if tipo != 0 and tipo != 1:
+					continue
+				var r: float = float(tr.get("radio", 2.0))
+				if r <= 0.0001:
+					continue
+				var raw_pos = tr.get("pos", Vector2.ZERO)
+				var pos_c := Vector2.ZERO
+				if raw_pos is Vector2:
+					pos_c = raw_pos
+				elif raw_pos is Dictionary:
+					pos_c = Vector2(float(raw_pos.get("x", 0.0)), float(raw_pos.get("y", 0.0)))
+				var r_vis: float = r * 0.72
+				var r_lim: float = r_vis + margen_exterior
+				var dx: float = pos_xz.x - pos_c.x
+				if absf(dx) >= r_lim:
+					continue
+				var dz: float = pos_xz.y - pos_c.y
+				if absf(dz) >= r_lim:
+					continue
+				var dist: float = sqrt(dx * dx + dz * dz)
+				var dist_borde: float = maxf(0.0, dist - r_vis)
+				if dist_borde < margen_exterior:
+					var p_c: Vector4 = _evaluar_peso_camino(pos_c)
+					if maxf(p_c.x, p_c.y) > 0.05:
+						var t: float = 1.0 - (dist_borde / margen_exterior)
+						if t > prox_ext:
+							prox_ext = t
+
+	var prox: float = clampf(maxf(prox_peso, prox_ext), 0.0, 1.0)
+	var s: float = prox * prox * (3.0 - 2.0 * prox)
+	return lerpf(1.0, min_h, s)
+
+
+func _invalidar_cache_pintura_malla() -> void:
+	_paint_cache_mesh = null
+	_paint_surface_arrays.clear()
+	_paint_surface_material = null
+	_paint_uv.clear()
+	_paint_uv2.clear()
+	_paint_sup_indices.clear()
+	_paint_sup_x.clear()
+	_paint_sup_z.clear()
+	_paint_trazos_pendientes.clear()
+	_paint_uv_pendiente = false
+	_paint_recalculo_completo = false
+
+
+func _asegurar_cache_pintura_malla() -> bool:
+	if _mesh_instance == null or not (_mesh_instance.mesh is ArrayMesh):
+		return false
+	var src_mesh: ArrayMesh = _mesh_instance.mesh as ArrayMesh
+	if src_mesh.get_surface_count() == 0:
+		return false
+	if _paint_cache_mesh != null and _paint_cache_mesh == src_mesh and not _paint_surface_arrays.is_empty():
+		return true
+
+	var arrays: Array = src_mesh.surface_get_arrays(0)
+	if arrays.size() <= Mesh.ARRAY_TEX_UV2:
+		return false
+	var verts = arrays[Mesh.ARRAY_VERTEX]
+	var colors = arrays[Mesh.ARRAY_COLOR]
+	var uvs = arrays[Mesh.ARRAY_TEX_UV]
+	var uv2s = arrays[Mesh.ARRAY_TEX_UV2]
+	if not (verts is PackedVector3Array) or not (colors is PackedColorArray) or not (uvs is PackedVector2Array) or not (uv2s is PackedVector2Array):
+		return false
+	var n: int = (verts as PackedVector3Array).size()
+	if n == 0 or (colors as PackedColorArray).size() != n or (uvs as PackedVector2Array).size() != n or (uv2s as PackedVector2Array).size() != n:
+		return false
+
+	_paint_surface_arrays = arrays
+	_paint_surface_material = src_mesh.surface_get_material(0)
+	_paint_uv = (uvs as PackedVector2Array).duplicate()
+	_paint_uv2 = (uv2s as PackedVector2Array).duplicate()
+
+	var verts_arr := verts as PackedVector3Array
+	var cols_arr := colors as PackedColorArray
+	var sup_idx_tmp := PackedInt32Array()
+	var sup_x_tmp := PackedFloat32Array()
+	var sup_z_tmp := PackedFloat32Array()
+	sup_idx_tmp.resize(n)
+	sup_x_tmp.resize(n)
+	sup_z_tmp.resize(n)
+	var sup_count: int = 0
+	for i in range(n):
+		if cols_arr[i].a > 0.8:
+			sup_idx_tmp[sup_count] = i
+			var v: Vector3 = verts_arr[i]
+			sup_x_tmp[sup_count] = v.x
+			sup_z_tmp[sup_count] = v.z
+			sup_count += 1
+	sup_idx_tmp.resize(sup_count)
+	sup_x_tmp.resize(sup_count)
+	sup_z_tmp.resize(sup_count)
+	_paint_sup_indices = sup_idx_tmp
+	_paint_sup_x = sup_x_tmp
+	_paint_sup_z = sup_z_tmp
+
+	_paint_cache_mesh = ArrayMesh.new()
+	return true
+
+
+func _subir_cache_pintura_a_malla() -> void:
+	if _mesh_instance == null or _paint_cache_mesh == null:
+		return
+	var prev_override: Material = _mesh_instance.get_surface_override_material(0)
+	_paint_surface_arrays[Mesh.ARRAY_TEX_UV] = _paint_uv
+	_paint_surface_arrays[Mesh.ARRAY_TEX_UV2] = _paint_uv2
+	_paint_cache_mesh.clear_surfaces()
+	_paint_cache_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _paint_surface_arrays)
+	if _paint_surface_material != null:
+		_paint_cache_mesh.surface_set_material(0, _paint_surface_material)
+	if _mesh_instance.mesh != _paint_cache_mesh:
+		_mesh_instance.mesh = _paint_cache_mesh
+	if prev_override != null and _mesh_instance.get_surface_override_material(0) != prev_override:
+		_mesh_instance.set_surface_override_material(0, prev_override)
+
+
+func _aplicar_lote_trazos_camino_incremental(lote: Array[Dictionary]) -> bool:
+	var n_lote: int = lote.size()
+	if n_lote == 0 or _paint_sup_indices.is_empty():
+		return false
+
+	var l_x := PackedFloat32Array()
+	var l_z := PackedFloat32Array()
+	var l_r := PackedFloat32Array()
+	var l_r2 := PackedFloat32Array()
+	var l_inv_r2 := PackedFloat32Array()
+	var l_f := PackedFloat32Array()
+	var l_tipo := PackedInt32Array()
+	var l_borrar := PackedByteArray()
+	l_x.resize(n_lote)
+	l_z.resize(n_lote)
+	l_r.resize(n_lote)
+	l_r2.resize(n_lote)
+	l_inv_r2.resize(n_lote)
+	l_f.resize(n_lote)
+	l_tipo.resize(n_lote)
+	l_borrar.resize(n_lote)
+
+	var min_x: float = INF
+	var max_x: float = -INF
+	var min_z: float = INF
+	var max_z: float = -INF
+	var valid_count: int = 0
+
+	for i in range(n_lote):
+		var t: Dictionary = lote[i]
+		var r: float = float(t.get("radio", 2.0))
+		if r <= 0.0001:
+			continue
+		var raw_pos = t.get("pos", Vector2.ZERO)
+		var pos_c := Vector2.ZERO
+		if raw_pos is Vector2:
+			pos_c = raw_pos
+		elif raw_pos is Dictionary:
+			pos_c = Vector2(float(raw_pos.get("x", 0.0)), float(raw_pos.get("y", 0.0)))
+		l_x[valid_count] = pos_c.x
+		l_z[valid_count] = pos_c.y
+		l_r[valid_count] = r
+		var r2: float = r * r
+		l_r2[valid_count] = r2
+		l_inv_r2[valid_count] = 1.0 / r2
+		l_f[valid_count] = float(t.get("fuerza", 0.65))
+		l_tipo[valid_count] = int(t.get("tipo", 0))
+		l_borrar[valid_count] = 1 if bool(t.get("borrar", false)) else 0
+		min_x = minf(min_x, pos_c.x - r)
+		max_x = maxf(max_x, pos_c.x + r)
+		min_z = minf(min_z, pos_c.y - r)
+		max_z = maxf(max_z, pos_c.y + r)
+		valid_count += 1
+
+	if valid_count == 0:
+		return false
+
+	var hubo_cambios: bool = false
+	var n_sup: int = _paint_sup_indices.size()
+	for i in range(n_sup):
+		var px: float = _paint_sup_x[i]
+		if px <= min_x or px >= max_x:
+			continue
+		var pz: float = _paint_sup_z[i]
+		if pz <= min_z or pz >= max_z:
+			continue
+
+		var v_idx: int = _paint_sup_indices[i]
+		var uv: Vector2 = _paint_uv[v_idx]
+		var uv2: Vector2 = _paint_uv2[v_idx]
+		var ftc: float = uv2.x
+		var fto: float = uv2.y
+		var froca: float = uv.x
+		var fpasto: float = uv.y
+		var modificado: bool = false
+
+		for j in range(valid_count):
+			var r: float = l_r[j]
+			var dx: float = px - l_x[j]
+			if absf(dx) >= r:
+				continue
+			var dz: float = pz - l_z[j]
+			if absf(dz) >= r:
+				continue
+			var d2: float = dx * dx + dz * dz
+			if d2 >= l_r2[j]:
+				continue
+
+			var falloff: float = 1.0 - (d2 * l_inv_r2[j])
+			falloff = falloff * falloff
+			var f: float = l_f[j]
+			var tipo: int = l_tipo[j]
+			if l_borrar[j] != 0 or tipo == 4:
+				var factor_borrado: float = clampf(f * 2.5 * falloff, 0.0, 1.0)
+				ftc = maxf(0.0, ftc * (1.0 - factor_borrado))
+				fto = maxf(0.0, fto * (1.0 - factor_borrado))
+				froca = maxf(0.0, froca * (1.0 - factor_borrado))
+				fpasto = maxf(0.0, fpasto * (1.0 - factor_borrado))
+				modificado = true
+			elif tipo == 0:
+				var delta: float = f * falloff
+				ftc = clampf(ftc + delta, 0.0, 1.0)
+				fto = maxf(0.0, fto * (1.0 - delta))
+				froca = maxf(0.0, froca * (1.0 - delta))
+				fpasto = maxf(0.0, fpasto * (1.0 - delta))
+				modificado = true
+			elif tipo == 1:
+				var delta: float = f * falloff
+				fto = clampf(fto + delta, 0.0, 1.0)
+				ftc = maxf(0.0, ftc * (1.0 - delta))
+				froca = maxf(0.0, froca * (1.0 - delta))
+				fpasto = maxf(0.0, fpasto * (1.0 - delta))
+				modificado = true
+			elif tipo == 2:
+				var delta: float = f * falloff
+				froca = clampf(froca + delta, 0.0, 1.0)
+				ftc = maxf(0.0, ftc * (1.0 - delta))
+				fto = maxf(0.0, fto * (1.0 - delta))
+				fpasto = maxf(0.0, fpasto * (1.0 - delta))
+				modificado = true
+			elif tipo == 3:
+				var delta: float = f * falloff
+				fpasto = clampf(fpasto + delta, 0.0, 1.0)
+				ftc = maxf(0.0, ftc * (1.0 - delta))
+				fto = maxf(0.0, fto * (1.0 - delta))
+				froca = maxf(0.0, froca * (1.0 - delta))
+				modificado = true
+
+		if modificado:
+			_paint_uv[v_idx] = Vector2(clampf(froca, 0.0, 1.0), clampf(fpasto, 0.0, 1.0))
+			_paint_uv2[v_idx] = Vector2(clampf(ftc, 0.0, 1.0), clampf(fto, 0.0, 1.0))
+			hubo_cambios = true
+
+	return hubo_cambios
+
+
+func _recalcular_uv_pintura_completo() -> void:
+	if not _asegurar_cache_pintura_malla():
+		regenerar()
+		return
+
+	var n_sup: int = _paint_sup_indices.size()
+	if trazos_pintura_caminos.is_empty():
+		for i in range(n_sup):
+			var v_idx: int = _paint_sup_indices[i]
+			_paint_uv[v_idx] = Vector2.ZERO
+			_paint_uv2[v_idx] = Vector2.ZERO
+	else:
+		_compilar_trazos_camino_rapidos()
+		for i in range(n_sup):
+			var v_idx: int = _paint_sup_indices[i]
+			var peso: Vector4 = _evaluar_peso_camino(Vector2(_paint_sup_x[i], _paint_sup_z[i]))
+			_paint_uv[v_idx] = Vector2(peso.z, peso.w)
+			_paint_uv2[v_idx] = Vector2(peso.x, peso.y)
+		_cam_fast_activo = false
+
+	_subir_cache_pintura_a_malla()
+
+
+func _solicitar_actualizacion_pintura_caminos(recalculo_completo: bool = false) -> void:
+	if recalculo_completo:
+		_paint_recalculo_completo = true
+		_paint_trazos_pendientes.clear()
+	if not is_inside_tree() or _regeneracion_pendiente:
+		return
+	if _paint_uv_pendiente:
+		return
+	_paint_uv_pendiente = true
+	call_deferred("_ejecutar_actualizacion_pintura_diferida")
+
+
+func _ejecutar_actualizacion_pintura_diferida() -> void:
+	_paint_uv_pendiente = false
+	if not is_inside_tree() or _regeneracion_pendiente:
+		_paint_trazos_pendientes.clear()
+		_paint_recalculo_completo = false
+		return
+
+	if _paint_recalculo_completo:
+		_paint_recalculo_completo = false
+		_paint_trazos_pendientes.clear()
+		_recalcular_uv_pintura_completo()
+		return
+
+	if _paint_trazos_pendientes.is_empty():
+		return
+
+	if not _asegurar_cache_pintura_malla():
+		_paint_trazos_pendientes.clear()
+		regenerar()
+		return
+
+	var lote: Array[Dictionary] = _paint_trazos_pendientes.duplicate()
+	_paint_trazos_pendientes.clear()
+	if _aplicar_lote_trazos_camino_incremental(lote):
+		_subir_cache_pintura_a_malla()
+
+
+## Recalcula únicamente los UV/UV2 de caminos sin reconstruir la geometría ni la colisión de la isla.
+func refrescar_pintura_caminos() -> void:
+	_paint_trazos_pendientes.clear()
+	_paint_recalculo_completo = false
+	_paint_uv_pendiente = false
+	_recalcular_uv_pintura_completo()
+
+
 func aplicar_trazo_camino(pos_mundo: Vector3, radio: float, fuerza: float, borrar: bool = false, tipo: int = 0) -> void:
 	var pos_local = to_local(pos_mundo) if is_inside_tree() else (pos_mundo - position)
 	var pos_xz = Vector2(pos_local.x, pos_local.z)
@@ -3404,21 +3932,21 @@ func aplicar_trazo_camino(pos_mundo: Vector3, radio: float, fuerza: float, borra
 		"tipo": tipo
 	}
 	trazos_pintura_caminos.append(nuevo_trazo)
-	_ultimo_trazo_pos = pos_xz
-	_ultimo_trazo_radio = maxf(radio, 0.2)
-	_solicitar_regeneracion()
+	if is_inside_tree() and not _regeneracion_pendiente:
+		if not _paint_recalculo_completo:
+			_paint_trazos_pendientes.append(nuevo_trazo)
+		_solicitar_actualizacion_pintura_caminos(false)
 
 
 func limpiar_caminos() -> void:
 	trazos_pintura_caminos.clear()
-	_necesita_notificar_pasto_completo = true
-	regenerar()
+	refrescar_pintura_caminos()
 
 
 func deshacer_ultimo_trazo_camino() -> void:
 	if not trazos_pintura_caminos.is_empty():
 		trazos_pintura_caminos.pop_back()
-		_solicitar_regeneracion(true)
+		_solicitar_actualizacion_pintura_caminos(true)
 
 
 ## Genera variaciones sutiles de color ámbar-dorado para las facetas de pasto estilizado.
@@ -3832,7 +4360,7 @@ func _asegurar_material_espiritual() -> void:
 		else:
 			_mat_espiritual_instancia = MAT_ESPIRITUAL_DEFAULT.duplicate() as ShaderMaterial
 
-	var span_y = profundidad_roca + maxf(0.0, altura_superficie + (altura_montana if habilitar_montanas else 0.0))
+	var span_y = profundidad_roca + maxf(0.0, altura_superficie + (altura_montana if habilitar_montanas else 0.0) + (altura_monticulos if habilitar_monticulos else 0.0))
 	_mat_espiritual_instancia.set_shader_parameter("altura_caja", span_y)
 	_mat_espiritual_instancia.set_shader_parameter("desfase_y", (profundidad_roca - maxf(0.0, altura_superficie)) * 0.5)
 	var opac = opacidad_activa if (esta_activo or Engine.is_editor_hint()) else opacidad_inactiva

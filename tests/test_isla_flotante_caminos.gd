@@ -372,3 +372,89 @@ func test_aislamiento_superficie_vs_acantilado() -> void:
 
 	assert_gt(count_superficie, 0, "Debe haber vértices etiquetados como superficie (a > 0.8)")
 	assert_gt(count_acantilado, 0, "Debe haber vértices etiquetados como acantilado (a <= 0.55)")
+
+
+func test_pintura_incremental_equivale_a_regenerar() -> void:
+	var isla_inc = track(IslaFlotante.new()) as IslaFlotante
+	var isla_full = track(IslaFlotante.new()) as IslaFlotante
+	for isl in [isla_inc, isla_full]:
+		isl.ancho = 12.0
+		isl.largo = 12.0
+		isl.profundidad_roca = 6.0
+		isl.generar_pasto = true
+		isl.generar_rocas_satelite = false
+
+	# Generar malla base en isla_inc antes de pintar
+	isla_inc.regenerar()
+	assert_ne(isla_inc._mesh_instance.mesh, null, "isla_inc debe tener malla base")
+
+	var trazos := [
+		{"pos": Vector2(0.0, 0.0), "radio": 3.0, "fuerza": 0.7, "borrar": false, "tipo": 0},
+		{"pos": Vector2(1.2, 0.5), "radio": 2.5, "fuerza": 0.65, "borrar": false, "tipo": 1},
+		{"pos": Vector2(-1.0, -0.8), "radio": 2.2, "fuerza": 0.8, "borrar": false, "tipo": 2},
+		{"pos": Vector2(0.5, -1.2), "radio": 2.0, "fuerza": 0.6, "borrar": false, "tipo": 3},
+		{"pos": Vector2(0.2, 0.2), "radio": 1.8, "fuerza": 0.5, "borrar": true, "tipo": 4},
+	]
+
+	for t in trazos:
+		var pos_w := Vector3(t["pos"].x, 0.0, t["pos"].y)
+		isla_inc.aplicar_trazo_camino(pos_w, t["radio"], t["fuerza"], t["borrar"], t["tipo"])
+		isla_full.aplicar_trazo_camino(pos_w, t["radio"], t["fuerza"], t["borrar"], t["tipo"])
+
+	# Ejecutar el camino rápido incremental sobre isla_inc (simula flush diferido)
+	assert_true(isla_inc._asegurar_cache_pintura_malla(), "Debe inicializar caché de pintura")
+	var lote: Array[Dictionary] = []
+	for t in trazos:
+		lote.append(t)
+	assert_true(isla_inc._aplicar_lote_trazos_camino_incremental(lote), "El lote incremental debe modificar vértices")
+	isla_inc._subir_cache_pintura_a_malla()
+
+	# Ejecutar regeneración completa sobre isla_full
+	isla_full.regenerar()
+
+	var arr_inc: Array = isla_inc._mesh_instance.mesh.surface_get_arrays(0)
+	var arr_full: Array = isla_full._mesh_instance.mesh.surface_get_arrays(0)
+	var cols_inc: PackedColorArray = arr_inc[Mesh.ARRAY_COLOR]
+	var uv_inc: PackedVector2Array = arr_inc[Mesh.ARRAY_TEX_UV]
+	var uv2_inc: PackedVector2Array = arr_inc[Mesh.ARRAY_TEX_UV2]
+	var uv_full: PackedVector2Array = arr_full[Mesh.ARRAY_TEX_UV]
+	var uv2_full: PackedVector2Array = arr_full[Mesh.ARRAY_TEX_UV2]
+
+	assert_eq(uv_inc.size(), uv_full.size(), "Ambas mallas deben tener el mismo número de vértices")
+	for i in range(uv_inc.size()):
+		assert_true(uv_inc[i].distance_to(uv_full[i]) < 0.0001, "UV incremental debe coincidir con regenerar() en vértice %d" % i)
+		assert_true(uv2_inc[i].distance_to(uv2_full[i]) < 0.0001, "UV2 incremental debe coincidir con regenerar() en vértice %d" % i)
+		if cols_inc[i].a <= 0.6:
+			assert_eq(uv2_inc[i], Vector2.ZERO, "Acantilado debe mantener UV2 == Vector2.ZERO")
+
+	# Probar limpiar_caminos() y refrescar_pintura_caminos() sobre la caché incremental
+	isla_inc.limpiar_caminos()
+	var arr_limpio: Array = isla_inc._mesh_instance.mesh.surface_get_arrays(0)
+	var uv_limpio: PackedVector2Array = arr_limpio[Mesh.ARRAY_TEX_UV]
+	var uv2_limpio: PackedVector2Array = arr_limpio[Mesh.ARRAY_TEX_UV2]
+	for i in range(uv_limpio.size()):
+		if cols_inc[i].a > 0.8:
+			assert_eq(uv_limpio[i], Vector2.ZERO, "Al limpiar caminos UV de superficie debe volver a Vector2.ZERO")
+		assert_eq(uv2_limpio[i], Vector2.ZERO, "Al limpiar caminos UV2 debe volver a Vector2.ZERO")
+
+
+func test_factor_altura_cerca_camino() -> void:
+	var isla = track(IslaFlotante.new()) as IslaFlotante
+	assert_ne(isla, null)
+
+	# Sin caminos debe devolver 1.0
+	assert_eq(isla.calcular_factor_altura_cerca_camino(Vector3.ZERO, 1.2, 0.25), 1.0, "Sin caminos el factor debe ser 1.0")
+
+	# Pintar camino de tierra en el origen con radio 2.0
+	isla.aplicar_trazo_camino(Vector3.ZERO, 2.0, 0.9, false, 0)
+
+	var f_centro := isla.calcular_factor_altura_cerca_camino(Vector3.ZERO, 1.2, 0.25)
+	assert_true(absf(f_centro - 0.25) < 0.01, "En el centro del camino debe devolver altura_minima (~0.25)")
+
+	var f_cerca := isla.calcular_factor_altura_cerca_camino(Vector3(1.8, 0.0, 0.0), 1.2, 0.25)
+	var f_medio := isla.calcular_factor_altura_cerca_camino(Vector3(2.2, 0.0, 0.0), 1.2, 0.25)
+	var f_lejos := isla.calcular_factor_altura_cerca_camino(Vector3(10.0, 0.0, 0.0), 1.2, 0.25)
+
+	assert_true(f_cerca >= 0.25 and f_cerca < f_medio, "A mayor distancia del borde debe crecer el factor de altura")
+	assert_true(f_medio > 0.25 and f_medio < 1.0, "En zona de transición debe estar entre altura_minima y 1.0")
+	assert_eq(f_lejos, 1.0, "Lejos del camino debe devolver 1.0")

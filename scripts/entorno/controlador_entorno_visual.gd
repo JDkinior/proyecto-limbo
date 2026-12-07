@@ -10,6 +10,10 @@ class_name ControladorEntornoVisual
 ## ==============================================================================
 
 const ENTORNO_FANTASMA = preload("res://assets/materiales/entorno/entorno_fantasma.tres")
+const MAT_ARBOL_TRONCO: Material = preload("res://assets/materiales/entorno/m_arbol_tronco.tres")
+const MAT_FOLLAJE_BASE: Material = preload("res://assets/materiales/entorno/m_follaje_base.tres")
+const MAT_FOLLAJE_HOJAS: Material = preload("res://assets/materiales/entorno/m_follaje_hojas.tres")
+const MAT_HOJAS_PARTICULA: Material = preload("res://assets/materiales/entorno/m_hojas_particula.tres")
 
 @export_group("Previsualización de Reino (Editor)")
 ## Activa el Reino Espiritual (cielo cian, niebla mística, pasto y plataformas espectrales) en el editor.
@@ -47,6 +51,7 @@ func _ready() -> void:
 		_restaurar_reino_vivo()
 		_conmutar_pasto(false)
 		_conmutar_islas(false)
+		_conmutar_arboles(false)
 
 func _notification(what: int) -> void:
 	if not Engine.is_editor_hint():
@@ -54,6 +59,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_EDITOR_PRE_SAVE:
 		if not previsualizar_reino_espiritual and is_instance_valid(entorno_vivo):
 			environment = entorno_vivo
+		_conmutar_arboles(false)
 	elif what == NOTIFICATION_EDITOR_POST_SAVE:
 		_actualizar_previsualizacion()
 
@@ -68,6 +74,7 @@ func _actualizar_previsualizacion() -> void:
 		environment = ENTORNO_FANTASMA
 		_conmutar_pasto(true)
 		_conmutar_islas(true)
+		_conmutar_arboles(true)
 	else:
 		if Engine.is_editor_hint() and suavizar_bloom_en_editor:
 			_aplicar_entorno_editor_vivo()
@@ -75,6 +82,7 @@ func _actualizar_previsualizacion() -> void:
 			_restaurar_reino_vivo()
 		_conmutar_pasto(false)
 		_conmutar_islas(false)
+		_conmutar_arboles(false)
 
 func _aplicar_entorno_editor_vivo() -> void:
 	if not is_instance_valid(entorno_vivo):
@@ -130,7 +138,56 @@ func _conmutar_islas(es_espiritual: bool) -> void:
 				visitados[nodo] = true
 				nodo.vista_fantasma_en_editor = es_espiritual
 
+func _conmutar_arboles(es_espiritual: bool) -> void:
+	var factor: float = 1.0 if es_espiritual else 0.0
+	var visitados: Dictionary = {}
+	for mat in [MAT_ARBOL_TRONCO, MAT_FOLLAJE_BASE, MAT_FOLLAJE_HOJAS, MAT_HOJAS_PARTICULA]:
+		if is_instance_valid(mat) and mat is ShaderMaterial:
+			visitados[mat] = true
+			(mat as ShaderMaterial).set_shader_parameter("factor_fantasma", factor)
+
+	var escena_raiz := _obtener_raiz_escena()
+	if not is_instance_valid(escena_raiz):
+		return
+
+	var mallas := escena_raiz.find_children("*", "MeshInstance3D", true, false)
+	for nodo in mallas:
+		var mi := nodo as MeshInstance3D
+		if mi.material_override is ShaderMaterial and not visitados.has(mi.material_override):
+			var mat_ov := mi.material_override as ShaderMaterial
+			if mat_ov.get_shader_parameter("factor_fantasma") != null:
+				visitados[mat_ov] = true
+				mat_ov.set_shader_parameter("factor_fantasma", factor)
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat_s := mi.get_active_material(s)
+				if mat_s is ShaderMaterial and not visitados.has(mat_s):
+					var sm := mat_s as ShaderMaterial
+					if sm.get_shader_parameter("factor_fantasma") != null:
+						visitados[sm] = true
+						sm.set_shader_parameter("factor_fantasma", factor)
+
+	var particulas := escena_raiz.find_children("*", "CPUParticles3D", true, false)
+	for nodo in particulas:
+		var cp := nodo as CPUParticles3D
+		if cp.material_override is ShaderMaterial and not visitados.has(cp.material_override):
+			var mat_p := cp.material_override as ShaderMaterial
+			if mat_p.get_shader_parameter("factor_fantasma") != null:
+				visitados[mat_p] = true
+				mat_p.set_shader_parameter("factor_fantasma", factor)
+		if cp.mesh != null:
+			for s in range(cp.mesh.get_surface_count()):
+				var mat_pm := cp.mesh.surface_get_material(s)
+				if mat_pm is ShaderMaterial and not visitados.has(mat_pm):
+					var sm_pm := mat_pm as ShaderMaterial
+					if sm_pm.get_shader_parameter("factor_fantasma") != null:
+						visitados[sm_pm] = true
+						sm_pm.set_shader_parameter("factor_fantasma", factor)
+
+
 func _obtener_raiz_escena() -> Node:
+	if not is_inside_tree():
+		return get_parent()
 	if Engine.is_editor_hint():
 		var root := get_tree().edited_scene_root if get_tree() else null
 		if is_instance_valid(root):

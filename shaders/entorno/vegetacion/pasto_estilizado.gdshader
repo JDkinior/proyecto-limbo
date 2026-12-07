@@ -161,7 +161,8 @@ void vertex() {
 			viento_magnitud += ruido * fuerza_viento * 0.4;
 		}
 
-		float flexion_altura = pow(factor_altura, 1.4);
+		float escala_y_inst = clamp(length(MODEL_MATRIX[1].xyz), 0.05, 2.0);
+		float flexion_altura = pow(factor_altura, 1.4) * escala_y_inst;
 
 		vec3 viento_mundo = vec3(
 			dir_viento.x * viento_magnitud,

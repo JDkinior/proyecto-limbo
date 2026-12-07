@@ -32,6 +32,7 @@ var _spin_fuerza: SpinBox = null
 var _slider_fuerza: HSlider = null
 var _btn_deshacer: Button = null
 var _btn_limpiar: Button = null
+var _chk_monticulos: CheckBox = null
 var _chk_mesetas: CheckBox = null
 var _opt_estilo_meseta: OptionButton = null
 
@@ -40,6 +41,7 @@ var _gizmo_cursor: Node3D = null
 var _gizmo_disco: MeshInstance3D = null
 var _gizmo_anillo: MeshInstance3D = null
 var _forma_actual_gizmo: int = -1
+var _ultimo_modo_gizmo_camino: int = -1
 
 
 func _enter_tree() -> void:
@@ -116,6 +118,7 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 	var radio: float = _isla.radio_pincel_camino if es_camino else _isla.radio_pincel_terreno
 	var fuerza: float = _isla.fuerza_pincel_camino if es_camino else _isla.fuerza_pincel_terreno
 	var forma: int = int(_isla.forma_pincel_terreno)
+	_ultimo_modo_gizmo_camino = -1
 
 	# --- Atajos de Teclado: [ y ] para cambiar radio del pincel en tiempo real ---
 	if event is InputEventKey:
@@ -310,9 +313,12 @@ func _iniciar_trazo() -> void:
 	if not is_instance_valid(_isla):
 		return
 	_trazo_en_curso = true
-	_isla._esculpiendo_activo = true
-	_deformaciones_antes_del_trazo = _isla.deformaciones_escultura.duplicate(true)
-	_caminos_antes_del_trazo = _isla.trazos_pintura_caminos.duplicate(true)
+	if _isla.activar_pincel_camino:
+		_isla._esculpiendo_activo = false
+		_caminos_antes_del_trazo = _isla.trazos_pintura_caminos.duplicate(true)
+	else:
+		_isla._esculpiendo_activo = true
+		_deformaciones_antes_del_trazo = _isla.deformaciones_escultura.duplicate(true)
 
 
 func _finalizar_trazo() -> void:
@@ -328,11 +334,9 @@ func _finalizar_trazo() -> void:
 	_esculpiendo = false
 	_ultima_pos_trazo = Vector3.INF
 
-	# Finalizar arrastre: reconstruye colisión sólida y sincroniza pasto completo de forma definitiva
-	if is_instance_valid(_isla):
-		_isla.finalizar_arrastre_escultura()
-
 	if _modo_trazo_activo >= 5 and _modo_trazo_activo <= 9:
+		if is_instance_valid(_isla):
+			_isla._esculpiendo_activo = false
 		var antes_c = _caminos_antes_del_trazo
 		var despues_c = _isla.trazos_pintura_caminos.duplicate(true)
 		if antes_c.size() != despues_c.size():
@@ -341,10 +345,14 @@ func _finalizar_trazo() -> void:
 				ur.create_action("Pintar Camino en Isla")
 				ur.add_do_property(_isla, "trazos_pintura_caminos", despues_c)
 				ur.add_undo_property(_isla, "trazos_pintura_caminos", antes_c)
-				ur.add_do_method(_isla, "regenerar_completo_con_pasto")
-				ur.add_undo_method(_isla, "regenerar_completo_con_pasto")
+				ur.add_do_method(_isla, "refrescar_pintura_caminos")
+				ur.add_undo_method(_isla, "refrescar_pintura_caminos")
 				ur.commit_action(false)
 		return
+
+	# Finalizar arrastre: reconstruye colisión sólida y sincroniza pasto completo de forma definitiva
+	if is_instance_valid(_isla):
+		_isla.finalizar_arrastre_escultura()
 
 	var antes = _deformaciones_antes_del_trazo
 	var despues = _isla.deformaciones_escultura.duplicate(true)
@@ -538,6 +546,12 @@ func _crear_popup_ajustes() -> void:
 	var vbox_mesetas = VBoxContainer.new()
 	vbox_mesetas.add_theme_constant_override("separation", 4)
 
+	_chk_monticulos = CheckBox.new()
+	_chk_monticulos.text = "⛰️ Montículos Suaves (Terreno Natural)"
+	_chk_monticulos.tooltip_text = "Activa o desactiva la generación de montículos y lomas suaves naturales en la superficie"
+	_chk_monticulos.toggled.connect(_on_monticulos_toggled)
+	vbox_mesetas.add_child(_chk_monticulos)
+
 	_chk_mesetas = CheckBox.new()
 	_chk_mesetas.text = "🏔️ Mesetas y Terrazas de Superficie"
 	_chk_mesetas.tooltip_text = "Activa o desactiva la división de la superficie en múltiples niveles y descansillos planos"
@@ -682,6 +696,8 @@ func _sincronizar_toolbar_con_isla() -> void:
 		_spin_fuerza.set_value_no_signal(fuerza_val)
 	if is_instance_valid(_slider_fuerza):
 		_slider_fuerza.set_value_no_signal(fuerza_val)
+	if is_instance_valid(_chk_monticulos) and "habilitar_monticulos" in _isla:
+		_chk_monticulos.set_pressed_no_signal(_isla.habilitar_monticulos)
 	if is_instance_valid(_chk_mesetas) and "habilitar_mesetas_superficie" in _isla:
 		_chk_mesetas.set_pressed_no_signal(_isla.habilitar_mesetas_superficie)
 	if is_instance_valid(_opt_estilo_meseta) and "estilo_mesetas_superficie" in _isla:
@@ -729,6 +745,11 @@ func _on_forma_selected(index: int) -> void:
 	if is_instance_valid(_isla):
 		_isla.forma_pincel_terreno = index as IslaFlotante.FormaPincelTerreno
 	_actualizar_forma_gizmo()
+
+
+func _on_monticulos_toggled(pressed: bool) -> void:
+	if is_instance_valid(_isla) and "habilitar_monticulos" in _isla:
+		_isla.habilitar_monticulos = pressed
 
 
 func _on_mesetas_toggled(pressed: bool) -> void:
@@ -798,8 +819,8 @@ func _on_limpiar_caminos_pressed() -> void:
 			ur.create_action("Limpiar Caminos de Isla")
 			ur.add_do_property(_isla, "trazos_pintura_caminos", [])
 			ur.add_undo_property(_isla, "trazos_pintura_caminos", antes)
-			ur.add_do_method(_isla, "regenerar_completo_con_pasto")
-			ur.add_undo_method(_isla, "regenerar_completo_con_pasto")
+			ur.add_do_method(_isla, "refrescar_pintura_caminos")
+			ur.add_undo_method(_isla, "refrescar_pintura_caminos")
 			ur.commit_action(true)
 		else:
 			_isla.limpiar_caminos()
@@ -858,6 +879,9 @@ func _crear_gizmo_cursor() -> void:
 func _actualizar_color_gizmo_camino(modo_efectivo: int) -> void:
 	if not is_instance_valid(_gizmo_disco) or not is_instance_valid(_gizmo_anillo):
 		return
+	if _ultimo_modo_gizmo_camino == modo_efectivo and _forma_actual_gizmo == -99 and _gizmo_disco.mesh is CylinderMesh:
+		return
+	_ultimo_modo_gizmo_camino = modo_efectivo
 	var mat_disco = _gizmo_disco.material_override as StandardMaterial3D
 	var mat_anillo = _gizmo_anillo.material_override as StandardMaterial3D
 	if modo_efectivo == 9: # BORRAR (RESTAURAR BASE)
@@ -911,6 +935,7 @@ func _actualizar_forma_gizmo() -> void:
 		return
 
 	var forma: int = int(_isla.forma_pincel_terreno)
+	_ultimo_modo_gizmo_camino = -1
 
 	var mat_disco = _gizmo_disco.material_override as StandardMaterial3D
 	var mat_anillo = _gizmo_anillo.material_override as StandardMaterial3D
