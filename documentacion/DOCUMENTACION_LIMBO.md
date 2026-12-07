@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.29` (Build Code `30`)  
+**Versión Actual:** `1.0.30` (Build Code `31`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 6 de Diciembre de 2026  
+**Última Actualización:** 7 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,19 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.30 (7 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Árboles Interactivos y Caída de Hojas por Proximidad (`arbol_interactivo.gd`, `arbol_caida_proximidad.gd`, `follaje_viento.gdshader`)**:
+    *   Nuevos scripts `arbol_interactivo.gd` y `arbol_caida_proximidad.gd` integrados en `arbol_1.tscn`–`arbol_4.tscn`, junto con ajustes en `follaje_viento.gdshader`.
+    *   Pruebas automatizadas en `test_arbol_caida_proximidad.gd` y `test_interacciones_choque_y_arbol.gd`.
+*   **Cuerpo Espectral del Fantasma y Animaciones (`fantasma_cuerpo.gdshader`, `m_fantasma_cuerpo.tres`, `animacion_personaje_helper.gd`)**:
+    *   Nuevo shader y material dedicados para el cuerpo del Fantasma (`fantasma_cuerpo.gdshader`, `m_fantasma_cuerpo.tres`), actualización de `fantasma.glb`, `fantasma.tscn`, `fantasma.gd` y `jugador.gd`.
+*   **Entorno, Islas, Pasto y Plugins (`isla_flotante.gd`, `generador_pasto.gd`, `pasto_estilizado.gdshader`)**:
+    *   Mejoras en `escultor-islas/plugin.gd`, `pincel-pasto/plugin.gd`, `controlador_entorno_visual.gd`, `test_isla_flotante_caminos.gd` y `test_isla_salud_malla.gd`.
+*   **Nivel 1 y Compilado (`Nivel 1 _ El Despertar Separado.tscn`, `Proyecto Limbo.apk`)**:
+    *   Actualización de `Nivel 1 _ El Despertar Separado.tscn`, `pasto_nivel_1___el_despertar_separado_datos.res` y `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.29 (6 de Diciembre de 2026)
 
