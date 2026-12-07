@@ -35,6 +35,11 @@ uniform vec4 color_albedo_fantasma : source_color = vec4(0.18, 0.78, 1.0, 1.0);
 uniform vec4 color_sombra_fantasma : source_color = vec4(0.04, 0.24, 0.62, 1.0);
 uniform float brillo_fantasma : hint_range(0.0, 0.40) = 0.08;
 
+group_uniforms InteraccionInstancia;
+instance uniform float aura_brillo : hint_range(0.0, 1.0) = 0.0;
+instance uniform float sacudida_fuerza : hint_range(0.0, 1.0) = 0.0;
+instance uniform vec2 sacudida_dir = vec2(1.0, 0.0);
+
 group_uniforms Viento;
 // Vector de dirección horizontal del viento en espacio de mundo.
 // Sincronizado con caida_hojas.tscn (0.35, 0.20) -> (0.868, 0.496)
@@ -107,6 +112,13 @@ void vertex() {
 		dir_viento.y * empuje_viento + dir_perpendicular.y * bamboleo_lateral
 	);
 
+	if (sacudida_fuerza > 0.001) {
+		vec2 dir_sac = length(sacudida_dir) > 0.001 ? normalize(sacudida_dir) : vec2(1.0, 0.0);
+		float osc_sac = sin(TIME * 38.0 + pos_mundo.y * 2.5) * sacudida_fuerza * 0.24 * factor_copa;
+		float rustle_y = cos(TIME * 46.0 + pos_mundo.x * 3.0) * sacudida_fuerza * 0.06 * factor_copa;
+		desplazamiento_mundo += vec3(dir_sac.x * osc_sac, rustle_y, dir_sac.y * osc_sac);
+	}
+
 	// 6. Aplicar desplazamiento al vértice transformando directamente a espacio de vista
 	pos_mundo += desplazamiento_mundo;
 	VERTEX = (VIEW_MATRIX * vec4(pos_mundo, 1.0)).xyz;
@@ -134,7 +146,15 @@ void fragment() {
 	}
 
 	ALBEDO = albedo_rgb;
-	EMISSION = albedo_rgb * brillo_actual;
+	vec3 emision_total = albedo_rgb * brillo_actual;
+	if (aura_brillo > 0.001) {
+		float lum_hoja = clamp(dot(albedo_rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+		float mascara_clara = mix(0.18, 1.0, smoothstep(0.24, 0.72, lum_hoja));
+		float pulso_aura = 0.56 + 0.14 * sin(TIME * 4.0);
+		vec3 color_aura_hojas = mix(albedo_rgb, vec3(0.42, 0.94, 1.0), 0.48);
+		emision_total += color_aura_hojas * (aura_brillo * pulso_aura * mascara_clara);
+	}
+	EMISSION = emision_total;
 	ROUGHNESS = rugosidad;
 	SPECULAR = especular;
 }

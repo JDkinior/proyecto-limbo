@@ -5,11 +5,13 @@
 [ext_resource type="Material" uid="uid://db45ounoaoutg" path="res://assets/materiales/entorno/m_follaje_base.tres" id="2_base"]
 [ext_resource type="Material" uid="uid://dtxsfbmu1kqp5" path="res://assets/materiales/entorno/m_follaje_hojas.tres" id="3_hojas"]
 [ext_resource type="PackedScene" uid="uid://bcaidahojas001" path="res://scenes/entorno/arboles/caida_hojas.tscn" id="4_leaves"]
+[ext_resource type="Script" path="res://scripts/entorno/arboles/arbol_interactivo.gd" id="5_arbol_int"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2a4cd"]
 size = Vector3(1.2125244, 5.462433, 1)
 
 [node name="Arbol_Otono_012" unique_id=1351562283 instance=ExtResource("1_h7i7t")]
+script = ExtResource("5_arbol_int")
 
 [node name="Arbol_Otono_01" parent="." index="0"]
 surface_material_override/0 = ExtResource("2_tronco")
