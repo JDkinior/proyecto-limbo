@@ -11,6 +11,7 @@ const MAT_VIVO_CUERPO = preload("res://assets/materiales/personajes/m_vivo_cuerp
 #    muros agrietados y da un impulso ágil de movimiento.
 
 signal embate_realizado
+signal choque_dash_realizado(objetivo: Node)
 signal estado_interaccion_actualizado(puede_interactuar: bool)
 
 @export_group("Habilidad de Embate")
@@ -44,6 +45,18 @@ var _tiempo_recuperacion_dive: float = 0.0
 const DURACION_RECUPERACION_DIVE: float = 0.18
 var _dive_realizado_en_aire: bool = false
 var _fuerza_despegue_especial: float = 0.0
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CHOQUE DE DASH / EMBATE (REBOTE, SACUDIDA Y LEVANTARSE)
+# ─────────────────────────────────────────────────────────────────────────────
+var _en_choque_dash: bool = false
+var _fase_choque_dash: int = 0
+var _tiempo_choque_dash: float = 0.0
+var _dir_avance_dash: Vector3 = Vector3.FORWARD
+const DURACION_MAX_REBOTE_CHOQUE: float = 0.42
+const DURACION_SACUDIDA_LEVANTARSE: float = 0.58
+const FUERZA_REBOTE_HORIZONTAL_CHOQUE: float = 3.6
+const FUERZA_REBOTE_VERTICAL_CHOQUE: float = 3.4
 
 var _estaba_en_suelo: bool = true
 var _inclinacion_actual: float = 0.0
@@ -110,6 +123,8 @@ var _impacto_query: PhysicsShapeQueryParameters3D = null
 @onready var particulas_polvo: CPUParticles3D = get_node_or_null("ParticulasPolvoCaminar")
 @onready var particulas_aterrizaje: CPUParticles3D = get_node_or_null("ParticulasPolvoAterrizaje")
 @onready var luz_vivo: OmniLight3D = get_node_or_null("OmniLight3D")
+var _luz_energia_base: float = 0.3
+var _luz_rango_base: float = 4.0
 
 func _ready():
 	# Configurar parámetros de movimiento ágil, reactivo y terrenal
@@ -148,6 +163,10 @@ func _ready():
 	_impacto_query.shape = _impacto_shape
 	_impacto_query.collision_mask = 1 | 2
 	_impacto_query.exclude = [get_rid()]
+
+	if is_instance_valid(luz_vivo):
+		_luz_energia_base = luz_vivo.light_energy
+		_luz_rango_base = luz_vivo.omni_range
 
 	# Silueta cálida ámbar/naranja para el personaje terrenal (Vivo)
 	color_silueta = Color(1.0, 0.55, 0.12, 0.85)
@@ -322,9 +341,14 @@ func _physics_process(delta: float):
 			if es_activo() and is_instance_valid(vib_mgr):
 				vib_mgr.vibrar_impacto_fuerte()
 	else:
-		if is_instance_valid(luz_vivo) and luz_vivo.light_energy > 1.65:
-			luz_vivo.light_energy = lerpf(luz_vivo.light_energy, 1.2, 8.0 * delta)
-			luz_vivo.omni_range = lerpf(luz_vivo.omni_range, 4.5, 8.0 * delta)
+		if is_instance_valid(luz_vivo) and (not is_equal_approx(luz_vivo.light_energy, _luz_energia_base) or not is_equal_approx(luz_vivo.omni_range, _luz_rango_base)):
+			var factor_suave: float = minf(8.0 * delta, 1.0)
+			luz_vivo.light_energy = lerpf(luz_vivo.light_energy, _luz_energia_base, factor_suave)
+			luz_vivo.omni_range = lerpf(luz_vivo.omni_range, _luz_rango_base, factor_suave)
+			if absf(luz_vivo.light_energy - _luz_energia_base) < 0.01:
+				luz_vivo.light_energy = _luz_energia_base
+			if absf(luz_vivo.omni_range - _luz_rango_base) < 0.01:
+				luz_vivo.omni_range = _luz_rango_base
 
 	if en_canon:
 		velocity = Vector3.ZERO
@@ -388,6 +412,33 @@ func _physics_process(delta: float):
 		_actualizar_animaciones(delta)
 		return
 
+	# Estado de Choque tras Dash/Embate: rebote hacia atrás, caída, sacudida y levantarse
+	if _en_choque_dash:
+		_tiempo_choque_dash += delta
+		var grav_choque: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * (MULTIPLICADOR_CAIDA if velocity.y < 0.0 else 1.3)
+		velocity.y = maxf(velocity.y - grav_choque * delta, -VELOCIDAD_MAX_CAIDA)
+		if _fase_choque_dash == 0:
+			velocity.x = move_toward(velocity.x, 0.0, 4.5 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 4.5 * delta)
+			move_and_slide()
+			if (is_on_floor() and _tiempo_choque_dash >= 0.08) or _tiempo_choque_dash >= DURACION_MAX_REBOTE_CHOQUE:
+				_fase_choque_dash = 1
+				_tiempo_choque_dash = 0.0
+				_emitir_rafaga_particulas_impacto(false)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 24.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 24.0 * delta)
+			move_and_slide()
+			if _tiempo_choque_dash >= DURACION_SACUDIDA_LEVANTARSE:
+				_en_choque_dash = false
+				_fase_choque_dash = 0
+				_tiempo_choque_dash = 0.0
+		_actualizar_disponibilidad_interaccion()
+		_actualizar_squash_stretch_vivo(delta)
+		_procesar_inclinacion_visual(delta)
+		_actualizar_animaciones(delta)
+		return
+
 	# Estado de Ground Pound (Pisotón descendente bólido)
 	if _en_ground_pound:
 		if is_on_floor():
@@ -436,6 +487,7 @@ func _physics_process(delta: float):
 	_comprobar_contacto_companero_fantasma()
 	_comprobar_pisoton_enemigos()
 	procesar_movimiento_base(delta)
+	_comprobar_choque_dash()
 	_comprobar_colision_pisoton_enemigos()
 	_actualizar_disponibilidad_interaccion()
 	_procesar_input_habilidad()
@@ -572,6 +624,7 @@ func ejecutar_embate() -> void:
 			dir_impulso = dir_impulso.normalized()
 
 	# 2. Impulso físico en los ejes X y Z según la orientación real 360°
+	_dir_avance_dash = dir_impulso
 	velocity.x = dir_impulso.x * fuerza_embate
 	velocity.z = dir_impulso.z * fuerza_embate
 	if is_on_floor():
@@ -631,6 +684,7 @@ func ejecutar_dive(dir_impulso: Vector3) -> void:
 
 	var target_angle = atan2(-dir_impulso.x, -dir_impulso.z)
 	rotation.y = target_angle
+	_dir_avance_dash = dir_impulso
 
 	velocity.x = dir_impulso.x * FUERZA_HORIZONTAL_DIVE
 	velocity.z = dir_impulso.z * FUERZA_HORIZONTAL_DIVE
@@ -675,6 +729,74 @@ func _comprobar_impacto_ground_pound() -> void:
 @rpc("any_peer", "call_remote", "unreliable")
 func rpc_reproducir_embate() -> void:
 	_emitir_efectos_embate()
+
+func _resolver_objetivo_choque(colisionador: Object) -> Node:
+	var actual: Node = colisionador as Node
+	for _i in range(3):
+		if not is_instance_valid(actual):
+			break
+		if actual.has_method("recibir_choque_dash") or actual.has_method("recibir_impacto"):
+			return actual
+		actual = actual.get_parent()
+	return null
+
+func _comprobar_choque_dash() -> bool:
+	if _en_choque_dash or (not _en_dive and not _esta_haciendo_embate):
+		return false
+	var count: int = get_slide_collision_count()
+	for i in range(count):
+		var col: KinematicCollision3D = get_slide_collision(i)
+		if col == null:
+			continue
+		var n: Vector3 = col.get_normal()
+		if absf(n.y) >= 0.45:
+			continue
+		var n_h: Vector3 = Vector3(n.x, 0.0, n.z)
+		if n_h.length_squared() < 0.001:
+			continue
+		n_h = n_h.normalized()
+		if _dir_avance_dash.dot(n_h) > -0.35:
+			continue
+		var colisionador: Object = col.get_collider()
+		var objetivo: Node = _resolver_objetivo_choque(colisionador)
+		if is_instance_valid(objetivo):
+			if objetivo.has_method("recibir_choque_dash"):
+				objetivo.recibir_choque_dash(self, col.get_position(), n)
+			elif objetivo.has_method("recibir_impacto"):
+				objetivo.recibir_impacto(self)
+		elif colisionador is RigidBody3D:
+			(colisionador as RigidBody3D).apply_central_impulse(_dir_avance_dash * 7.0)
+		_iniciar_choque_dash(n_h, objetivo if is_instance_valid(objetivo) else (colisionador as Node))
+		return true
+	return false
+
+func _iniciar_choque_dash(normal_choque: Vector3, objetivo: Node) -> void:
+	_en_dive = false
+	_tiempo_dive = 0.0
+	_esta_haciendo_embate = false
+	_tiempo_embate = 0.0
+	_en_choque_dash = true
+	_fase_choque_dash = 0
+	_tiempo_choque_dash = 0.0
+
+	var dir_rebote := Vector3(normal_choque.x, 0.0, normal_choque.z)
+	if dir_rebote.length_squared() < 0.001:
+		dir_rebote = -_dir_avance_dash
+	dir_rebote = dir_rebote.normalized()
+	velocity = Vector3(
+		dir_rebote.x * FUERZA_REBOTE_HORIZONTAL_CHOQUE,
+		FUERZA_REBOTE_VERTICAL_CHOQUE,
+		dir_rebote.z * FUERZA_REBOTE_HORIZONTAL_CHOQUE
+	)
+
+	if _helper_anim != null:
+		_helper_anim.cancelar_fidget()
+		_helper_anim.forzar_parpadeo(true)
+	_emitir_rafaga_particulas_impacto(true)
+	var vib_mgr = _get_vibration_manager()
+	if es_activo() and is_instance_valid(vib_mgr):
+		vib_mgr.vibrar_impacto_fuerte()
+	choque_dash_realizado.emit(objetivo)
 
 func _emitir_efectos_embate() -> void:
 	if is_instance_valid(particulas_aterrizaje):
@@ -800,6 +922,18 @@ func _actualizar_animaciones(delta: float):
 		anim_deseada = "Idle"
 		blend_time = 0.16
 		speed = 1.0
+	elif _en_choque_dash:
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		_reproduciendo_aterrizaje = false
+		if _fase_choque_dash == 0:
+			anim_deseada = "choque_rebote" if anim_player.has_animation("choque_rebote") else "salto_caida"
+			blend_time = 0.06
+			speed = 1.0
+		else:
+			anim_deseada = "choque_sacudirse_levantarse" if anim_player.has_animation("choque_sacudirse_levantarse") else "Idle"
+			blend_time = 0.08
+			speed = 1.0
 	elif _en_ground_pound:
 		if _helper_anim != null:
 			_helper_anim.cancelar_fidget()
@@ -1018,6 +1152,16 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 			offset_y = -ALTURA_PIVOTE_A_SUELO_VIVO * (1.0 - escala_y)
 
 	# 1b. Dash (embate): compresión de anticipación y estirón explosivo de gelatina
+	elif _en_choque_dash:
+		if _fase_choque_dash == 0:
+			var t_imp := clampf(_tiempo_choque_dash / 0.18, 0.0, 1.0)
+			escala_y = lerpf(0.78, 1.04, sin(t_imp * (PI * 0.5)))
+			offset_y = 0.0
+		else:
+			var t_rec := clampf(_tiempo_choque_dash / DURACION_SACUDIDA_LEVANTARSE, 0.0, 1.0)
+			escala_y = lerpf(0.84, 1.0, sin(t_rec * (PI * 0.5)))
+			offset_y = -ALTURA_PIVOTE_A_SUELO_VIVO * (1.0 - escala_y)
+
 	elif _esta_haciendo_embate or _en_dive:
 		# El dash aéreo (dive) usa exactamente la misma animación y velocidad que el del suelo
 		var t_trans: float = (0.22 - _tiempo_embate) if _esta_haciendo_embate else (DURACION_DIVE - _tiempo_dive)
@@ -1136,7 +1280,7 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 	)
 
 func esta_quieto_para_interaccion() -> bool:
-	return super() and not en_canon and not _en_ground_pound and not _en_dive and not _esta_haciendo_embate and not _rebotando_sobre_fantasma
+	return super() and not en_canon and not _en_ground_pound and not _en_dive and not _esta_haciendo_embate and not _rebotando_sobre_fantasma and not _en_choque_dash
 
 func _al_iniciar_interaccion_pareja(nombre_anim: String) -> void:
 	_reproduciendo_aterrizaje = false
@@ -1434,8 +1578,8 @@ func _al_resetear_estados() -> void:
 		_helper_anim.cancelar_fidget()
 		_helper_anim.resetear_parpadeo()
 	if is_instance_valid(luz_vivo):
-		luz_vivo.light_energy = 1.2
-		luz_vivo.omni_range = 4.5
+		luz_vivo.light_energy = _luz_energia_base
+		luz_vivo.omni_range = _luz_rango_base
 	if is_instance_valid(modelo_vivo):
 		modelo_vivo.rotation = _rotacion_inicial_modelo_vivo
 		modelo_vivo.position.y = _pos_y_inicial_vivo

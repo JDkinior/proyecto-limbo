@@ -1,6 +1,8 @@
 extends CharacterBase
 class_name Fantasma
 
+const MAT_FANTASMA_CUERPO = preload("res://assets/materiales/personajes/m_fantasma_cuerpo.tres")
+
 signal aura_estado_actualizado(activo: bool, progreso_cooldown: float)
 
 @onready var habilidad_aura: HabilidadAura = get_node_or_null("HabilidadAura")
@@ -131,6 +133,7 @@ func _ready():
 	_pos_anterior_remoto = global_position
 
 	if is_instance_valid(modelo_fantasma):
+		_aplicar_material_cuerpo()
 		_helper_anim = AnimacionPersonajeHelper.new()
 		_helper_anim.configurar_parpadeo(modelo_fantasma, 1, Vector3(0.005, -0.080, 0.855), 0.275, 0.294, 0.706)
 		actualizar_silueta_oclusion()
@@ -637,7 +640,7 @@ func _actualizar_squash_stretch_fantasma(delta: float) -> void:
 	# 3. Levitación / Planeo Espectral (Al mantener presionado salto en el aire: manto amplio y majestuoso)
 	elif not en_suelo and (planeando or salto_mantenido):
 		var respiracion_planeo = sin(_tiempo_flotacion * 2.8) * 0.02
-		escala_y = 0.92 + respiracion_planeo
+		escala_y = 0.97 + respiracion_planeo
 		offset_y = 0.03
 
 	# 4. Flotación libre / Vuelo en el aire (sin mantener levitación)
@@ -773,6 +776,11 @@ static func _crear_malla_nube_lowpoly_fantasma(radio: float = 0.14) -> ArrayMesh
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	# Marca stencil (ref 1): el X-Ray del personaje no se dibuja sobre las partículas
+	mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+	mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+	mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+	mat.stencil_reference = 1
 	st.set_material(mat)
 
 	_malla_nube_lowpoly_fantasma_cache = st.commit()
@@ -940,3 +948,12 @@ func _al_resetear_estados() -> void:
 	if is_instance_valid(particulas_impacto_fantasma):
 		particulas_impacto_fantasma.emitting = false
 		particulas_impacto_fantasma.restart()
+
+func _aplicar_material_cuerpo() -> void:
+	if not is_instance_valid(modelo_fantasma):
+		return
+	var mesh_cuerpo: MeshInstance3D = modelo_fantasma.get_node_or_null("Esqueleto_002/Skeleton3D/Cubo_009")
+	if not is_instance_valid(mesh_cuerpo):
+		mesh_cuerpo = modelo_fantasma.find_child("Cubo*", true, false) as MeshInstance3D
+	if is_instance_valid(mesh_cuerpo) and MAT_FANTASMA_CUERPO != null:
+		mesh_cuerpo.set_surface_override_material(0, MAT_FANTASMA_CUERPO)

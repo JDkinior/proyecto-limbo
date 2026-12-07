@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/characters/fantasma_cuerpo.gdshader" id="1_fantasma_sh"]
+
+[resource]
+resource_name = "M_Fantasma_Cuerpo"
+render_priority = 0
+shader = ExtResource("1_fantasma_sh")
+shader_parameter/color_luz = Color(0.13, 0.53, 1, 1)
+shader_parameter/color_sombra = Color(0.08, 0.37, 0.92, 1)
+shader_parameter/umbral_luz = 0.05
+shader_parameter/suavizado_transicion = 0.42
+shader_parameter/luminosidad_sombra = 0.19
+shader_parameter/specular = 0.53
+shader_parameter/roughness = 0.32
+shader_parameter/rim = 0.3
+shader_parameter/rim_tint = 0.5
+shader_parameter/color_contorno = Color(0.45, 0.88, 1, 1)
+shader_parameter/potencia_contorno = 2.8
+shader_parameter/intensidad_contorno = 0.54
+shader_parameter/color_brillo_bloom = Color(0.75, 0.94, 1, 1)
+shader_parameter/brillo_bloom_exponente = 34.0
+shader_parameter/intensidad_brillo_bloom = 0.62
+shader_parameter/dir_sol_mundo = Vector3(-0.25, 0.8660254, -0.4330127)

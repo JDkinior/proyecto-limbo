@@ -898,6 +898,112 @@ static func registrar_animaciones_vivo(anim_player: AnimationPlayer, skel: Skele
 		]
 	))
 
+	# 14. choque_rebote: Impacto hacia atrás al chocar durante el dash/embate
+	_registrar_en_libreria(lib, "choque_rebote", construir_animacion_huesos(
+		anim_player, skel, 0.36, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(-16, 0, 0),
+					"Antebrazo.L": Vector3(0, -14, 48),
+					"Antebrazo.R": Vector3(0, 14, -48),
+					"Pierna.L.001": Vector3(-28, 0, 10),
+					"Pierna.R.001": Vector3(-28, 0, -10),
+					"Pelo": Vector3(-20, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.02, 0)}
+			},
+			{
+				"t": 0.14,
+				"rot": {
+					"Cuerpo": Vector3(-24, 0, 0),
+					"Antebrazo.L": Vector3(0, -18, 58),
+					"Antebrazo.R": Vector3(0, 18, -58),
+					"Pierna.L.001": Vector3(-38, 0, 14),
+					"Pierna.R.001": Vector3(-38, 0, -14),
+					"Pelo": Vector3(-28, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.04, 0)}
+			},
+			{
+				"t": 0.36,
+				"rot": {
+					"Cuerpo": Vector3(-10, 0, 0),
+					"Antebrazo.L": Vector3(0, -10, 34),
+					"Antebrazo.R": Vector3(0, 10, -34),
+					"Pierna.L.001": Vector3(-18, 0, 8),
+					"Pierna.R.001": Vector3(-18, 0, -8),
+					"Pelo": Vector3(-12, 0, 0)
+				}
+			}
+		]
+	))
+
+	# 15. choque_sacudirse_levantarse: Se sacude tras caer y se vuelve a levantar con agilidad
+	_registrar_en_libreria(lib, "choque_sacudirse_levantarse", construir_animacion_huesos(
+		anim_player, skel, 0.58, Animation.LOOP_NONE, [
+			{
+				"t": 0.0,
+				"rot": {
+					"Cuerpo": Vector3(18, 0, 0),
+					"Antebrazo.L": Vector3(0, 16, -24),
+					"Antebrazo.R": Vector3(0, -16, 24),
+					"Pierna.L.001": Vector3(-24, 0, 12),
+					"Pierna.R.001": Vector3(-24, 0, -12),
+					"Pelo": Vector3(16, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.10, 0)}
+			},
+			{
+				"t": 0.14,
+				"rot": {
+					"Cuerpo": Vector3(10, -14, -10),
+					"Antebrazo.L": Vector3(0, -12, 32),
+					"Antebrazo.R": Vector3(0, 12, -20),
+					"Pierna.L.001": Vector3(-14, 0, 8),
+					"Pierna.R.001": Vector3(-14, 0, -8),
+					"Pelo": Vector3(10, -24, -14)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.07, 0)}
+			},
+			{
+				"t": 0.26,
+				"rot": {
+					"Cuerpo": Vector3(8, 14, 10),
+					"Antebrazo.L": Vector3(0, -12, 20),
+					"Antebrazo.R": Vector3(0, 12, -32),
+					"Pierna.L.001": Vector3(-10, 0, 6),
+					"Pierna.R.001": Vector3(-10, 0, -6),
+					"Pelo": Vector3(8, 24, 14)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.05, 0)}
+			},
+			{
+				"t": 0.38,
+				"rot": {
+					"Cuerpo": Vector3(4, -10, -7),
+					"Antebrazo.L": Vector3(0, -8, 26),
+					"Antebrazo.R": Vector3(0, 8, -26),
+					"Pierna.L.001": Vector3(-6, 0, 4),
+					"Pierna.R.001": Vector3(-6, 0, -4),
+					"Pelo": Vector3(4, -18, -10)
+				},
+				"pos": {"Cuerpo": Vector3(0, -0.02, 0)}
+			},
+			{
+				"t": 0.48,
+				"rot": {
+					"Cuerpo": Vector3(-6, 0, 0),
+					"Antebrazo.L": Vector3(0, -6, 36),
+					"Antebrazo.R": Vector3(0, 6, -36),
+					"Pelo": Vector3(-10, 0, 0)
+				},
+				"pos": {"Cuerpo": Vector3(0, 0.03, 0)}
+			},
+			{"t": 0.58, "rot": {}}
+		]
+	))
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CATÁLOGO DE ANIMACIONES DE EL FANTASMA
 # ─────────────────────────────────────────────────────────────────────────────
@@ -914,11 +1020,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.0,
 				"rot": {
 					"Cuerpo": Vector3(6, 0, 0),
-					"Brazo.L": Vector3(0, 8, -8),
+					"Brazo.L": Vector3(0, 2, -2),
 					"Antebrazo.L": Vector3(0, 10, -16),
-					"Brazo.R": Vector3(0, -8, 8),
+					"Brazo.R": Vector3(0, -2, 2),
 					"Antebrazo.R": Vector3(0, -10, 16),
-					"Cadera": Vector3(-6, 0, 0),
+					"Cadera": Vector3(-3, 0, 0),
 					"Cadera.001": Vector3(-18, 0, 0),
 					"Pelo": Vector3(12, 0, 0)
 				},
@@ -928,11 +1034,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.16,
 				"rot": {
 					"Cuerpo": Vector3(-8, 0, 0),
-					"Brazo.L": Vector3(0, -10, 16),
+					"Brazo.L": Vector3(0, -2, 4),
 					"Antebrazo.L": Vector3(0, -18, 56),
-					"Brazo.R": Vector3(0, 10, -16),
+					"Brazo.R": Vector3(0, 2, -4),
 					"Antebrazo.R": Vector3(0, 18, -56),
-					"Cadera": Vector3(10, 0, 0),
+					"Cadera": Vector3(4, 0, 0),
 					"Cadera.001": Vector3(34, 0, 0),
 					"Pelo": Vector3(-24, 0, 0)
 				},
@@ -942,11 +1048,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.42,
 				"rot": {
 					"Cuerpo": Vector3(-2, 0, 0),
-					"Brazo.L": Vector3(0, -8, 15),
+					"Brazo.L": Vector3(0, -2, 4),
 					"Antebrazo.L": Vector3(0, -12, 50),
-					"Brazo.R": Vector3(0, 8, -15),
+					"Brazo.R": Vector3(0, 2, -4),
 					"Antebrazo.R": Vector3(0, 12, -50),
-					"Cadera": Vector3(6, 0, 0),
+					"Cadera": Vector3(3, 0, 0),
 					"Cadera.001": Vector3(18, 0, 0),
 					"Pelo": Vector3(-10, 0, 0)
 				}
@@ -961,38 +1067,64 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.0,
 				"rot": {
 					"Cuerpo": Vector3(6, 0, 0),
-					"Brazo.L": Vector3(0, -6, 15),
+					"Brazo.L": Vector3(0, -2, 4),
 					"Antebrazo.L": Vector3(0, -8, 46),
-					"Brazo.R": Vector3(0, 6, -15),
-					"Antebrazo.R": Vector3(0, 8, -56),
-					"Cadera": Vector3(-4, 0, 0),
-					"Cadera.001": Vector3(-18, 0, 10),
+					"Brazo.R": Vector3(0, 2, -4),
+					"Antebrazo.R": Vector3(0, 8, -54),
+					"Cadera": Vector3(2, 0, 0),
+					"Cadera.001": Vector3(-14, 0, 8),
 					"Pelo": Vector3(22, 0, 0)
+				}
+			},
+			{
+				"t": 0.15,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, -2, 4),
+					"Antebrazo.L": Vector3(0, -8, 50),
+					"Brazo.R": Vector3(0, 2, -4),
+					"Antebrazo.R": Vector3(0, 8, -50),
+					"Cadera": Vector3(2, 0, 0),
+					"Cadera.001": Vector3(-2, 0, 0),
+					"Pelo": Vector3(26, 0, 0)
 				}
 			},
 			{
 				"t": 0.30,
 				"rot": {
 					"Cuerpo": Vector3(6, 0, 0),
-					"Brazo.L": Vector3(0, -6, 15),
-					"Antebrazo.L": Vector3(0, -8, 56),
-					"Brazo.R": Vector3(0, 6, -15),
+					"Brazo.L": Vector3(0, -2, 4),
+					"Antebrazo.L": Vector3(0, -8, 54),
+					"Brazo.R": Vector3(0, 2, -4),
 					"Antebrazo.R": Vector3(0, 8, -46),
-					"Cadera": Vector3(4, 0, 0),
-					"Cadera.001": Vector3(12, 0, -10),
-					"Pelo": Vector3(30, 0, 0)
+					"Cadera": Vector3(2, 0, 0),
+					"Cadera.001": Vector3(10, 0, -8),
+					"Pelo": Vector3(28, 0, 0)
+				}
+			},
+			{
+				"t": 0.45,
+				"rot": {
+					"Cuerpo": Vector3(6, 0, 0),
+					"Brazo.L": Vector3(0, -2, 4),
+					"Antebrazo.L": Vector3(0, -8, 50),
+					"Brazo.R": Vector3(0, 2, -4),
+					"Antebrazo.R": Vector3(0, 8, -50),
+					"Cadera": Vector3(2, 0, 0),
+					"Cadera.001": Vector3(-2, 0, 0),
+					"Pelo": Vector3(26, 0, 0)
 				}
 			},
 			{
 				"t": 0.60,
 				"rot": {
 					"Cuerpo": Vector3(6, 0, 0),
-					"Brazo.L": Vector3(0, -6, 15),
+					"Brazo.L": Vector3(0, -2, 4),
 					"Antebrazo.L": Vector3(0, -8, 46),
-					"Brazo.R": Vector3(0, 6, -15),
-					"Antebrazo.R": Vector3(0, 8, -56),
-					"Cadera": Vector3(-4, 0, 0),
-					"Cadera.001": Vector3(-18, 0, 10),
+					"Brazo.R": Vector3(0, 2, -4),
+					"Antebrazo.R": Vector3(0, 8, -54),
+					"Cadera": Vector3(2, 0, 0),
+					"Cadera.001": Vector3(-14, 0, 8),
 					"Pelo": Vector3(22, 0, 0)
 				}
 			}
@@ -1006,38 +1138,64 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.0,
 				"rot": {
 					"Cuerpo": Vector3(10, 0, 0),
-					"Brazo.L": Vector3(0, 4, 12),
+					"Brazo.L": Vector3(0, 2, 4),
 					"Antebrazo.L": Vector3(0, 6, 26),
-					"Brazo.R": Vector3(0, -4, -20),
-					"Antebrazo.R": Vector3(0, -6, -42),
-					"Cadera": Vector3(10, 0, 0),
-					"Cadera.001": Vector3(28, 0, 8),
+					"Brazo.R": Vector3(0, -2, -4),
+					"Antebrazo.R": Vector3(0, -6, -40),
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(24, 0, 8),
 					"Pelo": Vector3(14, 0, 0)
+				}
+			},
+			{
+				"t": 0.18,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, 2, 4),
+					"Antebrazo.L": Vector3(0, 6, 33),
+					"Brazo.R": Vector3(0, -2, -4),
+					"Antebrazo.R": Vector3(0, -6, -33),
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(29, 0, 0),
+					"Pelo": Vector3(17, 0, 0)
 				}
 			},
 			{
 				"t": 0.36,
 				"rot": {
 					"Cuerpo": Vector3(10, 0, 0),
-					"Brazo.L": Vector3(0, 4, 20),
-					"Antebrazo.L": Vector3(0, 6, 42),
-					"Brazo.R": Vector3(0, -4, -12),
+					"Brazo.L": Vector3(0, 2, 4),
+					"Antebrazo.L": Vector3(0, 6, 40),
+					"Brazo.R": Vector3(0, -2, -4),
 					"Antebrazo.R": Vector3(0, -6, -26),
-					"Cadera": Vector3(10, 0, 0),
-					"Cadera.001": Vector3(38, 0, -8),
-					"Pelo": Vector3(22, 0, 0)
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(34, 0, -8),
+					"Pelo": Vector3(20, 0, 0)
+				}
+			},
+			{
+				"t": 0.54,
+				"rot": {
+					"Cuerpo": Vector3(10, 0, 0),
+					"Brazo.L": Vector3(0, 2, 4),
+					"Antebrazo.L": Vector3(0, 6, 33),
+					"Brazo.R": Vector3(0, -2, -4),
+					"Antebrazo.R": Vector3(0, -6, -33),
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(29, 0, 0),
+					"Pelo": Vector3(17, 0, 0)
 				}
 			},
 			{
 				"t": 0.72,
 				"rot": {
 					"Cuerpo": Vector3(10, 0, 0),
-					"Brazo.L": Vector3(0, 4, 12),
+					"Brazo.L": Vector3(0, 2, 4),
 					"Antebrazo.L": Vector3(0, 6, 26),
-					"Brazo.R": Vector3(0, -4, -20),
-					"Antebrazo.R": Vector3(0, -6, -42),
-					"Cadera": Vector3(10, 0, 0),
-					"Cadera.001": Vector3(28, 0, 8),
+					"Brazo.R": Vector3(0, -2, -4),
+					"Antebrazo.R": Vector3(0, -6, -40),
+					"Cadera": Vector3(4, 0, 0),
+					"Cadera.001": Vector3(24, 0, 8),
 					"Pelo": Vector3(14, 0, 0)
 				}
 			}
@@ -1106,7 +1264,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, -10),
 					"Cadera": Vector3(0, 0, -6),
 					"Cadera.001": Vector3(0, 0, 16),
-					"Brazo.R": Vector3(0, 10, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 18, -52),
 					"Antebrazo.L": Vector3(0, 0, 8),
 					"Pelo": Vector3(-8, 0, -12)
@@ -1118,7 +1276,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, -10),
 					"Cadera": Vector3(0, 0, -6),
 					"Cadera.001": Vector3(0, 0, 16),
-					"Brazo.R": Vector3(0, 10, -10),
+					"Brazo.R": Vector3(0, 3, -3),
 					"Antebrazo.R": Vector3(0, 18, -34),
 					"Antebrazo.L": Vector3(0, 0, 8),
 					"Pelo": Vector3(-8, 0, -10)
@@ -1130,7 +1288,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, -10),
 					"Cadera": Vector3(0, 0, -6),
 					"Cadera.001": Vector3(0, 0, 16),
-					"Brazo.R": Vector3(0, 10, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 18, -56),
 					"Antebrazo.L": Vector3(0, 0, 8),
 					"Pelo": Vector3(-8, 0, -12)
@@ -1142,7 +1300,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, -8),
 					"Cadera": Vector3(0, 0, -4),
 					"Cadera.001": Vector3(0, 0, 12),
-					"Brazo.R": Vector3(0, 10, -10),
+					"Brazo.R": Vector3(0, 3, -3),
 					"Antebrazo.R": Vector3(0, 18, -36),
 					"Antebrazo.L": Vector3(0, 0, 6),
 					"Pelo": Vector3(-6, 0, -8)
@@ -1160,11 +1318,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.65,
 				"rot": {
 					"Cuerpo": Vector3(-10, 0, 0),
-					"Brazo.L": Vector3(0, -8, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -14, 48),
-					"Brazo.R": Vector3(0, 8, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 14, -48),
-					"Cadera": Vector3(-6, 0, 0),
+					"Cadera": Vector3(-4, 0, 0),
 					"Cadera.001": Vector3(-22, 0, 12),
 					"Pelo": Vector3(-18, 0, 0)
 				},
@@ -1174,11 +1332,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 1.30,
 				"rot": {
 					"Cuerpo": Vector3(-6, 0, 0),
-					"Brazo.L": Vector3(0, -8, 12),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -12, 40),
-					"Brazo.R": Vector3(0, 8, -12),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 12, -40),
-					"Cadera": Vector3(8, 0, 0),
+					"Cadera": Vector3(4, 0, 0),
 					"Cadera.001": Vector3(24, 0, -12),
 					"Pelo": Vector3(-10, 0, 0)
 				},
@@ -1195,11 +1353,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.0,
 				"rot": {
 					"Cuerpo": Vector3(10, 0, 0),
-					"Brazo.L": Vector3(0, -10, -4),
+					"Brazo.L": Vector3(0, -3, -2),
 					"Antebrazo.L": Vector3(0, -34, 12),
-					"Brazo.R": Vector3(0, 10, 4),
+					"Brazo.R": Vector3(0, 3, 2),
 					"Antebrazo.R": Vector3(0, 34, -12),
-					"Cadera": Vector3(-6, 0, 0),
+					"Cadera": Vector3(-4, 0, 0),
 					"Cadera.001": Vector3(-18, 0, 0),
 					"Pelo": Vector3(14, 0, 0)
 				},
@@ -1209,11 +1367,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.18,
 				"rot": {
 					"Cuerpo": Vector3(-14, 0, 0),
-					"Brazo.L": Vector3(0, -10, 16),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -24, 50),
-					"Brazo.R": Vector3(0, 10, -16),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 24, -50),
-					"Cadera": Vector3(8, 0, 0),
+					"Cadera": Vector3(4, 0, 0),
 					"Cadera.001": Vector3(26, 0, 0),
 					"Pelo": Vector3(-24, 0, 0)
 				},
@@ -1223,11 +1381,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.36,
 				"rot": {
 					"Cuerpo": Vector3(-12, 0, 0),
-					"Brazo.L": Vector3(0, -12, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -24, 42),
-					"Brazo.R": Vector3(0, 12, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 24, -42),
-					"Cadera": Vector3(6, 0, -4),
+					"Cadera": Vector3(3, 0, -2),
 					"Cadera.001": Vector3(18, 0, 10),
 					"Pelo": Vector3(-18, 0, 0)
 				},
@@ -1243,11 +1401,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.0,
 				"rot": {
 					"Cuerpo": Vector3(-10, 0, -4),
-					"Brazo.L": Vector3(0, -12, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -22, 38),
-					"Brazo.R": Vector3(0, 12, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 22, -50),
-					"Cadera": Vector3(6, 0, -6),
+					"Cadera": Vector3(3, 0, -2),
 					"Cadera.001": Vector3(14, 0, 14),
 					"Pelo": Vector3(-14, 0, -6)
 				},
@@ -1257,11 +1415,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.50,
 				"rot": {
 					"Cuerpo": Vector3(-14, 0, 4),
-					"Brazo.L": Vector3(0, -12, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -30, 50),
-					"Brazo.R": Vector3(0, 12, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 30, -38),
-					"Cadera": Vector3(6, 0, 6),
+					"Cadera": Vector3(3, 0, 2),
 					"Cadera.001": Vector3(24, 0, -14),
 					"Pelo": Vector3(-22, 0, 6)
 				},
@@ -1271,11 +1429,11 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 1.00,
 				"rot": {
 					"Cuerpo": Vector3(-10, 0, -4),
-					"Brazo.L": Vector3(0, -12, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -22, 38),
-					"Brazo.R": Vector3(0, 12, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 22, -50),
-					"Cadera": Vector3(6, 0, -6),
+					"Cadera": Vector3(3, 0, -2),
 					"Cadera.001": Vector3(14, 0, 14),
 					"Pelo": Vector3(-14, 0, -6)
 				},
@@ -1294,9 +1452,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(-4, 0, 10),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(8, 0, -24),
-					"Brazo.L": Vector3(0, -8, 10),
+					"Brazo.L": Vector3(0, -2, 3),
 					"Antebrazo.L": Vector3(0, -26, 38),
-					"Brazo.R": Vector3(0, 8, -10),
+					"Brazo.R": Vector3(0, 2, -3),
 					"Antebrazo.R": Vector3(0, 26, -38),
 					"Pelo": Vector3(-10, 0, 12)
 				},
@@ -1308,9 +1466,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(-4, 0, -10),
 					"Cadera": Vector3(0, 0, -6),
 					"Cadera.001": Vector3(8, 0, 24),
-					"Brazo.L": Vector3(0, -8, 10),
+					"Brazo.L": Vector3(0, -2, 3),
 					"Antebrazo.L": Vector3(0, -26, 42),
-					"Brazo.R": Vector3(0, 8, -10),
+					"Brazo.R": Vector3(0, 2, -3),
 					"Antebrazo.R": Vector3(0, 26, -34),
 					"Pelo": Vector3(-10, 0, -12)
 				},
@@ -1322,9 +1480,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(-3, 0, 8),
 					"Cadera": Vector3(0, 0, 4),
 					"Cadera.001": Vector3(6, 0, -18),
-					"Brazo.L": Vector3(0, -6, 8),
+					"Brazo.L": Vector3(0, -2, 3),
 					"Antebrazo.L": Vector3(0, -20, 34),
-					"Brazo.R": Vector3(0, 6, -8),
+					"Brazo.R": Vector3(0, 2, -3),
 					"Antebrazo.R": Vector3(0, 20, -34),
 					"Pelo": Vector3(-8, 0, 10)
 				},
@@ -1362,7 +1520,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 8),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(0, 0, -16),
-					"Brazo.L": Vector3(0, -10, 12),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -20, 52),
 					"Antebrazo.R": Vector3(0, 0, -8),
 					"Pelo": Vector3(-8, 0, 10)
@@ -1374,7 +1532,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 8),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(0, 0, 14),
-					"Brazo.L": Vector3(0, -10, 10),
+					"Brazo.L": Vector3(0, -3, 3),
 					"Antebrazo.L": Vector3(0, -20, 32),
 					"Antebrazo.R": Vector3(0, 0, -8),
 					"Pelo": Vector3(-6, 0, 8)
@@ -1386,7 +1544,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 8),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(0, 0, -16),
-					"Brazo.L": Vector3(0, -10, 12),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -20, 56),
 					"Antebrazo.R": Vector3(0, 0, -8),
 					"Pelo": Vector3(-8, 0, 10)
@@ -1398,7 +1556,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 6),
 					"Cadera": Vector3(0, 0, 4),
 					"Cadera.001": Vector3(0, 0, 8),
-					"Brazo.L": Vector3(0, -8, 10),
+					"Brazo.L": Vector3(0, -2, 3),
 					"Antebrazo.L": Vector3(0, -16, 34),
 					"Pelo": Vector3(-4, 0, 6)
 				}
@@ -1415,9 +1573,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.28,
 				"rot": {
 					"Cuerpo": Vector3(-8, 0, 0),
-					"Brazo.L": Vector3(0, 10, -6),
+					"Brazo.L": Vector3(0, 2, -2),
 					"Antebrazo.L": Vector3(0, 14, 12),
-					"Brazo.R": Vector3(0, -10, 6),
+					"Brazo.R": Vector3(0, -2, 2),
 					"Antebrazo.R": Vector3(0, -14, -12),
 					"Cadera": Vector3(-6, 0, 0),
 					"Cadera.001": Vector3(-16, 0, 0),
@@ -1429,9 +1587,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 0.60,
 				"rot": {
 					"Cuerpo": Vector3(14, 0, 0),
-					"Brazo.L": Vector3(0, -12, 16),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -28, 54),
-					"Brazo.R": Vector3(0, 12, -16),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 28, -54),
 					"Cadera": Vector3(10, 0, 0),
 					"Cadera.001": Vector3(26, 0, 0),
@@ -1443,9 +1601,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 1.05,
 				"rot": {
 					"Cuerpo": Vector3(10, 0, 0),
-					"Brazo.L": Vector3(0, -10, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -22, 46),
-					"Brazo.R": Vector3(0, 10, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 22, -46),
 					"Cadera": Vector3(8, 0, 0),
 					"Cadera.001": Vector3(20, 0, 0),
@@ -1501,7 +1659,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 11),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(6, 0, -22),
-					"Brazo.R": Vector3(0, 8, -12),
+					"Brazo.R": Vector3(0, 2, -3),
 					"Antebrazo.R": Vector3(0, 10, -48),
 					"Antebrazo.L": Vector3(0, -8, 14),
 					"Pelo": Vector3(-8, 0, 14)
@@ -1514,7 +1672,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, -11),
 					"Cadera": Vector3(0, 0, -6),
 					"Cadera.001": Vector3(6, 0, 22),
-					"Brazo.L": Vector3(0, -8, 12),
+					"Brazo.L": Vector3(0, -2, 3),
 					"Antebrazo.L": Vector3(0, -10, 48),
 					"Antebrazo.R": Vector3(0, 8, -14),
 					"Pelo": Vector3(-8, 0, -14)
@@ -1527,7 +1685,7 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 					"Cuerpo": Vector3(0, 0, 11),
 					"Cadera": Vector3(0, 0, 6),
 					"Cadera.001": Vector3(6, 0, -22),
-					"Brazo.R": Vector3(0, 8, -12),
+					"Brazo.R": Vector3(0, 2, -3),
 					"Antebrazo.R": Vector3(0, 10, -48),
 					"Antebrazo.L": Vector3(0, -8, 14),
 					"Pelo": Vector3(-8, 0, 14)
@@ -1538,9 +1696,9 @@ static func registrar_animaciones_fantasma(anim_player: AnimationPlayer, skel: S
 				"t": 2.30,
 				"rot": {
 					"Cuerpo": Vector3(-8, 0, 0),
-					"Brazo.L": Vector3(0, -10, 14),
+					"Brazo.L": Vector3(0, -3, 4),
 					"Antebrazo.L": Vector3(0, -14, 54),
-					"Brazo.R": Vector3(0, 10, -14),
+					"Brazo.R": Vector3(0, 3, -4),
 					"Antebrazo.R": Vector3(0, 14, -54),
 					"Cadera": Vector3(6, 0, 0),
 					"Cadera.001": Vector3(20, 0, 0),
