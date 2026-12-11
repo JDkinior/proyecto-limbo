@@ -559,7 +559,9 @@ func iniciar_rebote_sobre_entidad(entidad: Node3D) -> void:
 func _iniciar_rebote_sobre_fantasma(fantasma: Node3D) -> void:
 	_rebotando_sobre_fantasma = true
 	_fantasma_objetivo_rebote = fantasma
-	if fantasma.has_method("recibir_pisada_de_companero"):
+	if multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and fantasma.has_method("rpc_recibir_pisada_de_companero"):
+		fantasma.rpc("rpc_recibir_pisada_de_companero")
+	elif fantasma.has_method("recibir_pisada_de_companero"):
 		fantasma.recibir_pisada_de_companero()
 	velocity = Vector3.ZERO
 
@@ -639,6 +641,14 @@ func ejecutar_embate() -> void:
 	embate_realizado.emit()
 	print("[Jugador] ¡Embate físico en 360° ejecutado!")
 
+func _aplicar_impulso_rigidbody(cuerpo: RigidBody3D, impulso: Vector3) -> void:
+	if not is_instance_valid(cuerpo):
+		return
+	if multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and cuerpo.has_method("rpc_aplicar_impulso"):
+		cuerpo.rpc("rpc_aplicar_impulso", impulso)
+	else:
+		cuerpo.apply_central_impulse(impulso)
+
 func _comprobar_impacto_frontal(direccion: Vector3) -> void:
 	var espacio_fisica = get_world_3d().direct_space_state
 	if not espacio_fisica:
@@ -656,7 +666,7 @@ func _comprobar_impacto_frontal(direccion: Vector3) -> void:
 					if es_activo() and is_instance_valid(vib_mgr):
 						vib_mgr.vibrar_impacto_fuerte()
 				elif colisionador is RigidBody3D:
-					colisionador.apply_central_impulse(direccion * 7.0)
+					_aplicar_impulso_rigidbody(colisionador, direccion * 7.0)
 					var vib_mgr = _get_vibration_manager()
 					if es_activo() and is_instance_valid(vib_mgr):
 						vib_mgr.vibrar_embate()
@@ -724,7 +734,7 @@ func _comprobar_impacto_ground_pound() -> void:
 			elif colisionador.has_method("activar"):
 				colisionador.activar(self)
 			elif colisionador is RigidBody3D:
-				colisionador.apply_central_impulse(Vector3.DOWN * 6.0)
+				_aplicar_impulso_rigidbody(colisionador, Vector3.DOWN * 6.0)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func rpc_reproducir_embate() -> void:
@@ -765,7 +775,7 @@ func _comprobar_choque_dash() -> bool:
 			elif objetivo.has_method("recibir_impacto"):
 				objetivo.recibir_impacto(self)
 		elif colisionador is RigidBody3D:
-			(colisionador as RigidBody3D).apply_central_impulse(_dir_avance_dash * 7.0)
+			_aplicar_impulso_rigidbody(colisionador as RigidBody3D, _dir_avance_dash * 7.0)
 		_iniciar_choque_dash(n_h, objetivo if is_instance_valid(objetivo) else (colisionador as Node))
 		return true
 	return false
@@ -1400,11 +1410,12 @@ static func _crear_malla_nube_lowpoly(radio: float = 0.16) -> ArrayMesh:
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-	# Marca stencil (ref 1): el X-Ray del personaje no se dibuja sobre las partículas
-	mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-	mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-	mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-	mat.stencil_reference = 1
+	# Marca stencil (ref 1): el X-Ray del personaje no se dibuja sobre las partículas (solo Desktop)
+	if not (OS.get_name() in ["Android", "iOS"]):
+		mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+		mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+		mat.stencil_reference = 1
 	st.set_material(mat)
 
 	_malla_nube_lowpoly_cache = st.commit()
@@ -1420,40 +1431,40 @@ func _configurar_particulas_lowpoly() -> void:
 
 	if is_instance_valid(particulas_polvo):
 		particulas_polvo.mesh = malla_lowpoly
-		# Nivel de los pies en la base de la cápsula (-0.42) y ligeramente detrás de los talones (z = 0.16)
-		particulas_polvo.position = Vector3(0.0, -0.42, 0.16)
+		# Nivel de los pies en la base de la cápsula (-0.52) y ligeramente detrás de los talones (z = 0.16)
+		particulas_polvo.position = Vector3(0.0, -0.52, 0.16)
 		particulas_polvo.amount = 10
 		particulas_polvo.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		particulas_polvo.emission_box_extents = Vector3(0.16, 0.03, 0.08)
-		particulas_polvo.direction = Vector3(0.0, 0.25, 0.85) # En espacio local del personaje, +Z es hacia atrás de los pies
+		particulas_polvo.emission_box_extents = Vector3(0.16, 0.02, 0.08)
+		particulas_polvo.direction = Vector3(0.0, 0.12, 0.85) # En espacio local del personaje, +Z es hacia atrás de los pies
 		particulas_polvo.spread = 28.0
 		particulas_polvo.scale_amount_curve = curva_escala
 		particulas_polvo.color_ramp = null
 		particulas_polvo.color = Color(1.0, 1.0, 1.0, 1.0)
-		particulas_polvo.gravity = Vector3(0.0, 0.4, 0.0)
+		particulas_polvo.gravity = Vector3(0.0, 0.12, 0.0)
 
 	if is_instance_valid(particulas_aterrizaje):
 		particulas_aterrizaje.mesh = malla_lowpoly
-		# Justo a ras de los pies (-0.42)
-		particulas_aterrizaje.position = Vector3(0.0, -0.42, 0.0)
+		# Justo a ras de los pies (-0.52)
+		particulas_aterrizaje.position = Vector3(0.0, -0.52, 0.0)
 		particulas_aterrizaje.amount = 16
 		particulas_aterrizaje.lifetime = 0.42
 		particulas_aterrizaje.explosiveness = 0.98
 		particulas_aterrizaje.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		particulas_aterrizaje.emission_ring_axis = Vector3(0.0, 1.0, 0.0)
-		particulas_aterrizaje.emission_ring_height = 0.04
+		particulas_aterrizaje.emission_ring_height = 0.02
 		particulas_aterrizaje.emission_ring_radius = 0.28
 		particulas_aterrizaje.emission_ring_inner_radius = 0.22
-		# Velocidad inicial 0 y aceleración radial positiva para que nazcan en círculo alrededor de los pies
+		# Velocidad inicial baja y aceleración radial positiva para que nazcan en círculo alrededor de los pies
 		# y se expandan radialmente hacia afuera en 360° de forma uniforme
-		particulas_aterrizaje.direction = Vector3(0.0, 1.0, 0.0)
+		particulas_aterrizaje.direction = Vector3(0.0, 0.18, 0.0)
 		particulas_aterrizaje.spread = 15.0
 		particulas_aterrizaje.flatness = 0.0
-		particulas_aterrizaje.initial_velocity_min = 0.15
-		particulas_aterrizaje.initial_velocity_max = 0.35
+		particulas_aterrizaje.initial_velocity_min = 0.05
+		particulas_aterrizaje.initial_velocity_max = 0.14
 		particulas_aterrizaje.radial_accel_min = 12.0
 		particulas_aterrizaje.radial_accel_max = 16.0
-		particulas_aterrizaje.gravity = Vector3(0.0, 0.4, 0.0)
+		particulas_aterrizaje.gravity = Vector3(0.0, 0.08, 0.0)
 		particulas_aterrizaje.damping_min = 6.5
 		particulas_aterrizaje.damping_max = 8.5
 		particulas_aterrizaje.scale_amount_min = 0.85
@@ -1465,7 +1476,7 @@ func _configurar_particulas_lowpoly() -> void:
 func _emitir_rafaga_particulas_impacto(es_impacto_fuerte: bool = false) -> void:
 	if not is_instance_valid(particulas_aterrizaje):
 		return
-	particulas_aterrizaje.position = Vector3(0.0, -0.40 if es_impacto_fuerte else -0.42, 0.0)
+	particulas_aterrizaje.position = Vector3(0.0, -0.52, 0.0)
 	particulas_aterrizaje.emission_ring_radius = 0.34 if es_impacto_fuerte else 0.26
 	particulas_aterrizaje.emission_ring_inner_radius = 0.26 if es_impacto_fuerte else 0.20
 	particulas_aterrizaje.radial_accel_min = 16.0 if es_impacto_fuerte else 10.5
@@ -1494,14 +1505,14 @@ func _actualizar_particulas_polvo(vel_y_previa: float = 0.0):
 		particulas_polvo.emitting = se_mueve
 		
 		if se_mueve:
-			particulas_polvo.position = Vector3(0.0, -0.42, 0.16)
+			particulas_polvo.position = Vector3(0.0, -0.52, 0.16)
 			var factor = clampf((vel_horizontal - 0.35) / maxf(VELOCIDAD - 0.35, 0.1), 0.0, 1.0)
 			particulas_polvo.scale_amount_min = lerpf(0.60, 0.90, factor)
 			particulas_polvo.scale_amount_max = lerpf(0.85, 1.25, factor)
 			particulas_polvo.initial_velocity_min = lerpf(0.5, 1.1, factor)
 			particulas_polvo.initial_velocity_max = lerpf(0.9, 1.8, factor)
 			particulas_polvo.lifetime = lerpf(0.26, 0.36, factor)
-			particulas_polvo.direction = Vector3(0.0, 0.25, 0.85) # Siempre hacia atrás desde los talones en espacio local
+			particulas_polvo.direction = Vector3(0.0, 0.12, 0.85) # Siempre hacia atrás desde los talones en espacio local
 
 func _emitir_impacto_aterrizaje(es_fuerte: bool = false):
 	var vib_mgr = _get_vibration_manager()
@@ -1524,20 +1535,20 @@ func _al_iniciar_derrape(velocidad: float, direccion_input: Vector3) -> void:
 func _al_procesar_derrape(delta: float, velocidad: float) -> void:
 	super(delta, velocidad)
 	if is_instance_valid(particulas_polvo):
-		particulas_polvo.position = Vector3(0.0, -0.40, 0.0) # En los pies durante el derrape
+		particulas_polvo.position = Vector3(0.0, -0.52, 0.0) # En los pies durante el derrape
 		particulas_polvo.emitting = true
 		particulas_polvo.scale_amount_min = 0.85
 		particulas_polvo.scale_amount_max = 1.40
-		particulas_polvo.direction = Vector3(0.0, 0.35, -0.65)
+		particulas_polvo.direction = Vector3(0.0, 0.15, -0.65)
 
 func _al_finalizar_derrape() -> void:
 	super()
 	if is_instance_valid(particulas_polvo):
-		particulas_polvo.position = Vector3(0.0, -0.42, 0.16)
+		particulas_polvo.position = Vector3(0.0, -0.52, 0.16)
 		particulas_polvo.scale_amount_min = 0.60
 		particulas_polvo.scale_amount_max = 1.10
 	if is_instance_valid(particulas_aterrizaje):
-		particulas_aterrizaje.position = Vector3(0.0, -0.42, 0.0)
+		particulas_aterrizaje.position = Vector3(0.0, -0.52, 0.0)
 
 func _al_realizar_salto_derrape() -> void:
 	super()

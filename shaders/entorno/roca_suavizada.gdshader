@@ -85,11 +85,14 @@ void vertex() {
 		r_pos = vec3(r_pos.x * cy + r_pos.z * sy, r_pos.y, -r_pos.x * sy + r_pos.z * cy);
 		r_norm = vec3(r_norm.x * cy + r_norm.z * sy, r_norm.y, -r_norm.x * sy + r_norm.z * cy);
 
-		NORMAL = normalize(r_norm);
+		float r_len = length(r_norm);
+		NORMAL = r_len > 0.0001 ? r_norm / r_len : vec3(0.0, 1.0, 0.0);
 		VERTEX = centro_roca + r_pos + desplazamiento;
 	}
 
-	v_normal_smooth_view = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 n_mv = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float n_mv_len = length(n_mv);
+	v_normal_smooth_view = n_mv_len > 0.00001 ? n_mv / n_mv_len : vec3(0.0, 0.0, 1.0);
 	v_color = COLOR.rgb;
 	v_vertex_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -102,8 +105,11 @@ void fragment() {
 	// 1. Normal geométrica plana del triángulo vs normal suavizada por secciones (Auto Smooth)
 	vec3 ddx_pos = dFdx(v_vertex_view);
 	vec3 ddy_pos = dFdy(v_vertex_view);
-	vec3 normal_geom_flat = normalize(cross(ddy_pos, ddx_pos));
-	vec3 normal_sec_smooth = normalize(v_normal_smooth_view);
+	vec3 g_cross = cross(ddy_pos, ddx_pos);
+	float g_len = length(g_cross);
+	float s_len = length(v_normal_smooth_view);
+	vec3 normal_sec_smooth = s_len > 0.00001 ? v_normal_smooth_view / s_len : vec3(0.0, 0.0, 1.0);
+	vec3 normal_geom_flat = g_len > 0.00001 ? g_cross / g_len : normal_sec_smooth;
 
 	if (dot(normal_geom_flat, normal_sec_smooth) < 0.0) {
 		normal_geom_flat = -normal_geom_flat;
@@ -111,7 +117,9 @@ void fragment() {
 
 	// 2. Mezcla selectiva: preserva las normales suavizadas por secciones de IslaFlotante
 	float blend = clamp(smooth_strength + (1.0 - facet_preservation) * 0.45, 0.0, 1.0);
-	vec3 normal_final = normalize(mix(normal_geom_flat, normal_sec_smooth, blend));
+	vec3 n_mix = mix(normal_geom_flat, normal_sec_smooth, blend);
+	float m_len = length(n_mix);
+	vec3 normal_final = m_len > 0.00001 ? n_mix / m_len : normal_sec_smooth;
 	NORMAL = normal_final;
 
 	// 3. Color base con contraste sutil

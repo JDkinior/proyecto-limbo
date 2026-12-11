@@ -36,8 +36,8 @@ void fragment() {
 	float fresnel = 1.0 - dot_nv;
 	
 	// Curva de borde: componente amplia (grosor) + componente en el extremo (filo)
-	float rim_ancho = pow(fresnel, grosor_borde);
-	float rim_filo = pow(fresnel, 3.8);
+	float rim_ancho = pow(max(fresnel, 0.0001), grosor_borde);
+	float rim_filo = pow(max(fresnel, 0.0001), 3.8);
 	float silueta = clamp(rim_ancho * 0.82 + rim_filo * 0.38, 0.0, 1.0);
 
 	// Refracción del fondo siguiendo la curvatura normal del fantasma

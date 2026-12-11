@@ -48,7 +48,7 @@ void fragment() {
 
 	// 2. Degradado desde el margen transparente hacia afuera
 	float t_degradado = clamp((dist - radio_inicio) / max(0.001, 1.0 - radio_inicio), 0.0, 1.0);
-	float factor_cuerpo = pow(t_degradado, exponente_degradado);
+	float factor_cuerpo = pow(max(t_degradado, 0.0001), exponente_degradado);
 
 	// 3. Anillo exterior con transición continua
 	float borde_externo = 1.0 - smoothstep(0.95, 1.0, dist);

@@ -102,7 +102,7 @@ func _aplicar_opacidad(factor: float):
 		luz_aura.light_energy = 1.15 * factor
 
 func _obtener_vibration_manager() -> Node:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or not is_inside_tree():
 		return null
 	var vm = get_node_or_null("/root/VibrationManager")
 	return vm if is_instance_valid(vm) else null
@@ -157,6 +157,8 @@ func _process(delta: float):
 			_en_fase_retraccion_rapida = false
 			if es_autoridad:
 				desactivar()
+			else:
+				_finalizar_aura_local()
 		return
 
 	# 2. FASE DE APARICIÓN (Expansión suave y dinámica estilo onda de choque)
@@ -212,6 +214,8 @@ func _process(delta: float):
 	if radio_actual <= 0.0:
 		if es_autoridad:
 			desactivar()
+		else:
+			_finalizar_aura_local()
 
 func intentar_activar():
 	if activa:
@@ -237,8 +241,23 @@ func retraer_inmediatamente():
 	else:
 		rpc_retraer_aura()
 
-@rpc("call_local", "reliable")
+func _es_sender_autorizado() -> bool:
+	if not _es_multijugador_en_linea():
+		return true
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0:
+		return true
+	if sender == get_multiplayer_authority():
+		return true
+	var p := get_parent()
+	if is_instance_valid(p) and sender == p.get_multiplayer_authority():
+		return true
+	return false
+
+@rpc("any_peer", "call_local", "reliable")
 func rpc_retraer_aura():
+	if not _es_sender_autorizado():
+		return
 	_iniciar_retraccion_rapida()
 
 func _iniciar_retraccion_rapida():
@@ -258,8 +277,10 @@ func _iniciar_retraccion_rapida():
 		if not is_instance_valid(p) or not p.has_method("es_activo") or p.es_activo():
 			vm_ret.detener_vibracion_aura(true)
 
-@rpc("call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func rpc_activar_aura():
+	if not _es_sender_autorizado():
+		return
 	activa = true
 	_en_fase_aparicion = true
 	_en_fase_retraccion_rapida = false
@@ -297,13 +318,11 @@ func desactivar():
 	else:
 		rpc_desactivar_aura()
 
-@rpc("call_local", "reliable")
-func rpc_desactivar_aura():
+func _finalizar_aura_local() -> void:
 	activa = false
 	_en_fase_aparicion = false
 	_en_fase_retraccion_rapida = false
 	radio_actual = 0.0
-	cooldown_actual = tiempo_recarga
 
 	var vm_des = _obtener_vibration_manager()
 	if vm_des:
@@ -326,6 +345,13 @@ func rpc_desactivar_aura():
 
 	estado_cambiado.emit(false, 0.0)
 	radio_actualizado.emit(0.0)
+
+@rpc("any_peer", "call_local", "reliable")
+func rpc_desactivar_aura():
+	if not _es_sender_autorizado():
+		return
+	cooldown_actual = tiempo_recarga
+	_finalizar_aura_local()
 
 func _actualizar_visual(_opacidad: float = 1.0):
 	if not is_instance_valid(mesh_visual):

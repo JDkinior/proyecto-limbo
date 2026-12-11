@@ -122,7 +122,9 @@ void vertex() {
 	// 6. Aplicar desplazamiento al vértice transformando directamente a espacio de vista
 	pos_mundo += desplazamiento_mundo;
 	VERTEX = (VIEW_MATRIX * vec4(pos_mundo, 1.0)).xyz;
-	NORMAL = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * NORMAL, 0.0)).xyz;
+	vec3 n_view = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * NORMAL, 0.0)).xyz;
+	float n_len = length(n_view);
+	NORMAL = n_len > 0.0001 ? n_view / n_len : vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
@@ -154,7 +156,7 @@ void fragment() {
 		vec3 color_aura_hojas = mix(albedo_rgb, vec3(0.42, 0.94, 1.0), 0.48);
 		emision_total += color_aura_hojas * (aura_brillo * pulso_aura * mascara_clara);
 	}
-	EMISSION = emision_total;
+	EMISSION = clamp(emision_total, vec3(0.0), vec3(3.0));
 	ROUGHNESS = rugosidad;
 	SPECULAR = especular;
 }

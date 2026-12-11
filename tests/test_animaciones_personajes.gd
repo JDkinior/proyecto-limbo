@@ -56,6 +56,26 @@ func test_shader_parpadeo_y_silueta() -> void:
 	var mat_final := jugador._helper_anim._obtener_material_ojos()
 	assert_true(float(mat_final.get_shader_parameter("factor_parpadeo")) < 0.05, "Al completar el parpadeo factor_parpadeo debe volver a 0")
 
+func test_silueta_movil_material() -> void:
+	var chars := _instanciar_personajes()
+	var jugador := chars[0] as Jugador
+	var fantasma := chars[1] as Fantasma
+
+	var mat_v := jugador._crear_material_silueta_movil()
+	var mat_f := fantasma._crear_material_silueta_movil()
+	assert_true(mat_v is ShaderMaterial, "Jugador debe crear ShaderMaterial para silueta móvil")
+	assert_true(mat_f is ShaderMaterial, "Fantasma debe crear ShaderMaterial para silueta móvil")
+	assert_eq(mat_v.shader, CharacterBase.SHADER_SILUETA_MOVIL, "Debe usar silueta_personaje.gdshader")
+	assert_eq(mat_f.shader, CharacterBase.SHADER_SILUETA_MOVIL, "Debe usar silueta_personaje.gdshader")
+	assert_eq(mat_v.render_priority, 20, "render_priority móvil debe ser 20")
+	assert_eq(mat_f.render_priority, 20, "render_priority móvil debe ser 20")
+	var col_v := mat_v.get_shader_parameter("color_silueta") as Color
+	var col_f := mat_f.get_shader_parameter("color_silueta") as Color
+	assert_true(col_v.a >= 0.80, "color_silueta.a en Vivo debe iniciar visible (>= 0.80) sin compuerta RayCast")
+	assert_true(col_f.a >= 0.80, "color_silueta.a en Fantasma debe iniciar visible (>= 0.80) sin compuerta RayCast")
+	assert_true(float(mat_v.get_shader_parameter("distancia_minima_oclusion")) >= 0.70, "Vivo debe descartar auto-oclusión y pasto cercano")
+	assert_true(float(mat_f.get_shader_parameter("distancia_minima_oclusion")) >= 0.70, "Fantasma debe descartar auto-oclusión y pasto cercano")
+
 func test_animaciones_registradas_y_huesos_salto() -> void:
 	var chars := _instanciar_personajes()
 	var jugador := chars[0] as Jugador

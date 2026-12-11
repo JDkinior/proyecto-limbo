@@ -35,8 +35,10 @@ void vertex() {
 
 void fragment() {
 	// Resplandor Fresnel en los bordes (halo espectral)
-	float dot_nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fresnel = pow(1.0 - dot_nv, exponente_fresnel) * fuerza_fresnel;
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float dot_nv = clamp(dot(n_frag, v_frag), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - dot_nv, 0.0001), exponente_fresnel) * fuerza_fresnel;
 	
 	// Pulso de respiración del alma
 	float pulso = sin(TIME * velocidad_pulso) * 0.5 + 0.5;
@@ -55,8 +57,8 @@ void fragment() {
 		color_borde_fresnel.rgb * onda * 0.4
 	) * fuerza_emision * factor_pulso;
 	
-	ALBEDO = color_albedo;
-	EMISSION = emision_total;
+	ALBEDO = clamp(color_albedo, vec3(0.0), vec3(1.0));
+	EMISSION = clamp(emision_total, vec3(0.0), vec3(3.0));
 	ALPHA = clamp(color_base.a + fresnel * 0.35 + onda * 0.1, 0.0, 1.0);
 	ROUGHNESS = 0.12;
 	METALLIC = 0.25;

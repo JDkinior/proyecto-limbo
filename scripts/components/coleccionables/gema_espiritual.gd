@@ -15,6 +15,7 @@ signal gema_recogida
 @export var factor_recarga: float = 0.5   # cooldown × 0.5 = mitad del tiempo
 
 var _ya_recogida: bool = false
+var _potenciador_aplicado: bool = false
 
 func _ready() -> void:
 	# Capa 4 (Objetivo/Coleccionable), solo detecta al Fantasma (Capa 3)
@@ -42,11 +43,11 @@ func _on_body_entered(body: Node) -> void:
 	var es_offline = (multiplayer.multiplayer_peer == null or
 			multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	if is_multiplayer_authority() or es_offline:
-		_aplicar_potenciador(body)
 		gema_recogida.emit()
 		if not es_offline and multiplayer.has_multiplayer_peer():
 			rpc("_remover_para_todos")
 		else:
+			_aplicar_potenciador(body)
 			queue_free()
 
 func _aplicar_potenciador(fantasma: Node) -> void:
@@ -76,4 +77,15 @@ func _configurar_capas_visuales(nodo: Node, mascara_capas: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _remover_para_todos() -> void:
+	if not _potenciador_aplicado:
+		var fantasma_obj: Node = null
+		if is_inside_tree() and get_tree():
+			var fantasmas := get_tree().get_nodes_in_group("fantasmas")
+			if fantasmas.size() > 0:
+				fantasma_obj = fantasmas[0]
+		if not is_instance_valid(fantasma_obj) and is_instance_valid(RedManager):
+			fantasma_obj = RedManager.fantasma
+		if is_instance_valid(fantasma_obj):
+			_potenciador_aplicado = true
+			_aplicar_potenciador(fantasma_obj)
 	queue_free()

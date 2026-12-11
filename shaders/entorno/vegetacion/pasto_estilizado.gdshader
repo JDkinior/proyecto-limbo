@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled, skip_vertex_transform;
-// Marca el stencil (ref 1) para que el X-Ray de los personajes NO se dibuje a través del pasto.
 stencil_mode write, compare_always, 1;
 
 // ==========================================
@@ -79,7 +78,8 @@ void vertex() {
 	// Early-out por distancia: evita calcular bordes, viento, ruido e interacción fuera de rango
 	if (escala_dist <= 0.001) {
 		VERTEX = (VIEW_MATRIX * vec4(root_mundo, 1.0)).xyz;
-		v_normal_up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		vec3 up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		v_normal_up = length(up_raw) > 0.0001 ? normalize(up_raw) : vec3(0.0, 1.0, 0.0);
 		NORMAL = v_normal_up;
 		v_variacion_brizna = 0.0;
 		v_color_final = color_base.rgb;
@@ -95,7 +95,7 @@ void vertex() {
 		vec4 base_var = mix(color_base, color_base_secundario, v_variacion_brizna);
 		vec4 punta_var = mix(color_punta, color_punta_secundario, v_variacion_brizna);
 		float factor_t = clamp(factor_altura / max(0.01, suavizado_gradiente), 0.0, 1.0);
-		float factor_color = pow(factor_t, curva_gradiente);
+		float factor_color = pow(max(factor_t, 0.0001), curva_gradiente);
 		vec3 col_rgb = mix(base_var.rgb, punta_var.rgb, factor_color);
 		if (brillo_puntas > 0.01) {
 			float brillo = smoothstep(0.75, 1.0, factor_altura) * brillo_puntas;
@@ -103,7 +103,7 @@ void vertex() {
 		}
 		float luma = dot(col_rgb, vec3(0.299, 0.587, 0.114));
 		v_color_final = mix(vec3(luma), col_rgb, saturacion);
-		v_ao_valor = mix(1.0 - oclusion_base, 1.0, pow(factor_altura, 0.70));
+		v_ao_valor = mix(1.0 - oclusion_base, 1.0, pow(max(factor_altura, 0.0001), 0.70));
 		v_backlight_factor = translucidencia * smoothstep(0.6, 1.0, factor_altura);
 
 		// Escala progresiva por brizna: reduce suavemente altura y grosor hacia el suelo sin pops
@@ -120,21 +120,22 @@ void vertex() {
 
 			// Extraer la escala y altura real de la brizna para doblarla en un arco circular continuo
 			// sin que jamás se pliegue sobre sí misma ni quede invertida bajo su raíz
-			float escala_inst = length(MODEL_MATRIX[1].xyz);
+			float len_up = length(MODEL_MATRIX[1].xyz);
+			float escala_inst = max(len_up, 0.001);
 			float h_vert = max(VERTEX.y, 0.0);
 			vec3 v_base = vec3(VERTEX.x, 0.0, VERTEX.z);
 			vec3 pos_base_mundo = (MODEL_MATRIX * vec4(v_base, 1.0)).xyz;
-			vec3 up_inst = normalize(MODEL_MATRIX[1].xyz);
+			vec3 up_inst = len_up > 0.0001 ? MODEL_MATRIX[1].xyz / len_up : vec3(0.0, 1.0, 0.0);
 
 			// Ángulo progresivo de doblado desde la raíz (0 rad) hasta la punta (hasta ~108° en el filo extremo)
 			float ang_max = (1.15 + clamp(caida_borde_vertical, 0.0, 1.2) * 0.85) * peso_borde;
-			float theta = pow(factor_altura, 1.15) * ang_max;
+			float theta = pow(max(factor_altura, 0.0001), 1.15) * ang_max;
 
 			// Integración analítica suave de arco: mantiene la longitud de la brizna sin aplastarla ni invertirla
 			float reach_up = h_vert * escala_inst * (sin( max(theta, 0.05) ) / max(theta, 0.05));
 			float reach_out = h_vert * escala_inst * ((1.0 - cos(theta)) / max(theta, 0.05)) * (1.0 + empuje_borde_exterior * 1.4);
 			// Caída adicional suave solo en el tramo final de la punta cuando asoma por el precipicio
-			float caida_punta = pow(factor_altura, 2.0) * h_vert * escala_inst * (0.42 * clamp(caida_borde_vertical / 0.34, 0.2, 2.0)) * smoothstep(0.35, 1.0, peso_borde);
+			float caida_punta = pow(max(factor_altura, 0.0001), 2.0) * h_vert * escala_inst * (0.42 * clamp(caida_borde_vertical / 0.34, 0.2, 2.0)) * smoothstep(0.35, 1.0, peso_borde);
 
 			pos_mundo = pos_base_mundo
 				+ up_inst * (reach_up - caida_punta)
@@ -162,7 +163,7 @@ void vertex() {
 		}
 
 		float escala_y_inst = clamp(length(MODEL_MATRIX[1].xyz), 0.05, 2.0);
-		float flexion_altura = pow(factor_altura, 1.4) * escala_y_inst;
+		float flexion_altura = pow(max(factor_altura, 0.0001), 1.4) * escala_y_inst;
 
 		vec3 viento_mundo = vec3(
 			dir_viento.x * viento_magnitud,
@@ -202,7 +203,8 @@ void vertex() {
 		VERTEX = (VIEW_MATRIX * vec4(pos_final_mundo, 1.0)).xyz;
 
 		// Normales estilizadas hacia arriba (Upward Foliage Normals) para iluminación uniforme total sin sombras de espalda
-		v_normal_up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		vec3 up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		v_normal_up = length(up_raw) > 0.0001 ? normalize(up_raw) : vec3(0.0, 1.0, 0.0);
 		NORMAL = v_normal_up;
 	}
 }
@@ -212,7 +214,7 @@ void fragment() {
 	NORMAL = v_normal_up;
 	ALBEDO = v_color_final;
 	// Compensa la oclusión densa del campo sin aclarar la iluminación global.
-	EMISSION = v_color_final * brillo_autiluminado;
+	EMISSION = clamp(v_color_final * brillo_autiluminado, vec3(0.0), vec3(2.0));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.0;
 

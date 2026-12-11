@@ -172,7 +172,7 @@ void fragment() {
 		} else if (habilitar_borde_pasto_colgante && COLOR.a > 0.5 && COLOR.a <= 0.85) {
 			float prof_borde = (v_profundidad_borde >= 0.99 && v_profundidad_borde < 50.0) ? (v_profundidad_borde - 1.0) : max(-v_y_local, 0.0);
 			if (prof_borde < longitud_borde_pasto * (1.0 + irregularidad_borde_pasto) + 0.20) {
-				float ang_perim = atan(v_pos_local.z, v_pos_local.x);
+				float ang_perim = (abs(v_pos_local.x) + abs(v_pos_local.z)) > 0.0001 ? atan(v_pos_local.z, v_pos_local.x) : 0.0;
 				float r_medio_isla = max(length(v_pos_local.xz), 3.0);
 				float arco_perim = ang_perim * r_medio_isla * (escala_ruido_terreno * escala_mechones_borde * 0.55);
 				vec2 uv_borde = vec2(arco_perim, cos(ang_perim * 2.0) * 0.35 + sin(ang_perim * 3.0) * 0.25);
@@ -351,13 +351,18 @@ void fragment() {
 				1.0,
 				(norm_map.y * fuerza_normal_terreno * 0.25) - grad_borde.y * 0.45
 			);
-			vec3 norm_vista = (VIEW_MATRIX * vec4(normalize(norm_mundo), 0.0)).xyz;
-			NORMAL = normalize(mix(NORMAL, norm_vista, 0.25 * factor_pasto));
+			vec3 norm_mundo_safe = length(norm_mundo) > 0.0001 ? normalize(norm_mundo) : vec3(0.0, 1.0, 0.0);
+			vec3 norm_vista_raw = (VIEW_MATRIX * vec4(norm_mundo_safe, 0.0)).xyz;
+			vec3 norm_vista = length(norm_vista_raw) > 0.0001 ? normalize(norm_vista_raw) : vec3(0.0, 0.0, 1.0);
+			vec3 norm_mix_1 = mix(NORMAL, norm_vista, 0.25 * factor_pasto);
+			NORMAL = length(norm_mix_1) > 0.0001 ? normalize(norm_mix_1) : vec3(0.0, 0.0, 1.0);
 		}
 
 		if (factor_borde_colgante > 0.001) {
-			vec3 norm_up_vista = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-			NORMAL = normalize(mix(NORMAL, norm_up_vista, 0.95 * factor_borde_colgante));
+			vec3 norm_up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			vec3 norm_up_vista = length(norm_up_raw) > 0.0001 ? normalize(norm_up_raw) : vec3(0.0, 1.0, 0.0);
+			vec3 norm_mix_2 = mix(NORMAL, norm_up_vista, 0.95 * factor_borde_colgante);
+			NORMAL = length(norm_mix_2) > 0.0001 ? normalize(norm_mix_2) : norm_up_vista;
 		}
 
 		col_final = mix(col_roca, col_superficie, factor_pasto);

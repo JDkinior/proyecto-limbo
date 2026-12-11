@@ -5,8 +5,12 @@
 
 [resource]
 shader = ExtResource("1_cielo_shader")
+shader_parameter/usar_cielo_tres_tonos = true
 shader_parameter/color_cielo_cenit = Color(0.05, 0.28, 0.58, 1)
+shader_parameter/color_cielo_medio = Color(0.068, 0.345, 0.655, 1)
 shader_parameter/color_cielo_horizonte = Color(0.0863, 0.4118, 0.7294, 1)
+shader_parameter/punto_cielo_medio = 0.26
+shader_parameter/altitud_cielo_cenit = 0.65
 shader_parameter/color_suelo_horizonte = Color(0.05, 0.22, 0.45, 1)
 shader_parameter/color_suelo_nadir = Color(0.02, 0.1, 0.24, 1)
 shader_parameter/exponente_gradiente_cielo = 1.5
@@ -18,17 +22,13 @@ shader_parameter/color_nube_sombra = Color(0.047, 0.33, 0.63, 1)
 shader_parameter/color_borde_solar = Color(0.15, 0.58, 0.9, 1)
 shader_parameter/escala_nubes = 0.65
 shader_parameter/cobertura_nubes = 0.52
-shader_parameter/nitidez_borde = 0.028
+shader_parameter/nitidez_borde = 0.045
 shader_parameter/corte_sombra = 0.34
 shader_parameter/corte_luz = 0.64
 shader_parameter/corte_cresta = 0.84
 shader_parameter/nitidez_cel = 0.035
 shader_parameter/fuerza_rim_solar = 0.85
-shader_parameter/grosor_rim = 0.04
-shader_parameter/curvatura_domo = 0.38
-shader_parameter/atenuacion_horizonte = 0.07
 shader_parameter/modo_nubes_suaves = true
-shader_parameter/suavidad_nubes = 0.03
 shader_parameter/opacidad_nubes = 0.95
 shader_parameter/detalle_bordes = 0.08
 shader_parameter/direccion_viento = Vector2(0.868, 0.496)

@@ -24,8 +24,10 @@ uniform float rim_tint : hint_range(0.0, 1.0) = 0.4;
 uniform vec3 dir_sol_mundo = vec3(-0.25, 0.8660254, -0.4330127);
 
 void fragment() {
-	vec3 normal_mundo = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float ndotl = dot(normal_mundo, normalize(dir_sol_mundo));
+	vec3 n_raw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 normal_mundo = length(n_raw) > 0.0001 ? normalize(n_raw) : vec3(0.0, 1.0, 0.0);
+	vec3 sol_dir = length(dir_sol_mundo) > 0.0001 ? normalize(dir_sol_mundo) : vec3(0.0, 1.0, 0.0);
+	float ndotl = dot(normal_mundo, sol_dir);
 	float factor_luz = smoothstep(umbral_luz - suavizado_transicion, umbral_luz + suavizado_transicion, ndotl);
 	
 	ALBEDO = mix(color_sombra.rgb, color_luz.rgb, factor_luz);

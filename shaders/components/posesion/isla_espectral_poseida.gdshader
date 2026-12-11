@@ -32,8 +32,10 @@ void fragment() {
 	vec3 color_base = color_cuerpo.rgb;
 
 	// 2. Efecto Fresnel silueta (brillo intenso en los bordes exteriores rasantes)
-	float dot_nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fresnel = pow(1.0 - dot_nv, potencia_fresnel);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float dot_nv = clamp(dot(n_frag, v_frag), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - dot_nv, 0.0001), potencia_fresnel);
 
 	// 3. Sutil oscilación de energía uniforme
 	float pulso = 1.0 + (sin(TIME * velocidad_pulso) * 0.5 + 0.5) * factor_pulso;
@@ -71,9 +73,10 @@ void light() {
 	DIFFUSE_LIGHT += irrad_difusa;
 
 	// Brillo especular cian puro en los bordes y facetas
-	vec3 h = normalize(VIEW + LIGHT);
+	vec3 h_raw = VIEW + LIGHT;
+	vec3 h = length(h_raw) > 0.0001 ? normalize(h_raw) : vec3(0.0, 0.0, 1.0);
 	float n_dot_h = clamp(dot(NORMAL, h), 0.0, 1.0);
-	float spec = pow(n_dot_h, 32.0) * smoothstep(0.20, 0.65, half_lambert) * ATTENUATION;
+	float spec = pow(max(n_dot_h, 0.0001), 32.0) * smoothstep(0.20, 0.65, half_lambert) * ATTENUATION;
 	vec3 specular = vec3(0.15, 0.85, 1.0) * spec * 0.45;
 	SPECULAR_LIGHT += specular;
 }

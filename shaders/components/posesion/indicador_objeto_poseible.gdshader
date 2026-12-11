@@ -24,7 +24,9 @@ void fragment() {
 	}
 
 	// 1. Efecto Fresnel para bordes definidos estilo espectral
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), potencia_fresnel);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float fresnel = pow(max(1.0 - clamp(dot(n_frag, v_frag), 0.0, 1.0), 0.0001), potencia_fresnel);
 
 	// 2. Respiración mística suave
 	float pulso = 1.0 + (sin(TIME * velocidad_pulso) * amplitud_pulso);

@@ -41,6 +41,7 @@ class_name CharacterBase
 static var _malla_sombra_aterrizaje: PlaneMesh = null
 static var _textura_sombra_aterrizaje: GradientTexture2D = null
 const SHADER_CORAZON_PARTICULA: Shader = preload("res://shaders/characters/corazon_particula.gdshader")
+const SHADER_SILUETA_MOVIL: Shader = preload("res://shaders/characters/silueta_personaje.gdshader")
 
 var _raycast_sombra_aterrizaje: RayCast3D = null
 var _mesh_sombra_aterrizaje: MeshInstance3D = null
@@ -104,6 +105,7 @@ var _angulo_derrape_rotacion: float = 0.0
 # Variables para interpolación de red (anti-stuttering)
 var sync_position: Vector3
 var sync_rotation: Vector3
+var sync_velocity: Vector3 = Vector3.ZERO
 
 # ===================================================================
 # GESTIÓN DE FUERZAS EXTERNAS Y VÓRTICES (TORBELLINOS)
@@ -560,6 +562,12 @@ func _ready():
 	rotacion_inicial_camara_x = objetivo_rotacion_x
 	sync_position = global_position
 	sync_rotation = rotation
+	sync_velocity = Vector3.ZERO
+	_configurar_intervalo_synchronizer()
+	var red_mgr_cfg := _get_red_manager()
+	if is_instance_valid(red_mgr_cfg) and red_mgr_cfg.has_signal("config_red_actualizada"):
+		if not red_mgr_cfg.config_red_actualizada.is_connected(_configurar_intervalo_synchronizer):
+			red_mgr_cfg.config_red_actualizada.connect(_configurar_intervalo_synchronizer)
 	actualizar_visibilidad_local()
 	_crear_particulas_corazon_proximidad()
 	actualizar_silueta_oclusion()
@@ -570,6 +578,17 @@ func _ready():
 		var nodos_ui = get_tree().get_nodes_in_group("ui_tactil")
 		if nodos_ui.size() > 0:
 			controles_tactiles = nodos_ui[0]
+
+func _configurar_intervalo_synchronizer() -> void:
+	var sync_node := get_node_or_null("MultiplayerSynchronizer") as MultiplayerSynchronizer
+	if not is_instance_valid(sync_node):
+		return
+	var intervalo := 0.05
+	var red_mgr := _get_red_manager()
+	if is_instance_valid(red_mgr) and red_mgr.has_method("obtener_intervalo_sincronizacion"):
+		intervalo = red_mgr.obtener_intervalo_sincronizacion()
+	sync_node.replication_interval = intervalo
+	sync_node.delta_interval = intervalo
 
 func es_activo() -> bool:
 	var red_mgr = _get_red_manager()
@@ -585,16 +604,20 @@ func _process(delta: float):
 	if es_activo():
 		sync_position = global_position
 		sync_rotation = rotation
+		sync_velocity = Vector3.ZERO if velocity.length_squared() < 0.01 else velocity
 		procesar_camara_base(delta)
 	elif multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		# Suavizado de red (Interpolación) solo en multijugador online
-		if global_position.distance_squared_to(sync_position) > 16.0:
+		# Suavizado de red (Dead-reckoning ligero solo cuando hay movimiento real + interpolación exponencial)
+		var usar_pred := sync_velocity.length_squared() > 0.04 and global_position.distance_squared_to(sync_position) > 0.0004
+		var target_pos: Vector3 = sync_position + (sync_velocity * clampf(delta, 0.0, 0.04) if usar_pred else Vector3.ZERO)
+		if global_position.distance_squared_to(sync_position) > 25.0:
 			global_position = sync_position
 			rotation = sync_rotation
 		else:
-			global_position = global_position.lerp(sync_position, 15.0 * delta)
-			rotation.y = lerp_angle(rotation.y, sync_rotation.y, 15.0 * delta)
-			rotation.x = lerp_angle(rotation.x, sync_rotation.x, 15.0 * delta)
+			var factor: float = 1.0 - exp(-16.0 * delta)
+			global_position = global_position.lerp(target_pos, factor)
+			rotation.y = lerp_angle(rotation.y, sync_rotation.y, factor)
+			rotation.x = lerp_angle(rotation.x, sync_rotation.x, factor)
 	_actualizar_interaccion_pareja(delta)
 	actualizar_sombra_aterrizaje()
 
@@ -1993,7 +2016,23 @@ func actualizar_silueta_oclusion() -> void:
 
 	_aplicar_silueta_recursiva(nodo_modelo)
 
+func _crear_material_silueta_movil() -> ShaderMaterial:
+	var mat_sil := ShaderMaterial.new()
+	mat_sil.shader = SHADER_SILUETA_MOVIL
+	mat_sil.render_priority = 20
+	mat_sil.set_shader_parameter("color_silueta", color_silueta)
+	mat_sil.set_shader_parameter("intensidad_brillo", 1.15)
+	mat_sil.set_shader_parameter("usar_borde_fresnel", true)
+	mat_sil.set_shader_parameter("potencia_fresnel", 2.0)
+	mat_sil.set_shader_parameter("factor_fresnel", 0.50)
+	mat_sil.set_shader_parameter("distancia_minima_oclusion", 0.85)
+	mat_sil.set_shader_parameter("suavizado_oclusion", 0.35)
+	return mat_sil
+
 func _aplicar_silueta_recursiva(nodo: Node) -> void:
+	var es_movil := OS.get_name() in ["Android", "iOS"]
+	var activar_stencil := silueta_activa and not es_movil
+
 	if nodo is MeshInstance3D and nodo.mesh:
 		# Excluir mallas accesorias de habilidades visuales como auras o halos
 		if nodo.name == "Aura" or nodo.name == "HaloSuave":
@@ -2011,20 +2050,23 @@ func _aplicar_silueta_recursiva(nodo: Node) -> void:
 				
 			if mat is StandardMaterial3D:
 				var mat_clon = mat.duplicate() as StandardMaterial3D
-				if silueta_activa:
+				if activar_stencil:
 					mat_clon.stencil_mode = BaseMaterial3D.STENCIL_MODE_XRAY
 					mat_clon.stencil_color = color_silueta
 					if mat_clon.next_pass is StandardMaterial3D:
 						var np = mat_clon.next_pass as StandardMaterial3D
 						np.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 						np.albedo_color = color_silueta
+				elif es_movil and silueta_activa:
+					mat_clon.stencil_mode = BaseMaterial3D.STENCIL_MODE_DISABLED
+					mat_clon.next_pass = _crear_material_silueta_movil()
 				else:
 					mat_clon.stencil_mode = BaseMaterial3D.STENCIL_MODE_DISABLED
 					mat_clon.next_pass = null
 				nodo.set_surface_override_material(s, mat_clon)
 			elif mat is ShaderMaterial:
 				var mat_clon_sh := mat.duplicate() as ShaderMaterial
-				if silueta_activa:
+				if activar_stencil:
 					var np := StandardMaterial3D.new()
 					np.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 					np.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -2039,6 +2081,8 @@ func _aplicar_silueta_recursiva(nodo: Node) -> void:
 					# Se dibuja DESPUÉS de las partículas para respetar su stencil
 					np.render_priority = 20
 					mat_clon_sh.next_pass = np
+				elif es_movil and silueta_activa:
+					mat_clon_sh.next_pass = _crear_material_silueta_movil()
 				else:
 					mat_clon_sh.next_pass = null
 				nodo.set_surface_override_material(s, mat_clon_sh)

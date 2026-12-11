@@ -180,7 +180,7 @@ void fragment() {
 		prof_borde_actual = prof_borde;
 		if (prof_borde < longitud_borde_pasto * (1.0 + irregularidad_borde_pasto) + 0.20) {
 			// Coordenada tangencial uniforme alrededor del perímetro de la isla para que los mechones nunca se estiren en diagonal
-			float ang_perim = atan(v_pos_local.z, v_pos_local.x);
+			float ang_perim = (abs(v_pos_local.x) + abs(v_pos_local.z)) > 0.0001 ? atan(v_pos_local.z, v_pos_local.x) : 0.0;
 			float r_medio_isla = max(length(v_pos_local.xz), 3.0);
 			float arco_perim = ang_perim * r_medio_isla * (escala_ruido_terreno * escala_mechones_borde * 0.55);
 			vec2 uv_borde = vec2(arco_perim, cos(ang_perim * 2.0) * 0.35 + sin(ang_perim * 3.0) * 0.25);
@@ -218,7 +218,7 @@ void fragment() {
 		float factor_brizna = clamp(mix(factor_ruido_pasto, t, 0.15), 0.0, 1.0);
 		if (factor_borde_colgante > 0.001) {
 			// Predomina el color claro de la punta con ligeras variaciones suaves hacia el tono oscuro
-			float ang_b = atan(v_pos_local.z, v_pos_local.x);
+			float ang_b = (abs(v_pos_local.x) + abs(v_pos_local.z)) > 0.0001 ? atan(v_pos_local.z, v_pos_local.x) : 0.0;
 			float r_b = max(length(v_pos_local.xz), 3.0);
 			float u_b = ang_b * r_b * (escala_ruido_terreno * escala_ruido_pasto_corto * 0.45);
 			float var_borde = texture(textura_ruido_terreno, vec2(u_b, prof_borde_actual * 0.65)).r;
@@ -374,19 +374,26 @@ void fragment() {
 				1.0,
 				(norm_map.y * fuerza_normal_terreno * 0.25) - grad_borde.y * 0.45
 			);
-			vec3 norm_vista = (VIEW_MATRIX * vec4(normalize(norm_mundo), 0.0)).xyz;
-			NORMAL = normalize(mix(NORMAL, norm_vista, 0.25 * factor_superficie));
+			vec3 norm_mundo_safe = length(norm_mundo) > 0.0001 ? normalize(norm_mundo) : vec3(0.0, 1.0, 0.0);
+			vec3 norm_vista_raw = (VIEW_MATRIX * vec4(norm_mundo_safe, 0.0)).xyz;
+			vec3 norm_vista = length(norm_vista_raw) > 0.0001 ? normalize(norm_vista_raw) : vec3(0.0, 0.0, 1.0);
+			vec3 norm_mix_1 = mix(NORMAL, norm_vista, 0.25 * factor_superficie);
+			NORMAL = length(norm_mix_1) > 0.0001 ? normalize(norm_mix_1) : vec3(0.0, 0.0, 1.0);
 		}
 
 		if (factor_borde_colgante > 0.001) {
 			// Alinear la normal del borde colgante hacia arriba (0, 1, 0) igual que pasto_estilizado.gdshader
 			// para que reciba exactamente la misma luz solar que la superficie y las briznas 3D, sin costura oscura en el filo
-			vec3 norm_up_vista = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-			NORMAL = normalize(mix(NORMAL, norm_up_vista, 0.95 * factor_borde_colgante));
+			vec3 norm_up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			vec3 norm_up_vista = length(norm_up_raw) > 0.0001 ? normalize(norm_up_raw) : vec3(0.0, 1.0, 0.0);
+			vec3 norm_mix_2 = mix(NORMAL, norm_up_vista, 0.95 * factor_borde_colgante);
+			NORMAL = length(norm_mix_2) > 0.0001 ? normalize(norm_mix_2) : norm_up_vista;
 		} else if (factor_pasto > 0.001) {
 			// Alinear también suavemente la normal del pasto de la superficie hacia arriba para fundirse con el borde y las briznas 3D
-			vec3 norm_up_vista = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-			NORMAL = normalize(mix(NORMAL, norm_up_vista, 0.65 * factor_pasto));
+			vec3 norm_up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			vec3 norm_up_vista = length(norm_up_raw) > 0.0001 ? normalize(norm_up_raw) : vec3(0.0, 1.0, 0.0);
+			vec3 norm_mix_3 = mix(NORMAL, norm_up_vista, 0.65 * factor_pasto);
+			NORMAL = length(norm_mix_3) > 0.0001 ? normalize(norm_mix_3) : norm_up_vista;
 		}
 
 		col_final = mix(col_roca, col_superficie, factor_superficie);

@@ -31,14 +31,16 @@ void vertex() {
 void fragment() {
 	// Factor vertical de 0.0 (abajo) a 1.0 (arriba)
 	float factor_vertical = clamp((pos_y_local + desfase_y + altura_caja * 0.5) / max(0.001, altura_caja), 0.0, 1.0);
-	float t_gradiente = pow(factor_vertical, curva_desvanecimiento);
+	float t_gradiente = pow(max(factor_vertical, 0.0001), curva_desvanecimiento);
 
 	// Detección de caras superior e inferior para conservar el volumen 3D
 	float cara_arriba = clamp(normal_local.y, 0.0, 1.0);
 	float cara_abajo = clamp(-normal_local.y, 0.0, 1.0);
 
 	// Resplandor Fresnel en los bordes
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5) * fuerza_fresnel;
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float fresnel = pow(max(1.0 - clamp(dot(n_frag, v_frag), 0.0, 1.0), 0.0001), 2.5) * fuerza_fresnel;
 
 	// Onda mística sutil escalada con la altura
 	float escala_y_onda = 4.0 / max(1.0, altura_caja * 0.2);

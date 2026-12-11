@@ -27,14 +27,15 @@ varying vec3 v_normal_mundo;
 
 void vertex() {
 	v_pos_local = VERTEX;
-	v_normal_mundo = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 n_raw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	v_normal_mundo = length(n_raw) > 0.0001 ? normalize(n_raw) : vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
-	vec3 n_mundo = normalize(v_normal_mundo);
+	vec3 n_mundo = length(v_normal_mundo) > 0.0001 ? normalize(v_normal_mundo) : vec3(0.0, 1.0, 0.0);
 
 	// Vetas procedurales mate sin costuras basadas en posicion local 3D + azimut
-	float azimut = atan(v_pos_local.z, v_pos_local.x);
+	float azimut = (abs(v_pos_local.x) + abs(v_pos_local.z)) > 0.0001 ? atan(v_pos_local.z, v_pos_local.x) : 0.0;
 	float onda_radial = sin(azimut * 6.0 + v_pos_local.y * 1.4 + sin(v_pos_local.y * 2.5) * 0.6);
 	float onda_ramas = sin((v_pos_local.x + v_pos_local.z) * 7.5 + v_pos_local.y * 1.8);
 	float vetas = mix(onda_ramas, onda_radial, clamp(1.0 - length(v_pos_local.xz) * 0.55, 0.0, 1.0));
@@ -63,11 +64,13 @@ void fragment() {
 	col *= 1.0 + vetas * intensidad_vetas;
 
 	// Rim light lunar azulado activo unicamente en la vista del fantasma (0 en modo vivo)
-	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndotv, rim_fantasma_potencia);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndotv = clamp(dot(n_frag, v_frag), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_fantasma_potencia);
 
 	ALBEDO = col;
-	EMISSION = color_rim_fantasma.rgb * fresnel * rim_fantasma_intensidad * factor_fantasma;
+	EMISSION = clamp(color_rim_fantasma.rgb * fresnel * rim_fantasma_intensidad * factor_fantasma, vec3(0.0), vec3(3.0));
 	ROUGHNESS = rugosidad;
 	SPECULAR = 0.0;
 }

@@ -91,14 +91,14 @@ void vertex() {
 	v_uv = UV;
 
 	// 1. Curvatura de trompeta estilizada (elimina la línea recta cónica rígida):
-	float t_curva = mix(v_height, pow(v_height, 2.0), curvatura_trompeta);
+	float t_curva = mix(v_height, v_height * v_height, curvatura_trompeta);
 	float r_teorico_recto = mix(radio_base, radio_cima, v_height);
 	float r_curvado = mix(radio_base, radio_cima, t_curva);
 	float factor_trompeta = r_curvado / max(0.001, r_teorico_recto);
 	VERTEX.xz *= factor_trompeta;
 
 	// 2. Ondulaciones de volumen helicoidales (capas/anillos de viento en relieve):
-	float angulo = atan(VERTEX.z, VERTEX.x);
+	float angulo = (abs(VERTEX.x) + abs(VERTEX.z)) > 0.0001 ? atan(VERTEX.z, VERTEX.x) : 0.0;
 	float peso_efecto = smoothstep(0.06, 0.35, v_height);
 	float fase_espiral = (v_height * frecuencia_ondulacion * s_y_efectiva) - (TIME * velocidad_ondulacion * 2.0) + (angulo * 2.0);
 	float onda_relieve = (sin(fase_espiral) * 0.7 + sin(fase_espiral * 2.2 + 1.2) * 0.3) * amplitud_ondulacion * peso_efecto;
@@ -170,7 +170,7 @@ void fragment() {
 	float ruido_borde = sin((v_height * 14.0 * s_y_efectiva) - (TIME * velocidad_giro * 2.5) + (v_uv.x * 18.0 * cintas_efectivas)) * irregularidad_borde;
 	float borde_organico = clamp(borde_vista + (ruido_borde * peso_altura), 0.0, 1.0);
 
-	float fresnel = pow(borde_organico, exponente_fresnel) * fuerza_fresnel * intensidad_cara;
+	float fresnel = pow(max(borde_organico, 0.0001), exponente_fresnel) * fuerza_fresnel * intensidad_cara;
 
 	// Borde del cono difuminado: Halo envolvente celeste y filo exterior suave
 	float halo_borde = smoothstep(1.0 - ancho_borde, 1.0, borde_organico) * peso_altura;
@@ -260,9 +260,14 @@ void fragment() {
 	// Limitador de brillo que conserva el tono: evita que el Glow del entorno y
 	// el tonemap filmic del gameplay laven el cian hacia blanco.
 	vec3 salida = color_final + emision_total;
+	if (any(isnan(salida)) || any(isinf(salida))) {
+		salida = color_profundo.rgb;
+		color_final = color_profundo.rgb;
+		emision_total = vec3(0.0);
+	}
 	float pico = max(salida.r, max(salida.g, salida.b));
 	float escala = min(1.0, limite_brillo / max(pico, 0.0001));
-	ALBEDO = color_final * escala;
-	EMISSION = emision_total * escala;
+	ALBEDO = clamp(color_final * escala, vec3(0.0), vec3(2.0));
+	EMISSION = clamp(emision_total * escala, vec3(0.0), vec3(2.0));
 	ALPHA = clamp(alpha_total, 0.0, 0.85);
 }

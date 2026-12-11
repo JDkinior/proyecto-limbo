@@ -46,12 +46,16 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		_actualizar_previsualizacion()
 	else:
-		# En runtime siempre arrancar de forma segura con el Reino Vivo
+		# En runtime consultar el reino espiritual activo (en multijugador el Fantasma ya arranca en su reino)
+		var es_espiritual: bool = false
+		var red_mgr = get_node_or_null("/root/RedManager")
+		if is_instance_valid(red_mgr) and red_mgr.has_method("es_reino_espiritual_activo"):
+			es_espiritual = red_mgr.es_reino_espiritual_activo()
 		previsualizar_reino_espiritual = false
 		_restaurar_reino_vivo()
-		_conmutar_pasto(false)
+		_conmutar_pasto(es_espiritual)
 		_conmutar_islas(false)
-		_conmutar_arboles(false)
+		_conmutar_arboles(es_espiritual)
 
 func _notification(what: int) -> void:
 	if not Engine.is_editor_hint():

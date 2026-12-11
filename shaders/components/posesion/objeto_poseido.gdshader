@@ -26,7 +26,9 @@ uniform float amplitud_pulso : hint_range(0.0, 0.6, 0.05) = 0.22;
 
 void fragment() {
 	// 1. Efecto Fresnel en los bordes para definir la silueta brillante
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), potencia_fresnel);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float fresnel = pow(max(1.0 - clamp(dot(n_frag, v_frag), 0.0, 1.0), 0.0001), potencia_fresnel);
 
 	// 2. Ondas místicas que recorren la superficie verticalmente
 	float onda_y = sin(TIME * velocidad_pulso + VERTEX.y * frecuencia_ondas_y) * 0.5 + 0.5;

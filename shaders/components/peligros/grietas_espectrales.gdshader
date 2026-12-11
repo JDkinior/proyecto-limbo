@@ -215,7 +215,7 @@ void fragment() {
 
 	// 6. Sombreado de la pared rocosa según profundidad t_hit
 	vec3 col_pared = mix(color_borde_sombra.rgb, color_pared_oscura.rgb, clamp(t_hit * 1.5, 0.0, 1.0));
-	col_pared = mix(col_pared, color_fondo_rojo.rgb * 0.75, pow(t_hit, 3.2));
+	col_pared = mix(col_pared, color_fondo_rojo.rgb * 0.75, pow(max(t_hit, 0.0001), 3.2));
 
 	// 7. Núcleo de magma ardiente en el fondo (solo si el rayo llegó al fondo sin chocar pared alta)
 	// Magma vivo: el borde del brillo ondula y las vetas fluyen con el tiempo
@@ -231,7 +231,7 @@ void fragment() {
 
 	// 8. Bisel/labio oscuro en el borde de la superficie para separar el terreno del abismo
 	float labio_oscuro = clamp((d_surf - 0.65) / 0.35, 0.0, 1.0);
-	col_interior *= (1.0 - pow(labio_oscuro, 2.5) * 0.78);
+	col_interior *= (1.0 - pow(max(labio_oscuro, 0.0001), 2.5) * 0.78);
 
 	// 9. Pulso de energía espectral
 	float pulso = 0.88 + 0.12 * sin(TIME * velocidad_pulso - dist_centro * 3.0);
@@ -241,12 +241,12 @@ void fragment() {
 	if (!hit_wall) {
 		emision = col_fondo * (factor_magma * fuerza_emision * pulso);
 	} else {
-		emision = color_fondo_rojo.rgb * (pow(t_hit, 3.5) * fuerza_emision * 0.45 * pulso);
+		emision = color_fondo_rojo.rgb * (pow(max(t_hit, 0.0001), 3.5) * fuerza_emision * 0.45 * pulso);
 	}
 
 	// 11. Suavizado en la boca de la grieta
 	float masc_borde = 1.0 - smoothstep(0.85, 0.98, dist_centro);
-	float alfa = smoothstep(1.0, 0.92, d_surf) * masc_borde;
+	float alfa = (1.0 - smoothstep(0.92, 1.0, d_surf)) * masc_borde;
 	if (alfa < 0.01) {
 		discard;
 	}
@@ -255,6 +255,6 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	// Brillo propio: las paredes tambien emiten un poco, sin depender de la luz de la escena
-	EMISSION = emision + col_interior * 0.35;
+	EMISSION = clamp(emision + col_interior * 0.35, vec3(0.0), vec3(3.0));
 	ALPHA = alfa;
 }

@@ -82,40 +82,40 @@ uniform float densidad_estrellas : hint_range(5.0, 60.0) = 24.0;
 uniform float brillo_estrellas : hint_range(0.0, 3.0) = 1.2;
 uniform vec4 color_estrellas : source_color = vec4(0.75, 0.92, 1.0, 1.0);
 
-// --- Funciones Matemáticas Auxiliares ---
+// --- Funciones Matemáticas Auxiliares (sin() libre de overflow fp16 en GPUs móviles) ---
 vec2 hash2(vec2 p) {
-	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-	return fract(sin(p) * 43758.5453123);
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.xx + p3.yz) * p3.zy);
 }
 
-vec3 hash3(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)),
-	         dot(p, vec3(269.5, 183.3, 246.1)),
-	         dot(p, vec3(113.5, 271.9, 124.6)));
-	return fract(sin(p) * 43758.5453123);
+vec3 hash3(vec3 p3) {
+	p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yxz + 33.33);
+	return fract((p3.xxy + p3.yxx) * p3.zyx);
 }
 
 // Cúmulos de nubes estilizadas basados en lóbulos redondeados continuos y luz solar direccional
 float generar_nubes_cumulo_estilizadas(vec2 uv, vec3 dir_luz, float t_evol, out float luz_solar) {
 	// Deformación pictórica orgánica suave (warp)
 	vec2 uv_warp = uv * 0.50;
-	vec2 warp = (texture(textura_ruido_nubes, uv_warp).rg - vec2(0.5)) * 0.05;
+	vec2 warp = (textureLod(textura_ruido_nubes, uv_warp, 0.0).rg - vec2(0.5)) * 0.05;
 	vec2 uw = uv + warp;
 
-	// Muestreo multi-escala isótropo
+	// Muestreo multi-escala isótropo (textureLod evita derivadas mipmap en ramas divergentes)
 	vec2 uv_macro = uw * 0.60 + vec2(t_evol * 0.04, t_evol * 0.02);
 	vec2 uv_puffs = uw * 1.50 + vec2(-t_evol * 0.03, t_evol * 0.05);
 	vec2 uv_scallop = uw * 3.20 + vec2(t_evol * 0.06, -t_evol * 0.04);
 	vec2 uv_wisps = uw * 6.00 + vec2(-t_evol * 0.05, t_evol * 0.03);
 
-	float macro = texture(textura_ruido_nubes, uv_macro).r;
-	float w_puffs = texture(textura_ruido_nubes, uv_puffs).g;
-	float w_scallop = texture(textura_ruido_nubes, uv_scallop).b;
-	float wisps = (texture(textura_ruido_nubes, uv_wisps).a - 0.5) * detalle_bordes;
+	float macro = textureLod(textura_ruido_nubes, uv_macro, 0.0).r;
+	float w_puffs = textureLod(textura_ruido_nubes, uv_puffs, 0.0).g;
+	float w_scallop = textureLod(textura_ruido_nubes, uv_scallop, 0.0).b;
+	float wisps = (textureLod(textura_ruido_nubes, uv_wisps, 0.0).a - 0.5) * detalle_bordes;
 
 	// Lóbulos redondeados (billows) y festones superiores (cauliflower scallops)
-	float lobulos = pow(clamp(w_puffs * 1.30, 0.0, 1.0), 1.30);
-	float festones = pow(clamp(w_scallop * 1.20, 0.0, 1.0), 1.25);
+	float lobulos = pow(max(clamp(w_puffs * 1.30, 0.0, 1.0), 0.0001), 1.30);
+	float festones = pow(max(clamp(w_scallop * 1.20, 0.0, 1.0), 0.0001), 1.25);
 	float copos = lobulos * 0.70 + festones * 0.30;
 
 	// Envolvente macro para definir bancos de nubes continuos con cielo abierto entre ellos
@@ -123,11 +123,12 @@ float generar_nubes_cumulo_estilizadas(vec2 uv, vec3 dir_luz, float t_evol, out 
 	float forma = clamp(macro_gate * (0.35 + copos * 0.85) + wisps * macro_gate, 0.0, 1.0);
 
 	// Estimación de luz direccional hacia el sol en el domo
-	vec2 hacia_sol = -normalize(dir_luz.xz + vec2(0.0001)) * 0.025;
+	vec2 dir_luz_xz = dir_luz.xz;
+	vec2 hacia_sol = -(length(dir_luz_xz) > 0.0001 ? normalize(dir_luz_xz) : vec2(1.0, 0.0)) * 0.025;
 	vec2 uw_sol = (uv + hacia_sol) + warp;
-	float macro_s = texture(textura_ruido_nubes, uw_sol * 0.60 + vec2(t_evol * 0.04, t_evol * 0.02)).r;
-	float w_s = texture(textura_ruido_nubes, uw_sol * 1.50 + vec2(-t_evol * 0.03, t_evol * 0.05)).g;
-	float forma_s = smoothstep(0.28, 0.64, macro_s) * (0.35 + pow(clamp(w_s * 1.30, 0.0, 1.0), 1.30) * 0.85);
+	float macro_s = textureLod(textura_ruido_nubes, uw_sol * 0.60 + vec2(t_evol * 0.04, t_evol * 0.02), 0.0).r;
+	float w_s = textureLod(textura_ruido_nubes, uw_sol * 1.50 + vec2(-t_evol * 0.03, t_evol * 0.05), 0.0).g;
+	float forma_s = smoothstep(0.28, 0.64, macro_s) * (0.35 + pow(max(clamp(w_s * 1.30, 0.0, 1.0), 0.0001), 1.30) * 0.85);
 
 	luz_solar = clamp((forma - forma_s) * 5.0 * 0.5 + 0.5, 0.0, 1.0);
 	return forma;
@@ -147,9 +148,10 @@ float calcular_estrellas_3d(vec3 dir, float densidad, float brillo, float t) {
 				vec3 h = hash3(celda);
 				
 				if (h.x > 0.90 && celda.y > 0.0) {
-					vec3 star_pos = normalize(celda + (h - 0.5) * 0.85);
+					vec3 star_raw = celda + (h - 0.5) * 0.85;
+					vec3 star_pos = length(star_raw) > 0.0001 ? normalize(star_raw) : vec3(0.0, 1.0, 0.0);
 					vec2 uv_ruido = star_pos.xz * 1.6 + vec2(0.24, 0.68);
-					float ruido_dispersion = texture(textura_ruido_nubes, uv_ruido).r;
+					float ruido_dispersion = textureLod(textura_ruido_nubes, uv_ruido, 0.0).r;
 					if (ruido_dispersion < 0.54) continue;
 					
 					vec3 diff = dir - star_pos;
@@ -159,15 +161,16 @@ float calcular_estrellas_3d(vec3 dir, float densidad, float brillo, float t) {
 					
 					if (dist_3d < radio * 2.8) {
 						vec3 up = abs(star_pos.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-						vec3 right = normalize(cross(up, star_pos));
+						vec3 cross_rs = cross(up, star_pos);
+						vec3 right = length(cross_rs) > 0.0001 ? normalize(cross_rs) : vec3(1.0, 0.0, 0.0);
 						vec3 forward = cross(star_pos, right);
 						
 						vec2 uv_star = vec2(dot(diff, right), dot(diff, forward));
 						float dist_radial = length(uv_star);
-						float nucleo = smoothstep(radio, 0.0002, dist_radial);
+						float nucleo = 1.0 - smoothstep(0.0002, max(radio, 0.0003), dist_radial);
 						float destello_cruz = max(
-							smoothstep(radio * 2.2, 0.0, abs(uv_star.x)) * smoothstep(radio * 0.35, 0.0, abs(uv_star.y)),
-							smoothstep(radio * 2.2, 0.0, abs(uv_star.y)) * smoothstep(radio * 0.35, 0.0, abs(uv_star.x))
+							(1.0 - smoothstep(0.0, max(radio * 2.2, 0.0002), abs(uv_star.x))) * (1.0 - smoothstep(0.0, max(radio * 0.35, 0.0002), abs(uv_star.y))),
+							(1.0 - smoothstep(0.0, max(radio * 2.2, 0.0002), abs(uv_star.y))) * (1.0 - smoothstep(0.0, max(radio * 0.35, 0.0002), abs(uv_star.x)))
 						) * 0.35;
 						
 						float twinkle = sin(t * (1.2 + h.z * 1.8) + h.x * 25.0) * 0.25 + 0.75;
@@ -183,7 +186,7 @@ float calcular_estrellas_3d(vec3 dir, float densidad, float brillo, float t) {
 }
 
 void sky() {
-	vec3 dir = normalize(EYEDIR);
+	vec3 dir = length(EYEDIR) > 0.0001 ? normalize(EYEDIR) : vec3(0.0, 1.0, 0.0);
 	vec3 color_fondo;
 
 	// 1. Degradado del Cielo
@@ -202,51 +205,62 @@ void sky() {
 				color_fondo = mix(color_cielo_medio.rgb, color_cielo_cenit.rgb, f);
 			}
 		} else {
-			float factor_cielo = clamp(pow(1.0 - h, exponente_gradiente_cielo), 0.0, 1.0);
+			float factor_cielo = clamp(pow(max(1.0 - h, 0.0001), exponente_gradiente_cielo), 0.0, 1.0);
 			color_fondo = mix(color_cielo_cenit.rgb, color_cielo_horizonte.rgb, factor_cielo);
 		}
 	} else {
-		float factor_suelo = clamp(pow(max(0.0, -dir.y), 1.2), 0.0, 1.0);
+		float factor_suelo = clamp(pow(max(0.0001, -dir.y), 1.2), 0.0, 1.0);
 		color_fondo = mix(color_cielo_horizonte.rgb, color_suelo_horizonte.rgb, clamp(-dir.y * 3.0, 0.0, 1.0));
 		color_fondo = mix(color_fondo, color_suelo_nadir.rgb, factor_suelo);
 	}
 
-	// 2. Estrellas Estilizadas 3D (Nocturno / Fantasma)
+	if (AT_CUBEMAP_PASS) {
+		if (any(isnan(color_fondo)) || any(isinf(color_fondo))) {
+			color_fondo = color_cielo_horizonte.rgb;
+		}
+		COLOR = clamp(color_fondo, vec3(0.0), vec3(2.5));
+	} else {
+		// 2. Estrellas Estilizadas 3D (Nocturno / Fantasma)
 	float destello_estrellas = 0.0;
 	if (mostrar_estrellas && dir.y > 0.04) {
 		destello_estrellas = calcular_estrellas_3d(dir, densidad_estrellas, brillo_estrellas, TIME);
 	}
 
 	// 3. Posición Solar / Lunar
-	vec3 dir_sol = (LIGHT0_ENABLED && !usar_direccion_personalizada) ? normalize(LIGHT0_DIRECTION) : normalize(direccion_sol_personalizada);
+	vec3 dir_sol_raw = (LIGHT0_ENABLED && !usar_direccion_personalizada) ? LIGHT0_DIRECTION : direccion_sol_personalizada;
+	vec3 dir_sol = length(dir_sol_raw) > 0.0001 ? normalize(dir_sol_raw) : vec3(0.0, 1.0, 0.0);
 	float dist_astro = length(dir - dir_sol);
 
 	if (modo_luna) {
 		// --- LUNA CRECIENTE ESTILIZADA ---
-		float halo_lunar = smoothstep(halo_sol * 2.2, 0.0, dist_astro) * 0.18;
-		color_fondo += color_halo_solar.rgb * halo_lunar;
+		// Halo en capas con caída exponencial (resplandor suave con profundidad, sin disco plano)
+		float r_halo = max(dist_astro - tamano_sol * 0.6, 0.0);
+		float glow_ancho = exp(-r_halo / max(halo_sol * 0.45, 0.001)) * 0.10;
+		float glow_medio = exp(-r_halo / max(halo_sol * 0.16, 0.001)) * 0.16;
+		float glow_nucleo = exp(-r_halo / max(tamano_sol * 1.2, 0.001)) * 0.30;
+		float fade_borde = 1.0 - smoothstep(halo_sol * 1.6, halo_sol * 2.6, dist_astro);
+		color_fondo += color_halo_solar.rgb * (glow_ancho + glow_medio) * fade_borde;
+		color_fondo += mix(color_halo_solar.rgb, color_disco_solar.rgb, 0.6) * glow_nucleo * fade_borde;
 
 		if (dist_astro < tamano_sol * 2.5) {
-			float disco_luna = smoothstep(tamano_sol, tamano_sol * 0.88, dist_astro);
-			vec3 dir_corte = normalize(dir_sol + vec3(tamano_sol * 0.48, tamano_sol * 0.34, 0.0));
+			float disco_luna = 1.0 - smoothstep(tamano_sol * 0.88, tamano_sol, dist_astro);
+			vec3 dir_corte_raw = dir_sol + vec3(tamano_sol * 0.48, tamano_sol * 0.34, 0.0);
+			vec3 dir_corte = length(dir_corte_raw) > 0.0001 ? normalize(dir_corte_raw) : dir_sol;
 			float dist_corte = length(dir - dir_corte);
-			float corte_luna = smoothstep(tamano_sol * 0.94, tamano_sol * 0.76, dist_corte);
+			float corte_luna = 1.0 - smoothstep(tamano_sol * 0.76, tamano_sol * 0.94, dist_corte);
 			
 			float creciente = clamp(disco_luna - corte_luna, 0.0, 1.0);
-			float halo_cercano = smoothstep(halo_sol * 0.55, 0.0, dist_astro) * 0.45;
-			
 			color_fondo += color_disco_solar.rgb * (creciente * 1.6);
-			color_fondo += color_halo_solar.rgb * halo_cercano;
 		}
 	} else {
 		// --- SOL RADIANTE DEFINIDO Y CÁLIDO (Estilo Mario Odyssey / Astrobot) ---
 		if (dir.y > -0.05) {
 			// Halo atmosférico dorado (mezcla suave para NO blanquear ni desaturar los tonos atardecer)
-			float halo_amplio = pow(clamp(1.0 - dist_astro / max(0.001, halo_atmosferico), 0.0, 1.0), 1.8);
+			float halo_amplio = pow(max(clamp(1.0 - dist_astro / max(0.001, halo_atmosferico), 0.0, 1.0), 0.0001), 1.8);
 			color_fondo = mix(color_fondo, color_halo_solar.rgb, halo_amplio * 0.45);
 
 			// Corona dorada cercana al sol
-			float corona = pow(clamp(1.0 - dist_astro / max(0.001, halo_sol), 0.0, 1.0), 2.4);
+			float corona = pow(max(clamp(1.0 - dist_astro / max(0.001, halo_sol), 0.0, 1.0), 0.0001), 2.4);
 			color_fondo = mix(color_fondo, color_halo_solar.rgb, corona * 0.75);
 
 			// Disco solar nítido, circular y brillante (núcleo marfil cálido solicitado)
@@ -271,7 +285,7 @@ void sky() {
 
 		// Envolvente de altitud: nubes se desarrollan majestuosas en el cielo medio y superior
 		float env_bottom = smoothstep(altitud_minima, altitud_minima + 0.10, dir.y);
-		float env_top = smoothstep(altitud_maxima, altitud_maxima - 0.15, dir.y);
+		float env_top = 1.0 - smoothstep(altitud_maxima - 0.15, altitud_maxima, dir.y);
 		float envolvente_altitud = env_bottom * env_top;
 
 		float luz_sol = 0.5;
@@ -312,9 +326,24 @@ void sky() {
 			color_fondo = mix(color_fondo, col, mascara * opacidad_nubes);
 		}
 
-	} else if (destello_estrellas > 0.001) {
-		color_fondo += color_estrellas.rgb * destello_estrellas;
-	}
+		} else if (destello_estrellas > 0.001) {
+			color_fondo += color_estrellas.rgb * destello_estrellas;
+		}
 
-	COLOR = color_fondo;
+		// 5. Resplandor del astro visible A TRAVES de las nubes (sol y luna), aditivo y suave
+		if (dir.y > -0.05) {
+			float r_g = max(dist_astro - tamano_sol * 0.6, 0.0);
+			float g_ancho = exp(-r_g / max(halo_sol * 0.45, 0.001));
+			float g_medio = exp(-r_g / max(halo_sol * 0.16, 0.001));
+			float fade_g = 1.0 - smoothstep(halo_sol * 1.6, halo_sol * 2.6, dist_astro);
+			float fuerza_g = modo_luna ? 0.12 : 0.16;
+			vec3 tinte_g = mix(color_halo_solar.rgb, color_disco_solar.rgb, 0.35);
+			color_fondo += tinte_g * (g_ancho * 0.5 + g_medio * 0.5) * fuerza_g * fade_g;
+		}
+
+		if (any(isnan(color_fondo)) || any(isinf(color_fondo))) {
+			color_fondo = color_cielo_horizonte.rgb;
+		}
+		COLOR = clamp(color_fondo, vec3(0.0), vec3(2.5));
+	}
 }

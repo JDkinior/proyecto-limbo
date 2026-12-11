@@ -33,8 +33,9 @@ uniform float intensidad_brillo_bloom : hint_range(0.0, 3.0) = 0.62;
 uniform vec3 dir_sol_mundo = vec3(-0.25, 0.8660254, -0.4330127);
 
 void fragment() {
-	vec3 normal_mundo = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 sol_dir = normalize(dir_sol_mundo);
+	vec3 n_raw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 normal_mundo = length(n_raw) > 0.0001 ? normalize(n_raw) : vec3(0.0, 1.0, 0.0);
+	vec3 sol_dir = length(dir_sol_mundo) > 0.0001 ? normalize(dir_sol_mundo) : vec3(0.0, 1.0, 0.0);
 	float ndotl = dot(normal_mundo, sol_dir);
 	float factor_luz = smoothstep(umbral_luz - suavizado_transicion, umbral_luz + suavizado_transicion, ndotl);
 
@@ -45,12 +46,20 @@ void fragment() {
 	RIM = rim;
 	RIM_TINT = rim_tint;
 
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), potencia_contorno);
-	vec3 vista_mundo = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	vec3 half_vec = normalize(sol_dir + vista_mundo);
-	float spec_bloom = pow(max(dot(normal_mundo, half_vec), 0.0), brillo_bloom_exponente) * smoothstep(-0.1, 0.25, ndotl);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float fresnel = pow(max(1.0 - clamp(dot(n_frag, v_frag), 0.0, 1.0), 0.0001), potencia_contorno);
+	vec3 vista_raw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+	vec3 vista_mundo = length(vista_raw) > 0.0001 ? normalize(vista_raw) : vec3(0.0, 0.0, 1.0);
+	vec3 half_raw = sol_dir + vista_mundo;
+	vec3 half_vec = length(half_raw) > 0.0001 ? normalize(half_raw) : sol_dir;
+	float spec_bloom = pow(max(dot(normal_mundo, half_vec), 0.0001), brillo_bloom_exponente) * smoothstep(-0.1, 0.25, ndotl);
 
-	EMISSION = albedo_base * luminosidad_sombra
+	EMISSION = clamp(
+		albedo_base * luminosidad_sombra
 		+ color_contorno.rgb * (fresnel * intensidad_contorno)
-		+ color_brillo_bloom.rgb * (spec_bloom * intensidad_brillo_bloom);
+		+ color_brillo_bloom.rgb * (spec_bloom * intensidad_brillo_bloom),
+		vec3(0.0),
+		vec3(3.5)
+	);
 }

@@ -96,14 +96,16 @@ void vertex() {
 }
 
 void fragment() {
-	float dot_nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fresnel = pow(1.0 - dot_nv, exponente_fresnel);
+	vec3 n_frag = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_frag = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float dot_nv = clamp(dot(n_frag, v_frag), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - dot_nv, 0.0001), exponente_fresnel);
 	
 	// Pulso de respiración espectral
 	float pulso = sin(TIME * velocidad_pulso) * 0.5 + 0.5;
 	
 	// Mezcla entre cuerpo gris-ahumado y borde plateado brillante
-	vec3 albedo_base = mix(color_fresnel.rgb * 0.85, mix(color_nucleo_oscuro.rgb, color_cuerpo.rgb, pow(dot_nv, 0.65)), dot_nv);
+	vec3 albedo_base = mix(color_fresnel.rgb * 0.85, mix(color_nucleo_oscuro.rgb, color_cuerpo.rgb, pow(max(dot_nv, 0.0001), 0.65)), dot_nv);
 	
 	// Si se vuelve tangible por el aura, adquiere un resalte cian/blanco eléctrico
 	vec3 albedo_final = mix(albedo_base, color_tangible_destello.rgb * 0.65, factor_tangible * 0.45);

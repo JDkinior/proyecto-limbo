@@ -51,9 +51,9 @@ void fragment() {
 	vec3 color_base_nube = mix(color_sombra.rgb, color_principal.rgb, t_altura);
 
 	// 2. Rim Light suave tipo algodón / silver lining
-	vec3 view_dir = normalize(VIEW);
+	vec3 view_dir = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
 	float fresnel = 1.0 - clamp(dot(NORMAL, view_dir), 0.0, 1.0);
-	float rim = pow(fresnel, potencia_rim) * fuerza_rim;
+	float rim = pow(max(fresnel, 0.0001), potencia_rim) * fuerza_rim;
 	vec3 color_final = color_base_nube + (color_borde_luz.rgb * rim * 0.6);
 
 	// 3. Ajuste para Plano Espiritual
@@ -61,7 +61,7 @@ void fragment() {
 		float pulso = 0.8 + 0.2 * sin(TIME * velocidad_pulso_espiritual + v_pos_local.x * 2.0);
 		vec3 color_esp = mix(color_base_nube, color_espiritual.rgb, 0.6);
 		color_final = color_esp;
-		EMISSION = color_espiritual.rgb * (energia_emision_espiritual * (rim * 0.8 + 0.25) * pulso);
+		EMISSION = clamp(color_espiritual.rgb * (energia_emision_espiritual * (rim * 0.8 + 0.25) * pulso), vec3(0.0), vec3(3.0));
 	}
 
 	ALBEDO = color_final;
