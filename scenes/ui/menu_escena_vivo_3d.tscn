@@ -1,0 +1,438 @@
+[gd_scene format=4 uid="uid://mjnjp8ur2w3d"]
+
+[ext_resource type="Material" uid="uid://c7b63irvr06f4" path="res://shaders/entorno/cielo/cielo_limbo_mat.tres" id="1_cielo"]
+[ext_resource type="Shader" uid="uid://c3g67lqyl0lfe" path="res://shaders/ui/guia_encuadre_3d.gdshader" id="2_31qr3"]
+[ext_resource type="Script" uid="uid://dxxjfa2is2yev" path="res://scripts/ui/guia_encuadre_3d.gd" id="2_guia"]
+[ext_resource type="PackedScene" uid="uid://cnayqvhumf4io" path="res://scenes/entorno/isla_flotante.tscn" id="3_isla"]
+[ext_resource type="PackedScene" uid="uid://caminocurva01" path="res://scenes/entorno/caminos/camino_rocas_curva.tscn" id="4_camino"]
+[ext_resource type="PackedScene" uid="uid://cjwll18gbl80f" path="res://scenes/entorno/arboles/arbol_1.tscn" id="5_arb1"]
+[ext_resource type="PackedScene" uid="uid://dxnm72i57ht5d" path="res://scenes/entorno/arboles/arbol_2.tscn" id="6_arb2"]
+[ext_resource type="PackedScene" uid="uid://bsprnrvdshlv1" path="res://scenes/entorno/arboles/arbol_3.tscn" id="7_arb3"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/islas_lejanas.tscn" id="8_lejanas"]
+[ext_resource type="PackedScene" uid="uid://c7v4m1arbol04" path="res://scenes/entorno/arboles/arbol_4.tscn" id="9_jcciw"]
+[ext_resource type="PackedScene" uid="uid://bj0oxh8hy3bn" path="res://assets/modelos/personajes/vivo.glb" id="9_vivo"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/vegetacion/pasto_area.tscn" id="11_3xcuh"]
+[ext_resource type="Shader" uid="uid://b5jkqbkbg2hr5" path="res://shaders/entorno/vegetacion/pasto_estilizado.gdshader" id="12_51bfl"]
+[ext_resource type="PackedScene" uid="uid://cxfgj8exr40y7" path="res://scenes/entorno/caminos/camino_rocas_recto_corto.tscn" id="14_h6com"]
+[ext_resource type="PackedScene" uid="uid://cxfgj8njrq0y7" path="res://scenes/entorno/caminos/camino_rocas_recto_largo.tscn" id="15_mq0t3"]
+[ext_resource type="PackedScene" uid="uid://c0seedkliyyy7" path="res://scenes/entorno/caminos/camino_rocas_transicion.tscn" id="16_3yvwr"]
+[ext_resource type="PackedScene" uid="uid://b2w7sve5fbqiy" path="res://scenes/entorno/iluminacion/farol.tscn" id="17_0yvqw"]
+[ext_resource type="PackedScene" uid="uid://c3e72nfrm5rx2" path="res://scenes/entorno/pilares/pilar_antiguo.tscn" id="18_xnbe5"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/rocas/rocas_cluster_pequenas.tscn" id="19_u81vx"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/rocas/roca_baja_apilada.tscn" id="20_qptac"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/rocas/roca_colosal_acantilado.tscn" id="21_8jjyt"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/rocas/roca_colosal_arco.tscn" id="22_8xwko"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/rocas/roca_mediana_angular.tscn" id="23_xpaw1"]
+
+[sub_resource type="Sky" id="Sky_vivo"]
+sky_material = ExtResource("1_cielo")
+
+[sub_resource type="Environment" id="Environment_vivo"]
+background_mode = 2
+sky = SubResource("Sky_vivo")
+ambient_light_source = 2
+ambient_light_color = Color(0.96, 0.82, 0.52, 1)
+ambient_light_energy = 1.15
+tonemap_mode = 2
+tonemap_exposure = 1.04
+glow_enabled = true
+glow_intensity = 0.65
+glow_bloom = 0.1
+fog_enabled = true
+fog_light_color = Color(0.96, 0.8, 0.48, 1)
+fog_density = 0.008
+fog_sky_affect = 0.35
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0yvqw"]
+render_priority = 100
+shader = ExtResource("2_31qr3")
+shader_parameter/es_lado_fantasma = false
+shader_parameter/rift_pos = 0.63
+
+[sub_resource type="QuadMesh" id="QuadMesh_xnbe5"]
+size = Vector2(1.7238452, 0.96966296)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_u81vx"]
+render_priority = 2
+shader = ExtResource("12_51bfl")
+shader_parameter/color_base = Color(0.56, 0.34, 0.14, 1)
+shader_parameter/color_punta = Color(0.83, 0.65, 0.25, 1)
+shader_parameter/color_base_secundario = Color(0.5, 0.29, 0.1, 1)
+shader_parameter/color_punta_secundario = Color(0.76, 0.56, 0.17, 1)
+shader_parameter/variacion_macro_escala = 0.12
+shader_parameter/variacion_brizna_fuerza = 0.45
+shader_parameter/suavizado_gradiente = 0.78
+shader_parameter/curva_gradiente = 1.3
+shader_parameter/saturacion = 0.9
+shader_parameter/brillo_autiluminado = 0.005
+shader_parameter/brillo_puntas = 0.03
+shader_parameter/translucidencia = 0.06
+shader_parameter/oclusion_base = 0.08
+shader_parameter/direccion_viento = Vector2(1, 0.4)
+shader_parameter/velocidad_viento = 2.2
+shader_parameter/fuerza_viento = 0.25
+shader_parameter/escala_onda = 2.5
+shader_parameter/turbulencia = 0.35
+shader_parameter/posicion_jugador = Vector3(0, 9999, 0)
+shader_parameter/posicion_fantasma = Vector3(0, 9999, 0)
+shader_parameter/radio_interaccion = 0.75
+shader_parameter/fuerza_interaccion = 0.45
+shader_parameter/usar_textura_ruido = false
+shader_parameter/desvanecimiento_distancia = true
+shader_parameter/distancia_fade_inicio = 40.0
+shader_parameter/distancia_fade_fin = 60.0
+shader_parameter/habilitar_caida_borde = true
+shader_parameter/caida_borde_vertical = 0.34
+shader_parameter/empuje_borde_exterior = 0.16
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_g1pch"]
+_surfaces = [{
+"aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
+"format": 34359742487,
+"index_count": 21,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsACwAKAAwA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 13,
+"vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tM=")
+}]
+
+[sub_resource type="MultiMesh" id="MultiMesh_qptac"]
+transform_format = 1
+use_custom_data = true
+custom_aabb = AABB(-12.519059, -0.51971406, -9.955412, 19.538826, 4.783647, 29.74328)
+mesh = SubResource("ArrayMesh_g1pch")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8jjyt"]
+render_priority = 2
+shader = ExtResource("12_51bfl")
+shader_parameter/color_base = Color(0.02, 0.16, 0.36, 1)
+shader_parameter/color_punta = Color(0.045, 0.35, 0.65, 1)
+shader_parameter/color_base_secundario = Color(0.015, 0.13, 0.3, 1)
+shader_parameter/color_punta_secundario = Color(0.05, 0.38, 0.68, 1)
+shader_parameter/variacion_macro_escala = 0.1
+shader_parameter/variacion_brizna_fuerza = 0.45
+shader_parameter/suavizado_gradiente = 0.8
+shader_parameter/curva_gradiente = 1.25
+shader_parameter/saturacion = 0.9
+shader_parameter/brillo_autiluminado = 0.0
+shader_parameter/brillo_puntas = 0.03
+shader_parameter/translucidencia = 0.05
+shader_parameter/oclusion_base = 0.38
+shader_parameter/direccion_viento = Vector2(0.8, 0.6)
+shader_parameter/velocidad_viento = 2.0
+shader_parameter/fuerza_viento = 0.18
+shader_parameter/escala_onda = 2.5
+shader_parameter/turbulencia = 0.35
+shader_parameter/posicion_jugador = Vector3(0, 9999, 0)
+shader_parameter/posicion_fantasma = Vector3(0, 9999, 0)
+shader_parameter/radio_interaccion = 0.75
+shader_parameter/fuerza_interaccion = 0.45
+shader_parameter/usar_textura_ruido = false
+shader_parameter/desvanecimiento_distancia = true
+shader_parameter/distancia_fade_inicio = 40.0
+shader_parameter/distancia_fade_fin = 60.0
+shader_parameter/habilitar_caida_borde = true
+shader_parameter/caida_borde_vertical = 0.34
+shader_parameter/empuje_borde_exterior = 0.16
+
+[node name="EscenaVivo3D" type="Node3D" unique_id=385686169]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=365138427]
+environment = SubResource("Environment_vivo")
+
+[node name="Sol" type="DirectionalLight3D" parent="." unique_id=1562190388]
+transform = Transform3D(0.848048, -0.296198, 0.439385, 0, 0.829038, 0.559193, -0.529919, -0.474222, 0.703064, 0, 5, 0)
+light_color = Color(1, 0.94, 0.78, 1)
+light_energy = 1.35
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=730982810]
+transform = Transform3D(1, 0, 0, 0, 0.9966162, 0.08219601, 0, -0.08219601, 0.9966162, 0, 1.85, 7.200001)
+current = true
+fov = 44.0
+
+[node name="GuiaEncuadre3D" type="MeshInstance3D" parent="Camera3D" unique_id=1441923694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.2)
+material_override = SubResource("ShaderMaterial_0yvqw")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_xnbe5")
+script = ExtResource("2_guia")
+
+[node name="IslaPrincipal" parent="." unique_id=1502947941 instance=ExtResource("3_isla")]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.5, 0, -0.1, 0)
+activar_pincel_camino = true
+radio_pincel_camino = 1.4
+fuerza_pincel_camino = 0.5
+trazos_pintura_caminos = Array[Dictionary]([{
+"borrar": false,
+"fuerza": 0.65,
+"pos": Vector2(0.072878204, -2.5986948),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.65,
+"pos": Vector2(0.09450054, -2.7068079),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.65,
+"pos": Vector2(0.09450054, -2.9879024),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.65,
+"pos": Vector2(0.13774586, -3.2473736),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.4461287, -4.650667),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.46775135, -5.1263647),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.7488453, -5.3858366),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.9002039, -5.6236854),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(1.2029204, -5.9912696),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(1.4191468, -6.2291183),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(1.8732219, -6.7264395),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(2.3056746, -7.072401),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(2.0462031, -6.81293),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(2.1110716, -6.9859104),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(2.0029578, -7.1805143),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(-0.44042683, -3.5879693),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(-0.15933292, -4.3015156),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.100138664, -1.4689515),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.3379876, -1.2311025),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.5542139, -0.9716312),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.72719514, -0.733782),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.90017605, -0.45268783),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.64070415, -0.020235488),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.5325912, 0.45546255),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.5542139, 0.8662924),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.5974592, 1.3419902),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.5974592, 1.4933485),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.25149727, 1.9041786),
+"radio": 1.4,
+"tipo": 0
+}, {
+"borrar": false,
+"fuerza": 0.5,
+"pos": Vector2(0.20825164, 1.9041786),
+"radio": 1.4,
+"tipo": 0
+}])
+
+[node name="CaminoRocas" parent="." unique_id=402781603 instance=ExtResource("4_camino")]
+transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, -0.45, 0.02, 0.9)
+visible = false
+
+[node name="Arbol1" parent="." unique_id=2016487099 instance=ExtResource("5_arb1")]
+transform = Transform3D(0.996939, 0, 0.46488, 0, 1.1, 0, -0.46488, 0, 0.996939, -3.9176645, -0.05, 1.3701428)
+
+[node name="Arbol2" parent="." unique_id=715921617 instance=ExtResource("6_arb2")]
+transform = Transform3D(0.7779575, 0, -0.62831706, 0, 1, 0, 0.62831706, 0, 0.7779575, -2.8707852, -0.05, -2.5515757)
+
+[node name="Arbol4" parent="." unique_id=1544037306 instance=ExtResource("6_arb2")]
+transform = Transform3D(-0.5811058, 0, -0.14789237, 0, 0.58745587, 0, 0.26476598, 0, -0.4427871, -4.929247, -0.10000086, -4.521368)
+
+[node name="Arbol_Otono_042" parent="." unique_id=348370110 instance=ExtResource("9_jcciw")]
+transform = Transform3D(0.71488124, 0.044939008, -0.00013777614, -0.04034375, 0.9012232, -0.005528007, -5.9604645e-08, 0, 1.0000005, -2.6563587, -0.10547161, -8.31834)
+
+[node name="Arbol3" parent="." unique_id=1747552494 instance=ExtResource("7_arb3")]
+transform = Transform3D(0.5233709, 0, 0.31462866, 0, 0.61818373, 0, -0.33079553, 0, 0.4977924, 0.45485878, 2.6872141, -14.19198)
+
+[node name="IslaLejana" parent="." unique_id=935417896 instance=ExtResource("3_isla")]
+transform = Transform3D(0.399444, 0, 0.129787, 0, 0.42, 0, -0.129787, 0, 0.399444, 1.5016153, 2.6521788, -13.530066)
+
+[node name="IslasLejanas" parent="." unique_id=1616741828 instance=ExtResource("8_lejanas")]
+transform = Transform3D(0.97018284, 0, -0.24237457, 0, 1, 0, 0.24237457, 0, 0.97018284, 0, 8.273222, -24)
+radio_minimo = 5.0
+radio_maximo = 205.0
+altura_minima = -40.0
+altura_maxima = 108.0
+escala_minima = 0.5
+amplitud_flotacion = 0.5
+
+[node name="PersonajeVivo" parent="." unique_id=1591473818 instance=ExtResource("9_vivo")]
+transform = Transform3D(0.519081, 0, 0.148844, 0, 0.54, 0, -0.148844, 0, 0.519081, -0.2, 0.72, 0.45)
+
+[node name="PastoArea" parent="." unique_id=47548110 instance=ExtResource("11_3xcuh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8756604, -0.105665565, -7.8131227)
+material_override = SubResource("ShaderMaterial_u81vx")
+custom_aabb = AABB(-12.519059, -0.51971406, -9.955412, 19.538826, 4.783647, 29.74328)
+multimesh = SubResource("MultiMesh_qptac")
+activar_pincel = true
+densidad_pincel = 77
+bajar_altura_cerca_camino = true
+margen_altura_camino = 0.2
+altura_minima_camino = 0.45
+archivo_datos_pasto = "res://scenes/levels/pasto_menu_escena_vivo_3d_datos.res"
+material_fisico = SubResource("ShaderMaterial_u81vx")
+material_espiritual = SubResource("ShaderMaterial_8jjyt")
+
+[node name="CaminoRocasCurva" parent="." unique_id=1122800213 instance=ExtResource("4_camino")]
+transform = Transform3D(-0.5924252, 0, 0.32271266, 0, 1, 0, -0.25129142, 0, -0.76080245, 0.46343526, -0.11755782, 3.1203709)
+
+[node name="CaminoRocasRectoCorto" parent="." unique_id=1750179174 instance=ExtResource("14_h6com")]
+transform = Transform3D(0.21541503, 0, -0.97652256, 0.041660927, 0.99908954, 0.0091901515, 0.9756335, -0.042662535, 0.2152189, 0.088382326, -0.10929884, -0.6203725)
+
+[node name="CaminoRocasRectoLargo" parent="." unique_id=125353046 instance=ExtResource("15_mq0t3")]
+transform = Transform3D(0.77517045, 0.0033625162, -0.06242481, 0, 0.9985524, 0.053787086, 0.048554983, -0.05368188, 0.99659926, 0.14862299, -0.10068494, -3.829964)
+
+[node name="CaminoRocasTransicion" parent="." unique_id=611848338 instance=ExtResource("16_3yvwr")]
+transform = Transform3D(0.8602451, 0, -0.5098807, 0, 1, 0, 0.5098807, 0, 0.8602451, 1.2916672, -0.16173963, -6.8136106)
+
+[node name="CaminoRocasCurva2" parent="." unique_id=1146434680 instance=ExtResource("4_camino")]
+transform = Transform3D(0.34067762, 0, -0.45778808, 0, 1, 0, 0.5387397, 0, 0.28948697, 2.7695704, -0.16269587, -10.145983)
+
+[node name="Farol" parent="." unique_id=1573612018 instance=ExtResource("17_0yvqw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2193594, 0.43528652, 4.333239)
+
+[node name="Farol2" parent="." unique_id=1098744180 instance=ExtResource("17_0yvqw")]
+transform = Transform3D(0.66695327, 0.045990203, 0, -0.048353005, 0.634362, 0, 0, 0, 0.39146954, -1.3930271, 0.2820511, -2.2494645)
+
+[node name="Farol3" parent="." unique_id=473253112 instance=ExtResource("17_0yvqw")]
+transform = Transform3D(0.43588138, 0, 0, 0, 0.33360487, 0, 0, 0, 0.080760896, 1.4618888, 0.21792889, -10.087137)
+
+[node name="Farol4" parent="." unique_id=721905721 instance=ExtResource("17_0yvqw")]
+transform = Transform3D(0.4677968, 0, 0, 0, 0.34639552, 0, 0, 0, 0.19228673, 1.2028649, 3.2316709, -13.692035)
+
+[node name="Pilar_Antiguo2" parent="." unique_id=308403905 instance=ExtResource("18_xnbe5")]
+transform = Transform3D(0.26686367, -0.0058446224, -0.29014865, 0.003805499, 0.40985894, -0.0041375444, 0.06750968, 0, 1.1471816, 2.5250094, -0.29492503, -6.105445)
+
+[node name="RocasClusterPequenas" parent="." unique_id=831788110 instance=ExtResource("19_u81vx")]
+transform = Transform3D(0.6922886, 0, -0.72162074, 0, 1, 0, 0.72162074, 0, 0.6922886, -0.3483019, -0.001286447, 1.893527)
+
+[node name="RocaBajaApilada" parent="." unique_id=587297309 instance=ExtResource("20_qptac")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.812056, -0.0013840571, -3.337234)
+
+[node name="RocaColosalAcantilado" parent="." unique_id=950059168 instance=ExtResource("21_8jjyt")]
+transform = Transform3D(0.43580317, 0, -0.2839329, 0, 0.36617938, 0, 0.3358199, 0, 0.3684679, -1.3025064, 0.036530495, -9.326338)
+
+[node name="RocaColosalArco" parent="." unique_id=754888549 instance=ExtResource("22_8xwko")]
+transform = Transform3D(0.31264165, 0, -0.116393834, 0, 0.44977516, 0, 0.11183028, 0, 0.32539988, 2.9096546, 2.8168335, -15.816143)
+
+[node name="RocaMedianaAngular" parent="." unique_id=366373800 instance=ExtResource("23_xpaw1")]
+transform = Transform3D(1, 0, 0, 0, 0.61133343, 0, 0, 0, 1, -2.3284454, 0.021765575, -1.1724081)
+
+[node name="RocaBajaApilada2" parent="." unique_id=344508719 instance=ExtResource("20_qptac")]
+transform = Transform3D(0.63879776, 0, 0, 0, 0.7201258, 0, 0, 0, 0.73799515, -1.9454465, -0.0013840571, -1.1454623)

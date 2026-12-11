@@ -1,5 +1,7 @@
 extends Control
 
+const ChatVozManagerScript = preload("res://scripts/core/chat_voz_manager.gd")
+
 @onready var joystick = $Joystick_Virtual
 @onready var icono_moneda = $HUD_Puntuacion/Contenedor_Puntuacion/Icono_Moneda
 @onready var texto_puntuacion = $HUD_Puntuacion/Contenedor_Puntuacion/Texto_Puntuacion
@@ -18,23 +20,26 @@ const COLOR_VIVO_ACCENT: Color = Color(1.0, 0.96, 0.82, 1.0)          # Crema am
 const COLOR_VIVO_JOY_BASE: Color = Color(0.98, 0.95, 0.88, 0.92)      # Base joystick crema suave
 const COLOR_VIVO_JOY_THUMB: Color = Color(1.0, 0.97, 0.90, 0.96)     # Palanca joystick crema luminoso
 const COLOR_VIVO_BTN_MOD: Color = Color(1.0, 0.97, 0.90, 0.96)       # Botón pausa / elementos vivo
-const COLOR_VIVO_PANEL_BG: Color = Color(0.10, 0.10, 0.12, 0.92)     # Fondo panel
-const COLOR_VIVO_BORDER: Color = Color(0.95, 0.90, 0.75, 0.90)        # Borde panel vivo crema
+const COLOR_VIVO_PANEL_BG: Color = Color(0.14, 0.12, 0.08, 0.52)     # Fondo panel vidrio cálido
+const COLOR_VIVO_BORDER: Color = Color(0.98, 0.92, 0.72, 0.72)        # Borde panel vivo crema
 const COLOR_VIVO_BORDER_HOVER: Color = Color(1.0, 0.96, 0.85, 0.95)
 
 const COLOR_FANTASMA_ACCENT: Color = Color(0.60, 0.84, 1.0, 1.0)    # Azul cielo claro puro
 const COLOR_FANTASMA_JOY_BASE: Color = Color(0.68, 0.86, 1.0, 0.92) # Base joystick azul claro
 const COLOR_FANTASMA_JOY_THUMB: Color = Color(0.68, 0.86, 1.0, 0.95)# Palanca azul clara
 const COLOR_FANTASMA_BTN_MOD: Color = Color(0.85, 0.93, 1.0, 0.96)  # Botón pausa / elementos fantasma
-const COLOR_FANTASMA_PANEL_BG: Color = Color(0.06, 0.10, 0.18, 0.94)# Fondo panel azul noche
-const COLOR_FANTASMA_BORDER: Color = Color(0.55, 0.84, 1.0, 0.90)   # Borde panel fantasma
+const COLOR_FANTASMA_PANEL_BG: Color = Color(0.06, 0.11, 0.20, 0.56)# Fondo panel vidrio azul noche
+const COLOR_FANTASMA_BORDER: Color = Color(0.60, 0.86, 1.0, 0.72)   # Borde panel fantasma
 const COLOR_FANTASMA_BORDER_HOVER: Color = Color(0.70, 0.90, 1.0, 0.95)
 
 func _ready():
 	add_to_group("ui_tactil")
 	var es_fantasma_inicial = false
-	if is_instance_valid(RedManager) and RedManager.es_un_jugador:
-		es_fantasma_inicial = (RedManager.personaje_activo_solo == "fantasma")
+	if is_instance_valid(RedManager):
+		if RedManager.has_method("es_reino_espiritual_activo"):
+			es_fantasma_inicial = RedManager.es_reino_espiritual_activo()
+		elif RedManager.es_un_jugador:
+			es_fantasma_inicial = (RedManager.personaje_activo_solo == "fantasma")
 	es_fantasma_ui = es_fantasma_inicial
 	if es_fantasma_inicial:
 		color_personaje_ui = COLOR_FANTASMA_ACCENT
@@ -47,6 +52,7 @@ func _ready():
 		$HUD_Puntuacion.modulate.a = 0.0
 	_aplicar_estilo_textos_y_botones(self)
 	_crear_indicador_ping()
+	_crear_hud_chat_voz()
 	_crear_hud_un_jugador()
 	HudConfigManager.aplicar_a_hud(self)
 	_inicializar_controles_opciones_hud()
@@ -119,22 +125,79 @@ func _crear_indicador_ping():
 	if is_instance_valid(RedManager):
 		if not RedManager.ping_actualizado.is_connected(_on_ping_actualizado):
 			RedManager.ping_actualizado.connect(_on_ping_actualizado)
+		if RedManager.has_signal("config_red_actualizada") and not RedManager.config_red_actualizada.is_connected(_actualizar_visibilidad_ping):
+			RedManager.config_red_actualizada.connect(_actualizar_visibilidad_ping)
+		if RedManager.has_signal("companero_desconectado") and not RedManager.companero_desconectado.is_connected(_on_companero_desconectado_hud):
+			RedManager.companero_desconectado.connect(_on_companero_desconectado_hud)
+		if RedManager.has_signal("companero_reconectado") and not RedManager.companero_reconectado.is_connected(_on_companero_reconectado_hud):
+			RedManager.companero_reconectado.connect(_on_companero_reconectado_hud)
 		# Inicializar con el valor actual si existe
+		_actualizar_visibilidad_ping()
 		_on_ping_actualizado(RedManager.current_ping_ms)
+
+func _actualizar_visibilidad_ping() -> void:
+	if not is_instance_valid(label_ping):
+		return
+	var es_offline := (multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+	var es_solo := is_instance_valid(RedManager) and (RedManager.es_un_jugador or es_offline)
+	var mostrar_cfg := (not is_instance_valid(RedManager)) or RedManager.mostrar_ping_hud
+	label_ping.visible = (not es_solo) and mostrar_cfg
 
 func _on_ping_actualizado(ms: int):
 	if not is_instance_valid(label_ping): return
+	_actualizar_visibilidad_ping()
+	if not label_ping.visible:
+		return
 	if ms < 0:
 		label_ping.text = "Ping: -- ms"
 		label_ping.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+	elif ms >= 999:
+		label_ping.text = "Ping: Sin resp."
+		label_ping.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
 	else:
-		label_ping.text = "Ping: " + str(ms) + " ms"
+		var ruta: String = ""
+		if is_instance_valid(RedManager) and not str(RedManager.ruta_conexion_actual).is_empty():
+			ruta = " · " + str(RedManager.ruta_conexion_actual)
+		label_ping.text = "Ping: %d ms%s" % [ms, ruta]
 		if ms < 80:
 			label_ping.add_theme_color_override("font_color", Color(0.2, 1.0, 0.2))
 		elif ms < 150:
 			label_ping.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
 		else:
 			label_ping.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+
+var _banner_red_label: Label = null
+
+func _mostrar_banner_red(texto: String, color: Color, auto_ocultar: float = 0.0) -> void:
+	if not is_instance_valid(_banner_red_label):
+		_banner_red_label = Label.new()
+		_banner_red_label.name = "BannerEstadoRed"
+		_banner_red_label.anchor_left = 0.5
+		_banner_red_label.anchor_right = 0.5
+		_banner_red_label.anchor_top = 0.0
+		_banner_red_label.offset_left = -260
+		_banner_red_label.offset_right = 260
+		_banner_red_label.offset_top = 14
+		_banner_red_label.offset_bottom = 46
+		_banner_red_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner_red_label.add_theme_font_size_override("font_size", 15)
+		_banner_red_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		_banner_red_label.add_theme_constant_override("outline_size", 6)
+		add_child(_banner_red_label)
+	_banner_red_label.text = texto
+	_banner_red_label.add_theme_color_override("font_color", color)
+	_banner_red_label.visible = true
+	if auto_ocultar > 0.0 and is_inside_tree():
+		get_tree().create_timer(auto_ocultar).timeout.connect(func():
+			if is_instance_valid(_banner_red_label):
+				_banner_red_label.visible = false
+		)
+
+func _on_companero_desconectado_hud(_peer_id: int, nombre: String) -> void:
+	_mostrar_banner_red("⚠️ %s se desconectó. Esperando reconexión..." % nombre, Color(1.0, 0.78, 0.25), 0.0)
+
+func _on_companero_reconectado_hud(_peer_id: int, nombre: String) -> void:
+	_mostrar_banner_red("✅ %s se ha reconectado" % nombre, Color(0.35, 0.95, 0.55), 3.0)
 
 func _crear_hud_un_jugador() -> void:
 	var es_offline = (multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
@@ -339,6 +402,8 @@ func esta_bloqueado_para_juego() -> bool:
 		return true
 	if has_node("AjusteHUD") or has_node("AjusteControl") or has_node("ModoFoto"):
 		return true
+	if is_instance_valid(_panel_chat_juego) and _panel_chat_juego.visible:
+		return true
 	return false
 
 func _esta_sobre_joystick(pos: Vector2) -> bool:
@@ -460,6 +525,8 @@ func _input(event):
 
 	if event is InputEventScreenTouch:
 		if event.is_pressed():
+			if _esta_sobre_hud_chat_voz(event.position):
+				return
 			# 1. Mitad izquierda: territorio exclusivo del Joystick / mano izquierda
 			# La regla de movimiento de cámara NUNCA opera ni interviene aquí.
 			if event.position.x < mitad_pantalla or _esta_sobre_joystick(event.position):
@@ -772,75 +839,63 @@ func _asegurar_estilos_cacheados() -> void:
 	_estilos_cacheados_listos = true
 	_style_empty_cache = StyleBoxEmpty.new()
 
-	# Botones Vivo
+	# Botones Vivo (Vidrio esmerilado HUD)
 	_style_btn_norm_vivo = StyleBoxFlat.new()
-	_style_btn_norm_vivo.bg_color = COLOR_VIVO_PANEL_BG
+	_style_btn_norm_vivo.bg_color = Color(0.16, 0.14, 0.10, 0.44)
 	_style_btn_norm_vivo.border_color = COLOR_VIVO_BORDER
-	_style_btn_norm_vivo.border_width_left = 2
-	_style_btn_norm_vivo.border_width_top = 2
-	_style_btn_norm_vivo.border_width_right = 2
-	_style_btn_norm_vivo.border_width_bottom = 2
-	_style_btn_norm_vivo.set_corner_radius_all(14)
+	_style_btn_norm_vivo.set_border_width_all(2)
+	_style_btn_norm_vivo.set_corner_radius_all(22)
 	_style_btn_norm_vivo.content_margin_top = 8
 	_style_btn_norm_vivo.content_margin_bottom = 8
-	_style_btn_norm_vivo.content_margin_left = 16
-	_style_btn_norm_vivo.content_margin_right = 16
+	_style_btn_norm_vivo.content_margin_left = 18
+	_style_btn_norm_vivo.content_margin_right = 18
 	_style_btn_norm_vivo.shadow_color = Color(0.5, 0.35, 0.1, 0.20)
-	_style_btn_norm_vivo.shadow_size = 6
+	_style_btn_norm_vivo.shadow_size = 8
 
 	_style_btn_hov_vivo = _style_btn_norm_vivo.duplicate()
-	_style_btn_hov_vivo.bg_color = Color(0.20, 0.18, 0.12, 0.95)
+	_style_btn_hov_vivo.bg_color = Color(0.28, 0.24, 0.15, 0.68)
 	_style_btn_hov_vivo.border_color = COLOR_VIVO_BORDER_HOVER
 
 	_style_btn_press_vivo = _style_btn_norm_vivo.duplicate()
-	_style_btn_press_vivo.bg_color = Color(0.08, 0.07, 0.04, 0.95)
+	_style_btn_press_vivo.bg_color = Color(0.08, 0.07, 0.04, 0.72)
 	_style_btn_press_vivo.border_color = COLOR_VIVO_BORDER
 
-	# Botones Fantasma
+	# Botones Fantasma (Vidrio esmerilado HUD)
 	_style_btn_norm_fant = StyleBoxFlat.new()
-	_style_btn_norm_fant.bg_color = COLOR_FANTASMA_PANEL_BG
+	_style_btn_norm_fant.bg_color = Color(0.08, 0.14, 0.24, 0.46)
 	_style_btn_norm_fant.border_color = COLOR_FANTASMA_BORDER
-	_style_btn_norm_fant.border_width_left = 2
-	_style_btn_norm_fant.border_width_top = 2
-	_style_btn_norm_fant.border_width_right = 2
-	_style_btn_norm_fant.border_width_bottom = 2
-	_style_btn_norm_fant.set_corner_radius_all(14)
+	_style_btn_norm_fant.set_border_width_all(2)
+	_style_btn_norm_fant.set_corner_radius_all(22)
 	_style_btn_norm_fant.content_margin_top = 8
 	_style_btn_norm_fant.content_margin_bottom = 8
-	_style_btn_norm_fant.content_margin_left = 16
-	_style_btn_norm_fant.content_margin_right = 16
-	_style_btn_norm_fant.shadow_color = Color(0.1, 0.6, 0.9, 0.25)
-	_style_btn_norm_fant.shadow_size = 6
+	_style_btn_norm_fant.content_margin_left = 18
+	_style_btn_norm_fant.content_margin_right = 18
+	_style_btn_norm_fant.shadow_color = Color(0.1, 0.6, 0.9, 0.22)
+	_style_btn_norm_fant.shadow_size = 8
 
 	_style_btn_hov_fant = _style_btn_norm_fant.duplicate()
-	_style_btn_hov_fant.bg_color = Color(0.14, 0.26, 0.42, 0.92)
+	_style_btn_hov_fant.bg_color = Color(0.14, 0.28, 0.44, 0.70)
 	_style_btn_hov_fant.border_color = COLOR_FANTASMA_BORDER_HOVER
 
 	_style_btn_press_fant = _style_btn_norm_fant.duplicate()
-	_style_btn_press_fant.bg_color = Color(0.04, 0.08, 0.16, 0.95)
+	_style_btn_press_fant.bg_color = Color(0.04, 0.08, 0.16, 0.76)
 	_style_btn_press_fant.border_color = COLOR_FANTASMA_BORDER
 
 	# Paneles
 	_style_panel_vivo = StyleBoxFlat.new()
 	_style_panel_vivo.bg_color = COLOR_VIVO_PANEL_BG
 	_style_panel_vivo.border_color = COLOR_VIVO_BORDER
-	_style_panel_vivo.border_width_left = 2
-	_style_panel_vivo.border_width_top = 2
-	_style_panel_vivo.border_width_right = 2
-	_style_panel_vivo.border_width_bottom = 2
-	_style_panel_vivo.set_corner_radius_all(20)
-	_style_panel_vivo.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	_style_panel_vivo.set_border_width_all(2)
+	_style_panel_vivo.set_corner_radius_all(26)
+	_style_panel_vivo.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
 	_style_panel_vivo.shadow_size = 22
 	_style_panel_vivo.shadow_offset = Vector2(0, 6)
 
 	_style_panel_fant = StyleBoxFlat.new()
 	_style_panel_fant.bg_color = COLOR_FANTASMA_PANEL_BG
 	_style_panel_fant.border_color = COLOR_FANTASMA_BORDER
-	_style_panel_fant.border_width_left = 2
-	_style_panel_fant.border_width_top = 2
-	_style_panel_fant.border_width_right = 2
-	_style_panel_fant.border_width_bottom = 2
-	_style_panel_fant.set_corner_radius_all(20)
+	_style_panel_fant.set_border_width_all(2)
+	_style_panel_fant.set_corner_radius_all(26)
 	_style_panel_fant.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
 	_style_panel_fant.shadow_size = 22
 	_style_panel_fant.shadow_offset = Vector2(0, 6)
@@ -883,11 +938,15 @@ func _asegurar_estilos_cacheados() -> void:
 func _estilar_nodo_recursivo(nodo: Node, color_borde: Color, color_borde_hover: Color, es_fantasma: bool = false):
 	_asegurar_estilos_cacheados()
 
+	if nodo.has_meta("estilo_personalizado"):
+		return
+
 	# Evitar procesar menús pausados u opciones si están ocultos durante el juego
 	if nodo.name in PANELES_MENU_NOMBRES and (nodo is CanvasItem and not (nodo as CanvasItem).visible):
 		return
 		
 	if nodo is Label:
+		nodo.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui())
 		nodo.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 1.0))
 		nodo.add_theme_color_override(&"font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
 		nodo.add_theme_constant_override(&"outline_size", 8)
@@ -929,6 +988,7 @@ func _estilar_nodo_recursivo(nodo: Node, color_borde: Color, color_borde_hover: 
 			nodo.add_theme_stylebox_override(&"focus", _style_empty_cache)
 		else:
 			nodo.material = null
+			nodo.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
 			nodo.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 1.0))
 			nodo.add_theme_color_override(&"font_pressed_color", Color(0.9, 0.9, 0.9, 1.0))
 			nodo.add_theme_color_override(&"font_hover_color", color_borde_hover)
@@ -1004,6 +1064,12 @@ func ocultar_para_intro_nivel() -> void:
 	if is_instance_valid(label_ping) and is_instance_valid(label_ping.get_parent()):
 		label_ping.get_parent().visible = false
 		label_ping.get_parent().modulate.a = 0.0
+	if is_instance_valid(_hud_chat_voz_botones):
+		_hud_chat_voz_botones.visible = false
+	if is_instance_valid(_feed_chat_hud):
+		_feed_chat_hud.visible = false
+	if is_instance_valid(_panel_chat_juego):
+		_panel_chat_juego.visible = false
 
 func aparecer_con_transicion() -> void:
 	intro_nivel_en_progreso = false
@@ -1153,6 +1219,17 @@ func _actualizar_visibilidad_elementos_juego() -> void:
 		if ping_visible:
 			container_ping.modulate.a = 1.0
 
+	var es_multi: bool = _es_modo_multijugador()
+	var chat_abierto: bool = is_instance_valid(_panel_chat_juego) and _panel_chat_juego.visible
+	var mostrar_chat_btns: bool = es_multi and not en_editor and not intro_nivel_en_progreso and not ocultar_por_modo_video and not _algun_panel_menu_visible()
+	if is_instance_valid(_hud_chat_voz_botones):
+		_hud_chat_voz_botones.visible = mostrar_chat_btns
+	if is_instance_valid(_feed_chat_hud):
+		var cv: Node = _obtener_chat_voz()
+		var feed_cfg: bool = (not is_instance_valid(cv)) or bool(cv.get("chat_visible_hud"))
+		if not (mostrar_chat_btns and not chat_abierto and feed_cfg and _feed_chat_tiene_contenido):
+			_feed_chat_hud.visible = false
+
 func _on_control_conectado_cambiado(conectado: bool, _device_id: int) -> void:
 	if conectado:
 		joystick_dedo = -1
@@ -1206,6 +1283,25 @@ func _nodo_camara_tomas(nombre: String) -> Node:
 func _unhandled_input(event: InputEvent) -> void:
 	if has_node("ModoFoto"):
 		return
+
+	if is_instance_valid(_panel_chat_juego) and _panel_chat_juego.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pausa"):
+			_cerrar_chat_juego()
+			get_viewport().set_input_as_handled()
+		return
+
+	if _es_modo_multijugador() and not esta_bloqueado_para_juego():
+		if event is InputEventKey and not event.echo:
+			if event.pressed and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_Y):
+				_abrir_chat_juego()
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_V:
+				var cv_ptt: Node = _obtener_chat_voz()
+				if is_instance_valid(cv_ptt) and bool(cv_ptt.get("voz_habilitada")) and str(cv_ptt.get("voz_modo")) == "ptt":
+					cv_ptt.set_ptt_activo(event.pressed)
+					get_viewport().set_input_as_handled()
+					return
 		
 	var panel_ac = get_node_or_null("Panel_Ajustes_Controles")
 	var panel_c = get_node_or_null("Panel_Camara_Tomas")
@@ -1541,19 +1637,18 @@ func _on_boton_mapear_control_pressed() -> void:
 func _on_boton_salir_pressed() -> void:
 	print("[ControlesTactiles] Iniciando desconexión segura del entorno P2P...")
 	
-
-	
-	# 1. Liberar datos, detener broadcasters de LAN, cerrar puertos UPNP y limpiar referencias
+	# 1. Liberar datos, detener broadcasters de LAN, abandonar lobby EOS y limpiar reconexión
 	if is_instance_valid(RedManager):
 		if RedManager.has_method("desconectar"):
-			RedManager.desconectar()
+			await RedManager.desconectar(true, true)
 			
 	# 2. Desasociar explícitamente el peer de red de Godot por seguridad
 	if multiplayer:
 		multiplayer.multiplayer_peer = null
 		
 	# 3. Volver de forma limpia al menú de inicio y liberar recursos huérfanos
-	get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 # -----------------------------------------------------------------------------
 # CONTROL DE CÁMARA Y TOMAS (SHORTS) EN EL HUD Y MENÚS
@@ -1722,3 +1817,486 @@ func _actualizar_texto_boton_toggle_hud_rapido() -> void:
 	if is_instance_valid(btn) and is_instance_valid(CamaraConfigManager):
 		var activa = CamaraConfigManager.esta_boton_rapido_hud_activo()
 		btn.text = "🔘 Botón Rápido de Tomas en HUD: Visible" if activa else "🔘 Botón Rápido de Tomas en HUD: Desactivado"
+
+
+# =============================================================================
+# CHAT DE TEXTO Y CHAT DE VOZ EN PARTIDA (MULTIJUGADOR)
+# =============================================================================
+
+var _hud_chat_voz_botones: HBoxContainer = null
+var _btn_chat_hud: Button = null
+var _btn_voz_hud: Button = null
+var _btn_voz_mute_hud: Button = null
+var _lbl_voz_hud: Label = null
+var _feed_chat_hud: PanelContainer = null
+var _rich_feed_chat_hud: RichTextLabel = null
+var _feed_chat_tween: Tween = null
+var _feed_chat_tiene_contenido: bool = false
+var _panel_chat_juego: Panel = null
+var _btn_voz_panel_chat: Button = null
+var _rich_chat_juego: RichTextLabel = null
+var _input_chat_juego: LineEdit = null
+var _btn_voz_pausa: Button = null
+var _mensajes_no_leidos_hud: int = 0
+
+
+func _es_modo_multijugador() -> bool:
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+		return false
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return false
+	if is_instance_valid(RedManager) and RedManager.es_un_jugador:
+		return false
+	return true
+
+
+func _obtener_chat_voz() -> Node:
+	if is_instance_valid(RedManager) and "chat_voz" in RedManager:
+		return RedManager.get("chat_voz") as Node
+	if is_inside_tree() and get_tree() and get_tree().root:
+		var rm: Node = get_tree().root.get_node_or_null("RedManager")
+		if is_instance_valid(rm):
+			return rm.get("chat_voz") as Node
+	return null
+
+
+func _esta_sobre_hud_chat_voz(pos: Vector2) -> bool:
+	if is_instance_valid(_hud_chat_voz_botones) and _hud_chat_voz_botones.is_visible_in_tree():
+		if _hud_chat_voz_botones.get_global_rect().has_point(pos):
+			return true
+	if is_instance_valid(_panel_chat_juego) and _panel_chat_juego.is_visible_in_tree():
+		if _panel_chat_juego.get_global_rect().has_point(pos):
+			return true
+	return false
+
+
+func _crear_hud_chat_voz() -> void:
+	# 1. Barra compacta de botones arriba a la izquierda (debajo del indicador de Ping)
+	_hud_chat_voz_botones = HBoxContainer.new()
+	_hud_chat_voz_botones.name = "HUD_ChatVoz_Botones"
+	_hud_chat_voz_botones.set_meta("estilo_personalizado", true)
+	_hud_chat_voz_botones.anchor_left = 0.0
+	_hud_chat_voz_botones.anchor_top = 0.0
+	_hud_chat_voz_botones.offset_left = 20
+	_hud_chat_voz_botones.offset_top = 128
+	_hud_chat_voz_botones.offset_right = 420
+	_hud_chat_voz_botones.offset_bottom = 172
+	_hud_chat_voz_botones.add_theme_constant_override("separation", 8)
+	add_child(_hud_chat_voz_botones)
+
+	_btn_chat_hud = Button.new()
+	_btn_chat_hud.name = "Boton_Chat_HUD"
+	_btn_chat_hud.set_meta("estilo_personalizado", true)
+	_btn_chat_hud.focus_mode = Control.FOCUS_NONE
+	_btn_chat_hud.text = "💬"
+	_btn_chat_hud.custom_minimum_size = Vector2(54, 42)
+	_btn_chat_hud.add_theme_font_size_override(&"font_size", 18)
+	EstiloMenuLimbo.aplicar_pill_hud(_btn_chat_hud, 16)
+	_btn_chat_hud.pressed.connect(_on_btn_chat_hud_pressed)
+	_hud_chat_voz_botones.add_child(_btn_chat_hud)
+
+	_btn_voz_hud = Button.new()
+	_btn_voz_hud.name = "Boton_Voz_HUD"
+	_btn_voz_hud.set_meta("estilo_personalizado", true)
+	_btn_voz_hud.focus_mode = Control.FOCUS_NONE
+	_btn_voz_hud.text = "🎙️ OFF"
+	_btn_voz_hud.custom_minimum_size = Vector2(78, 42)
+	_btn_voz_hud.add_theme_font_size_override(&"font_size", 14)
+	EstiloMenuLimbo.aplicar_pill_hud(_btn_voz_hud, 16)
+	_btn_voz_hud.pressed.connect(_on_btn_voz_hud_pressed)
+	_btn_voz_hud.button_down.connect(_on_btn_voz_hud_down)
+	_btn_voz_hud.button_up.connect(_on_btn_voz_hud_up)
+	_hud_chat_voz_botones.add_child(_btn_voz_hud)
+
+	_btn_voz_mute_hud = Button.new()
+	_btn_voz_mute_hud.name = "Boton_Voz_Mute_HUD"
+	_btn_voz_mute_hud.set_meta("estilo_personalizado", true)
+	_btn_voz_mute_hud.focus_mode = Control.FOCUS_NONE
+	_btn_voz_mute_hud.text = "🔇"
+	_btn_voz_mute_hud.visible = false
+	_btn_voz_mute_hud.custom_minimum_size = Vector2(46, 42)
+	_btn_voz_mute_hud.add_theme_font_size_override(&"font_size", 16)
+	EstiloMenuLimbo.aplicar_pill_hud(_btn_voz_mute_hud, 16)
+	_btn_voz_mute_hud.pressed.connect(_on_btn_voz_mute_hud_pressed)
+	_hud_chat_voz_botones.add_child(_btn_voz_mute_hud)
+
+	_lbl_voz_hud = Label.new()
+	_lbl_voz_hud.name = "Lbl_Voz_HUD"
+	_lbl_voz_hud.set_meta("estilo_personalizado", true)
+	_lbl_voz_hud.visible = false
+	_lbl_voz_hud.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_voz_hud.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	_lbl_voz_hud.add_theme_font_size_override(&"font_size", 13)
+	_lbl_voz_hud.add_theme_color_override(&"font_color", Color(0.55, 0.96, 0.72))
+	_lbl_voz_hud.add_theme_color_override(&"font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_lbl_voz_hud.add_theme_constant_override(&"outline_size", 4)
+	_hud_chat_voz_botones.add_child(_lbl_voz_hud)
+
+	# 2. Feed emergente no intrusivo de mensajes recientes
+	_feed_chat_hud = PanelContainer.new()
+	_feed_chat_hud.name = "Feed_Chat_HUD"
+	_feed_chat_hud.set_meta("estilo_personalizado", true)
+	_feed_chat_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed_chat_hud.visible = false
+	_feed_chat_hud.anchor_left = 0.0
+	_feed_chat_hud.anchor_top = 0.0
+	_feed_chat_hud.offset_left = 20
+	_feed_chat_hud.offset_top = 180
+	_feed_chat_hud.offset_right = 380
+	_feed_chat_hud.offset_bottom = 310
+	_feed_chat_hud.add_theme_stylebox_override(&"panel", EstiloMenuLimbo.crear_panel_vidrio(14, 0.48, Color(0.05, 0.08, 0.14), Color(1.0, 1.0, 1.0, 0.22), 1))
+	add_child(_feed_chat_hud)
+
+	_rich_feed_chat_hud = RichTextLabel.new()
+	_rich_feed_chat_hud.set_meta("estilo_personalizado", true)
+	_rich_feed_chat_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rich_feed_chat_hud.bbcode_enabled = true
+	_rich_feed_chat_hud.fit_content = true
+	_rich_feed_chat_hud.scroll_active = false
+	_rich_feed_chat_hud.add_theme_font_override(&"normal_font", EstiloMenuLimbo.obtener_fuente_ui())
+	_rich_feed_chat_hud.add_theme_font_override(&"bold_font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	_rich_feed_chat_hud.add_theme_font_size_override(&"normal_font_size", 14)
+	_rich_feed_chat_hud.add_theme_font_size_override(&"bold_font_size", 14)
+	_feed_chat_hud.add_child(_rich_feed_chat_hud)
+
+	# 3. Panel desplegable de Chat en Partida (mitad superior para no quedar tapado por teclado móvil)
+	_panel_chat_juego = Panel.new()
+	_panel_chat_juego.name = "Panel_Chat_Juego"
+	_panel_chat_juego.set_meta("estilo_personalizado", true)
+	_panel_chat_juego.visible = false
+	_panel_chat_juego.z_index = 15
+	_panel_chat_juego.anchor_left = 0.5
+	_panel_chat_juego.anchor_right = 0.5
+	_panel_chat_juego.anchor_top = 0.06
+	_panel_chat_juego.anchor_bottom = 0.06
+	_panel_chat_juego.offset_left = -230
+	_panel_chat_juego.offset_right = 230
+	_panel_chat_juego.offset_top = 0
+	_panel_chat_juego.offset_bottom = 290
+	_panel_chat_juego.add_theme_stylebox_override(&"panel", EstiloMenuLimbo.crear_panel_vidrio(20, 0.82, Color(0.06, 0.09, 0.16), Color(0.80, 0.90, 1.0, 0.45), 2))
+	add_child(_panel_chat_juego)
+
+	var vbox_panel := VBoxContainer.new()
+	vbox_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox_panel.offset_left = 14
+	vbox_panel.offset_top = 12
+	vbox_panel.offset_right = -14
+	vbox_panel.offset_bottom = -12
+	vbox_panel.add_theme_constant_override("separation", 8)
+	_panel_chat_juego.add_child(vbox_panel)
+
+	var hbox_head := HBoxContainer.new()
+	hbox_head.add_theme_constant_override("separation", 8)
+	vbox_panel.add_child(hbox_head)
+
+	var lbl_tit := Label.new()
+	lbl_tit.set_meta("estilo_personalizado", true)
+	lbl_tit.text = "💬 Chat de Partida"
+	lbl_tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_tit.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	lbl_tit.add_theme_font_size_override(&"font_size", 16)
+	lbl_tit.add_theme_color_override(&"font_color", Color(1.0, 0.97, 0.88))
+	hbox_head.add_child(lbl_tit)
+
+	_btn_voz_panel_chat = Button.new()
+	_btn_voz_panel_chat.set_meta("estilo_personalizado", true)
+	_btn_voz_panel_chat.text = "🎙️ Voz: OFF"
+	_btn_voz_panel_chat.custom_minimum_size = Vector2(110, 32)
+	_btn_voz_panel_chat.add_theme_font_size_override(&"font_size", 12)
+	EstiloMenuLimbo.aplicar_pill_hud(_btn_voz_panel_chat, 12)
+	_btn_voz_panel_chat.pressed.connect(func():
+		var cv_btn: Node = _obtener_chat_voz()
+		if is_instance_valid(cv_btn) and cv_btn.has_method("alternar_voz_habilitada"):
+			cv_btn.alternar_voz_habilitada()
+	)
+	hbox_head.add_child(_btn_voz_panel_chat)
+
+	var btn_cerrar_chat := Button.new()
+	btn_cerrar_chat.set_meta("estilo_personalizado", true)
+	btn_cerrar_chat.text = "✕"
+	btn_cerrar_chat.custom_minimum_size = Vector2(36, 32)
+	btn_cerrar_chat.add_theme_font_size_override(&"font_size", 14)
+	EstiloMenuLimbo.aplicar_pill_hud(btn_cerrar_chat, 12)
+	btn_cerrar_chat.pressed.connect(_cerrar_chat_juego)
+	hbox_head.add_child(btn_cerrar_chat)
+
+	_rich_chat_juego = RichTextLabel.new()
+	_rich_chat_juego.set_meta("estilo_personalizado", true)
+	_rich_chat_juego.bbcode_enabled = true
+	_rich_chat_juego.scroll_following = true
+	_rich_chat_juego.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_rich_chat_juego.add_theme_font_override(&"normal_font", EstiloMenuLimbo.obtener_fuente_ui())
+	_rich_chat_juego.add_theme_font_override(&"bold_font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	_rich_chat_juego.add_theme_font_size_override(&"normal_font_size", 14)
+	_rich_chat_juego.add_theme_font_size_override(&"bold_font_size", 14)
+	vbox_panel.add_child(_rich_chat_juego)
+
+	# Frases rápidas útiles en móvil / mando
+	var hbox_rapidas := HBoxContainer.new()
+	hbox_rapidas.add_theme_constant_override("separation", 6)
+	vbox_panel.add_child(hbox_rapidas)
+	for frase in ["¡Aquí!", "¡Usa el Aura!", "¡Espera!", "¡Vamos!"]:
+		var btn_f := Button.new()
+		btn_f.set_meta("estilo_personalizado", true)
+		btn_f.text = frase
+		btn_f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_f.custom_minimum_size = Vector2(0, 30)
+		btn_f.add_theme_font_size_override(&"font_size", 12)
+		EstiloMenuLimbo.aplicar_pill_hud(btn_f, 10)
+		var f_txt: String = frase
+		btn_f.pressed.connect(func():
+			var cv_q: Node = _obtener_chat_voz()
+			if is_instance_valid(cv_q) and cv_q.has_method("enviar_mensaje_texto"):
+				cv_q.enviar_mensaje_texto(f_txt)
+			_cerrar_chat_juego()
+		)
+		hbox_rapidas.add_child(btn_f)
+
+	var hbox_in := HBoxContainer.new()
+	hbox_in.add_theme_constant_override("separation", 8)
+	vbox_panel.add_child(hbox_in)
+
+	_input_chat_juego = LineEdit.new()
+	_input_chat_juego.set_meta("estilo_personalizado", true)
+	_input_chat_juego.placeholder_text = "Escribe un mensaje..."
+	_input_chat_juego.max_length = 160
+	_input_chat_juego.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_input_chat_juego.custom_minimum_size = Vector2(0, 38)
+	_input_chat_juego.add_theme_font_size_override(&"font_size", 14)
+	var sb_in_j := StyleBoxFlat.new()
+	sb_in_j.bg_color = Color(0.05, 0.08, 0.14, 0.85)
+	sb_in_j.border_color = Color(0.75, 0.88, 1.0, 0.40)
+	sb_in_j.set_border_width_all(1)
+	sb_in_j.set_corner_radius_all(10)
+	sb_in_j.content_margin_left = 10
+	sb_in_j.content_margin_right = 10
+	_input_chat_juego.add_theme_stylebox_override(&"normal", sb_in_j)
+	_input_chat_juego.add_theme_stylebox_override(&"focus", sb_in_j)
+	_input_chat_juego.text_submitted.connect(func(_t: String): _enviar_chat_juego())
+	hbox_in.add_child(_input_chat_juego)
+
+	var btn_enviar := Button.new()
+	btn_enviar.set_meta("estilo_personalizado", true)
+	btn_enviar.text = "Enviar"
+	btn_enviar.custom_minimum_size = Vector2(82, 38)
+	btn_enviar.add_theme_font_size_override(&"font_size", 13)
+	EstiloMenuLimbo.aplicar_pill_hud(btn_enviar, 12)
+	btn_enviar.pressed.connect(_enviar_chat_juego)
+	hbox_in.add_child(btn_enviar)
+
+	# Botón rápido de Voz en el menú de Pausa (solo multijugador)
+	var vbox_pausa: Node = get_node_or_null("Panel_Pausa/VBoxContainer")
+	if is_instance_valid(vbox_pausa) and _es_modo_multijugador():
+		_btn_voz_pausa = Button.new()
+		_btn_voz_pausa.name = "Boton_Voz_Pausa"
+		_btn_voz_pausa.custom_minimum_size = Vector2(380, 48)
+		_btn_voz_pausa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_btn_voz_pausa.text = "🎙️ Chat de Voz: Desactivado"
+		_btn_voz_pausa.pressed.connect(func():
+			var cv_p: Node = _obtener_chat_voz()
+			if is_instance_valid(cv_p) and cv_p.has_method("alternar_voz_habilitada"):
+				cv_p.alternar_voz_habilitada()
+		)
+		vbox_pausa.add_child(_btn_voz_pausa)
+		var btn_opc_pausa: Node = vbox_pausa.get_node_or_null("Boton_Opciones")
+		if is_instance_valid(btn_opc_pausa):
+			vbox_pausa.move_child(_btn_voz_pausa, btn_opc_pausa.get_index())
+
+	# Conectar señales de ChatVozManager
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv):
+		if cv.has_signal("mensaje_recibido") and not cv.mensaje_recibido.is_connected(_on_chat_mensaje_recibido_hud):
+			cv.mensaje_recibido.connect(_on_chat_mensaje_recibido_hud)
+		if cv.has_signal("historial_limpiado") and not cv.historial_limpiado.is_connected(_on_chat_historial_limpiado_hud):
+			cv.historial_limpiado.connect(_on_chat_historial_limpiado_hud)
+		if cv.has_signal("estado_voz_actualizado") and not cv.estado_voz_actualizado.is_connected(_actualizar_ui_chat_voz_hud):
+			cv.estado_voz_actualizado.connect(_actualizar_ui_chat_voz_hud)
+		if cv.has_signal("config_chat_voz_actualizada") and not cv.config_chat_voz_actualizada.is_connected(_actualizar_ui_chat_voz_hud):
+			cv.config_chat_voz_actualizada.connect(_actualizar_ui_chat_voz_hud)
+
+	_sincronizar_historial_chat_hud()
+	_actualizar_ui_chat_voz_hud()
+
+
+func _sincronizar_historial_chat_hud() -> void:
+	if not is_instance_valid(_rich_chat_juego):
+		return
+	_rich_chat_juego.clear()
+	var cv: Node = _obtener_chat_voz()
+	if not is_instance_valid(cv) or not cv.has_method("obtener_historial"):
+		return
+	var hist: Array = cv.obtener_historial()
+	for entry in hist:
+		if entry is Dictionary:
+			_rich_chat_juego.append_text(ChatVozManagerScript.formatear_bbcode_mensaje(entry) + "\n")
+
+
+func _on_chat_mensaje_recibido_hud(entry: Dictionary) -> void:
+	if is_instance_valid(_rich_chat_juego):
+		_rich_chat_juego.append_text(ChatVozManagerScript.formatear_bbcode_mensaje(entry) + "\n")
+	var chat_abierto: bool = is_instance_valid(_panel_chat_juego) and _panel_chat_juego.visible
+	if not chat_abierto:
+		_mensajes_no_leidos_hud += 1
+		_actualizar_boton_chat_hud()
+		_mostrar_feed_chat_temporal()
+
+
+func _on_chat_historial_limpiado_hud() -> void:
+	if is_instance_valid(_rich_chat_juego):
+		_rich_chat_juego.clear()
+	if is_instance_valid(_rich_feed_chat_hud):
+		_rich_feed_chat_hud.clear()
+	_feed_chat_tiene_contenido = false
+	_mensajes_no_leidos_hud = 0
+	_actualizar_boton_chat_hud()
+	if is_instance_valid(_feed_chat_hud):
+		_feed_chat_hud.visible = false
+
+
+func _mostrar_feed_chat_temporal() -> void:
+	if not is_instance_valid(_feed_chat_hud) or not is_instance_valid(_rich_feed_chat_hud):
+		return
+	if not _es_modo_multijugador() or intro_nivel_en_progreso or _algun_panel_menu_visible():
+		return
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv) and not bool(cv.get("chat_visible_hud")):
+		return
+	var ocultar_video: bool = is_instance_valid(CamaraConfigManager) and CamaraConfigManager.esta_ocultar_controles_activo()
+	if ocultar_video:
+		return
+
+	_rich_feed_chat_hud.clear()
+	if is_instance_valid(cv) and cv.has_method("obtener_historial"):
+		var hist: Array = cv.obtener_historial()
+		var inicio: int = maxi(0, hist.size() - 4)
+		for i in range(inicio, hist.size()):
+			var e: Variant = hist[i]
+			if e is Dictionary:
+				_rich_feed_chat_hud.append_text(ChatVozManagerScript.formatear_bbcode_mensaje(e) + "\n")
+	_feed_chat_tiene_contenido = true
+	_feed_chat_hud.visible = true
+	_feed_chat_hud.modulate.a = 1.0
+	if is_instance_valid(_feed_chat_tween) and _feed_chat_tween.is_running():
+		_feed_chat_tween.kill()
+	_feed_chat_tween = create_tween()
+	_feed_chat_tween.tween_interval(6.5)
+	_feed_chat_tween.tween_property(_feed_chat_hud, "modulate:a", 0.0, 0.7)
+	_feed_chat_tween.tween_callback(func():
+		if is_instance_valid(_feed_chat_hud):
+			_feed_chat_hud.visible = false
+	)
+
+
+func _actualizar_boton_chat_hud() -> void:
+	if not is_instance_valid(_btn_chat_hud):
+		return
+	if _mensajes_no_leidos_hud > 0:
+		_btn_chat_hud.text = "💬 %d" % _mensajes_no_leidos_hud
+	else:
+		_btn_chat_hud.text = "💬"
+
+
+func _on_btn_chat_hud_pressed() -> void:
+	if is_instance_valid(_panel_chat_juego) and _panel_chat_juego.visible:
+		_cerrar_chat_juego()
+	else:
+		_abrir_chat_juego()
+
+
+func _abrir_chat_juego() -> void:
+	if not is_instance_valid(_panel_chat_juego):
+		return
+	_panel_chat_juego.visible = true
+	_mensajes_no_leidos_hud = 0
+	_actualizar_boton_chat_hud()
+	if is_instance_valid(_feed_chat_hud):
+		_feed_chat_hud.visible = false
+	_actualizar_visibilidad_elementos_juego()
+	if is_instance_valid(_input_chat_juego):
+		_input_chat_juego.grab_focus()
+
+
+func _cerrar_chat_juego() -> void:
+	if not is_instance_valid(_panel_chat_juego):
+		return
+	if is_instance_valid(_input_chat_juego):
+		_input_chat_juego.release_focus()
+	_panel_chat_juego.visible = false
+	_actualizar_visibilidad_elementos_juego()
+
+
+func _enviar_chat_juego() -> void:
+	if not is_instance_valid(_input_chat_juego):
+		return
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv) and cv.has_method("enviar_mensaje_texto"):
+		if cv.enviar_mensaje_texto(_input_chat_juego.text):
+			_input_chat_juego.clear()
+
+
+func _on_btn_voz_hud_pressed() -> void:
+	var cv: Node = _obtener_chat_voz()
+	if not is_instance_valid(cv):
+		return
+	var hab: bool = bool(cv.get("voz_habilitada"))
+	var modo: String = str(cv.get("voz_modo"))
+	if not hab:
+		cv.alternar_voz_habilitada()
+	elif modo == "vad":
+		cv.alternar_silenciado()
+
+
+func _on_btn_voz_hud_down() -> void:
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv) and bool(cv.get("voz_habilitada")) and str(cv.get("voz_modo")) == "ptt":
+		cv.set_ptt_activo(true)
+
+
+func _on_btn_voz_hud_up() -> void:
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv) and str(cv.get("voz_modo")) == "ptt":
+		cv.set_ptt_activo(false)
+
+
+func _on_btn_voz_mute_hud_pressed() -> void:
+	var cv: Node = _obtener_chat_voz()
+	if is_instance_valid(cv) and cv.has_method("alternar_silenciado"):
+		cv.alternar_silenciado()
+
+
+func _actualizar_ui_chat_voz_hud() -> void:
+	var cv: Node = _obtener_chat_voz()
+	var hab: bool = is_instance_valid(cv) and bool(cv.get("voz_habilitada"))
+	var sil: bool = is_instance_valid(cv) and bool(cv.get("voz_silenciada"))
+	var modo: String = str(cv.get("voz_modo")) if is_instance_valid(cv) else "vad"
+	var h_loc: bool = is_instance_valid(cv) and bool(cv.get("hablando_local"))
+	var h_rem: bool = is_instance_valid(cv) and bool(cv.get("hablando_remoto"))
+
+	if is_instance_valid(_btn_voz_hud):
+		if not hab:
+			_btn_voz_hud.text = "🎙️ OFF"
+		elif modo == "ptt":
+			_btn_voz_hud.text = "🗣️ PTT"
+		else:
+			_btn_voz_hud.text = "🔇" if sil else "🎤"
+	if is_instance_valid(_btn_voz_mute_hud):
+		_btn_voz_mute_hud.visible = hab and (modo == "ptt")
+		_btn_voz_mute_hud.text = "🔇" if sil else "🎤"
+	if is_instance_valid(_lbl_voz_hud):
+		if not hab:
+			_lbl_voz_hud.visible = false
+		elif h_loc and h_rem:
+			_lbl_voz_hud.visible = true
+			_lbl_voz_hud.text = "🟢 Tú · 🔵 Compañero"
+		elif h_loc:
+			_lbl_voz_hud.visible = true
+			_lbl_voz_hud.text = "🟢 Tú"
+		elif h_rem:
+			_lbl_voz_hud.visible = true
+			_lbl_voz_hud.text = "🔵 Compañero"
+		else:
+			_lbl_voz_hud.visible = false
+	if is_instance_valid(_btn_voz_panel_chat):
+		_btn_voz_panel_chat.text = "🎙️ Voz: ON" if hab else "🎙️ Voz: OFF"
+	if is_instance_valid(_btn_voz_pausa):
+		_btn_voz_pausa.text = "🎙️ Chat de Voz: Activado" if hab else "🎙️ Chat de Voz: Desactivado"

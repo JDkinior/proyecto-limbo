@@ -157,10 +157,19 @@ func _buscar_sujetos() -> void:
 		if is_instance_valid(lf):
 			_luz_fantasma_energia_original = lf.light_energy
 	if is_instance_valid(RedManager):
-		_reino_espiritual_original = RedManager.reino_espiritual_activo
+		_reino_espiritual_original = RedManager.es_reino_espiritual_activo() if RedManager.has_method("es_reino_espiritual_activo") else RedManager.reino_espiritual_activo
 
-	# Sujeto inicial según personaje activo
-	if is_instance_valid(RedManager) and RedManager.es_un_jugador and RedManager.personaje_activo_solo == "fantasma":
+	# Sujeto inicial según personaje activo (un jugador o multijugador)
+	var es_fant_inicial := false
+	if is_instance_valid(_nodo_fantasma) and _nodo_fantasma.has_method("es_activo") and _nodo_fantasma.es_activo():
+		es_fant_inicial = true
+	elif is_instance_valid(RedManager):
+		if RedManager.es_un_jugador and RedManager.personaje_activo_solo == "fantasma":
+			es_fant_inicial = true
+		elif RedManager.has_method("es_reino_espiritual_activo") and RedManager.es_reino_espiritual_activo():
+			es_fant_inicial = true
+
+	if es_fant_inicial:
 		_sujeto_actual = 1 if is_instance_valid(_nodo_fantasma) else 0
 	else:
 		_sujeto_actual = 0 if is_instance_valid(_nodo_vivo) else (1 if is_instance_valid(_nodo_fantasma) else 2)

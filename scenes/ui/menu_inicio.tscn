@@ -1,7 +1,16 @@
 [gd_scene format=3 uid="uid://dmenuinicio"]
 
 [ext_resource type="Script" uid="uid://bj4efyh1c20w" path="res://scripts/ui/menu_inicio.gd" id="1_menu"]
-[ext_resource type="Texture2D" uid="uid://dkgwa1n4hm1c7" path="res://assets/texturas/fondos/fondo_pantalla_azul.png" id="2_bg"]
+[ext_resource type="PackedScene" uid="uid://cfondomenu3d" path="res://scenes/ui/fondo_menu_3d.tscn" id="2_bg3d"]
+[ext_resource type="Shader" uid="uid://d1j0l1vwgsc6j" path="res://shaders/ui/titulo_dorado.gdshader" id="3_titulo_sh"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_titulo_dorado"]
+shader = ExtResource("3_titulo_sh")
+shader_parameter/color_top = Color(1, 0.97, 0.8, 1)
+shader_parameter/color_mid = Color(1, 0.82, 0.3, 1)
+shader_parameter/color_bottom = Color(0.92, 0.56, 0.08, 1)
+shader_parameter/sheen_speed = 0.45
+shader_parameter/sheen_strength = 0.18
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_trans"]
 
@@ -162,66 +171,116 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="TextureRect" parent="." unique_id=1567931801]
+[node name="Background" parent="." unique_id=1567931801 instance=ExtResource("2_bg3d")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("2_bg")
-expand_mode = 1
-stretch_mode = 6
 
 [node name="HeaderContainer" type="VBoxContainer" parent="." unique_id=883920194]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -420.0
-offset_top = 64.0
-offset_right = 420.0
-offset_bottom = 178.0
-grow_horizontal = 2
-theme_override_constants/separation = 8
+offset_left = 12.0
+offset_top = 88.0
+offset_right = 418.0
+offset_bottom = 256.0
+theme_override_constants/separation = -16
 alignment = 1
 
+[node name="TitleTop" type="Label" parent="HeaderContainer" unique_id=133417466]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_shadow_color = Color(0.08, 0.04, 0, 0.65)
+theme_override_colors/font_outline_color = Color(0.18, 0.1, 0.02, 0.92)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "✦  PROYECTO  ✦"
+horizontal_alignment = 1
+
 [node name="Title" type="Label" parent="HeaderContainer" unique_id=133417467]
+material = SubResource("ShaderMaterial_titulo_dorado")
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
-theme_override_colors/font_shadow_color = Color(0.18, 0.12, 0, 0.85)
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_shadow_color = Color(0.1, 0.04, 0, 0.72)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.02, 0.95)
 theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 54
-text = "✦ PROYECTO LIMBO ✦"
+theme_override_constants/shadow_offset_y = 4
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 74
+text = "LIMBO"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="HeaderContainer" unique_id=718982477]
+[node name="TopRightBar" type="VBoxContainer" parent="." unique_id=188420911]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = 128.0
+grow_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="RowButtons" type="HBoxContainer" parent="TopRightBar" unique_id=188420912]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.88, 0.98, 0.92)
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="BtnPerfilTop" type="Button" parent="TopRightBar/RowButtons" unique_id=188420913]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "👤  JUGADOR 1"
+
+[node name="BtnAmigosTop" type="Button" parent="TopRightBar/RowButtons" unique_id=188420914]
+custom_minimum_size = Vector2(46, 44)
+layout_mode = 2
+tooltip_text = "Lista de Amigos"
 theme_override_font_sizes/font_size = 16
-text = "— Aventura Cooperativa entre Dos Planos —"
+text = "👥"
+
+[node name="BtnOpcionesTop" type="Button" parent="TopRightBar/RowButtons" unique_id=188420915]
+custom_minimum_size = Vector2(46, 44)
+layout_mode = 2
+tooltip_text = "Opciones"
+theme_override_font_sizes/font_size = 16
+text = "⚙"
+
+[node name="RowStatus" type="HBoxContainer" parent="TopRightBar" unique_id=188420916]
+layout_mode = 2
+alignment = 2
+
+[node name="BadgeCoopTop" type="PanelContainer" parent="TopRightBar/RowStatus" unique_id=188420917]
+layout_mode = 2
+
+[node name="LabelCoopTop" type="Label" parent="TopRightBar/RowStatus/BadgeCoopTop" unique_id=188420918]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "CO-OP: ONLINE"
 horizontal_alignment = 1
 
-[node name="FooterHint" type="Label" parent="HeaderContainer" unique_id=718982478]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.78, 0.92, 0.78)
+[node name="FooterHint" type="Label" parent="." unique_id=718982478]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 46.0
+offset_top = -34.0
+offset_right = 430.0
+offset_bottom = -12.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.72)
 theme_override_font_sizes/font_size = 12
 text = "🎮 Mando / Teclado · Aceptar / Atrás"
-horizontal_alignment = 1
 
 [node name="PanelPrincipal" type="Panel" parent="." unique_id=1164669438]
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.5
-anchor_top = 0.58
-anchor_right = 0.5
-anchor_bottom = 0.58
-offset_left = -210.0
-offset_top = -135.0
-offset_right = 210.0
-offset_bottom = 175.0
-grow_horizontal = 2
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 44.0
+offset_top = -95.0
+offset_right = 384.0
+offset_bottom = 250.0
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_trans")
 
@@ -230,27 +289,26 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 10.0
-offset_top = 10.0
-offset_right = -10.0
-offset_bottom = -10.0
+offset_left = 18.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = -18.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="BtnJugar" type="Button" parent="PanelPrincipal/VBoxContainer" unique_id=489398057]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 19
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_btn_disabled")
-text = "⚔️   JUGAR PARTIDA"
 
 [node name="BtnAmigos" type="Button" parent="PanelPrincipal/VBoxContainer" unique_id=366484551]
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
@@ -260,17 +318,17 @@ theme_override_styles/disabled = SubResource("StyleBoxFlat_btn_disabled")
 text = "👥   LISTA DE AMIGOS"
 
 [node name="BtnOpciones" type="Button" parent="PanelPrincipal/VBoxContainer" unique_id=738007024]
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_btn_disabled")
-text = "⚙️   OPCIONES"
+text = "⚙   OPCIONES"
 
 [node name="BtnSalir" type="Button" parent="PanelPrincipal/VBoxContainer" unique_id=1344318305]
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
@@ -687,7 +745,7 @@ horizontal_alignment = 1
 [node name="BtnAjustesControles" type="Button" parent="PanelOpciones/VBoxContainer" unique_id=94701130]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.90, 1, 1)
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -775,10 +833,10 @@ theme_override_font_sizes/font_size = 24
 text = "🎮 Controles y HUD"
 horizontal_alignment = 1
 
-[node name="BtnMapearControl" type="Button" parent="PanelAjustesControles/VBoxContainer" unique_id=4028591823]
+[node name="BtnMapearControl" type="Button" parent="PanelAjustesControles/VBoxContainer" unique_id=-266375473]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.90, 1, 1)
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -983,8 +1041,8 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.92, 0.85)
 theme_override_font_sizes/font_size = 11
 text = "💡 En partida: Vista (o K) activa Cámara Libre · LB alterna Guía 9:16 · RB alterna HUD Limpio · RT/LT suben y bajan suavemente."
-autowrap_mode = 2
 horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="HSeparator2" type="HSeparator" parent="PanelGrabacionShorts/VBoxContainer" unique_id=94701154]
 layout_mode = 2

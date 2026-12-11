@@ -80,57 +80,7 @@ func _process(delta: float) -> void:
 			_ejecutar_siguiente_nivel()
 
 func _aplicar_estilo_resultados(nodo: Node) -> void:
-	if nodo is Label:
-		nodo.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-		nodo.add_theme_constant_override(&"outline_size", 8)
-		nodo.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
-		nodo.add_theme_constant_override(&"shadow_offset_x", 2)
-		nodo.add_theme_constant_override(&"shadow_offset_y", 2)
-		
-	elif nodo is Button:
-		nodo.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_pressed_color", Color(0.9, 0.9, 0.9, 1.0))
-		nodo.add_theme_color_override(&"font_hover_color", Color(1.0, 0.95, 0.6, 1.0))
-		nodo.add_theme_color_override(&"font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-		nodo.add_theme_constant_override(&"outline_size", 6)
-		
-		var style_normal = StyleBoxFlat.new()
-		style_normal.bg_color = Color(0.12, 0.14, 0.22, 0.90)
-		style_normal.border_width_left = 0
-		style_normal.border_width_top = 0
-		style_normal.border_width_right = 0
-		style_normal.border_width_bottom = 0
-		style_normal.set_corner_radius_all(10)
-		
-		var style_hover = style_normal.duplicate()
-		style_hover.bg_color = Color(0.18, 0.22, 0.35, 0.95)
-		style_hover.border_color = Color(0.4, 0.5, 0.7, 0.5)
-		style_hover.border_width_left = 1
-		style_hover.border_width_top = 1
-		style_hover.border_width_right = 1
-		style_hover.border_width_bottom = 1
-		
-		nodo.add_theme_stylebox_override(&"normal", style_normal)
-		nodo.add_theme_stylebox_override(&"hover", style_hover)
-		nodo.add_theme_stylebox_override(&"pressed", style_normal)
-		nodo.add_theme_stylebox_override(&"focus", style_hover)
-
-	elif nodo is Panel or nodo is PanelContainer:
-		var style_panel = StyleBoxFlat.new()
-		style_panel.bg_color = Color(0.08, 0.10, 0.16, 0.92)
-		style_panel.border_width_left = 0
-		style_panel.border_width_top = 0
-		style_panel.border_width_right = 0
-		style_panel.border_width_bottom = 0
-		style_panel.set_corner_radius_all(16)
-		style_panel.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
-		style_panel.shadow_size = 16
-		style_panel.shadow_offset = Vector2(0, 4)
-		nodo.add_theme_stylebox_override(&"panel", style_panel)
-
-	for hijo in nodo.get_children():
-		_aplicar_estilo_resultados(hijo)
+	EstiloMenuLimbo.estilar_arbol(nodo)
 
 
 func _cargar_datos_resultados() -> void:
@@ -223,10 +173,10 @@ func _on_btn_volver_pressed() -> void:
 	
 	print("[PantallaResultados] Volviendo al menú principal.")
 
-		
 	if is_instance_valid(RedManager) and RedManager.has_method("desconectar"):
-		RedManager.desconectar()
-	get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+		await RedManager.desconectar(true, true)
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 func _on_btn_salir_pressed() -> void:
 	if _hay_otro_jugador():
@@ -234,10 +184,10 @@ func _on_btn_salir_pressed() -> void:
 	
 	print("[PantallaResultados] Volviendo al menú principal.")
 
-		
 	if is_instance_valid(RedManager) and RedManager.has_method("desconectar"):
-		RedManager.desconectar()
-	get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+		await RedManager.desconectar(true, true)
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_registrar_voto(sender_id: int, tipo_voto: String) -> void:
@@ -314,6 +264,8 @@ func _ejecutar_siguiente_nivel() -> void:
 
 func _ejecutar_reintentar_nivel() -> void:
 	print("[PantallaResultados] Ejecutando Reintento de Nivel...")
+	if _hay_otro_jugador() and not multiplayer.is_server():
+		return
 	if is_instance_valid(RedManager) and RedManager.has_method("reintentar_nivel_actual"):
 		RedManager.reintentar_nivel_actual()
 	else:

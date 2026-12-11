@@ -66,16 +66,11 @@ func _construir_interfaz():
 	panel_sup.offset_bottom = 84
 	panel_sup.mouse_filter = Control.MOUSE_FILTER_STOP
 	
-	var style_panel_sup = StyleBoxFlat.new()
-	style_panel_sup.bg_color = Color(0.07, 0.10, 0.16, 0.96)
-	style_panel_sup.border_color = Color(0.3, 0.65, 0.95, 0.7)
-	style_panel_sup.border_width_left = 1
-	style_panel_sup.border_width_top = 1
-	style_panel_sup.border_width_right = 1
-	style_panel_sup.border_width_bottom = 2
-	style_panel_sup.set_corner_radius_all(12)
-	style_panel_sup.shadow_color = Color(0, 0, 0, 0.4)
-	style_panel_sup.shadow_size = 8
+	var style_panel_sup = EstiloMenuLimbo.crear_panel_submenu(20)
+	style_panel_sup.content_margin_left = 14
+	style_panel_sup.content_margin_right = 14
+	style_panel_sup.content_margin_top = 8
+	style_panel_sup.content_margin_bottom = 8
 	panel_sup.add_theme_stylebox_override("panel", style_panel_sup)
 	
 	var vbox_sup = VBoxContainer.new()

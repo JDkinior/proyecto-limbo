@@ -2,12 +2,119 @@ extends Node
 class_name MenuNavegacionCtrl
 
 var menu: Control
+var _panel_tween: Tween = null
 
 func init(p_menu: Control):
 	menu = p_menu
+	_configurar_btn_jugar_contenido()
 	_conectar_senales()
+	_conectar_top_right_bar()
 	estilar_interfaz_general(menu)
 	_inicializar_boton_reconectar()
+
+func _configurar_btn_jugar_contenido():
+	var btn_jugar := menu.get_node_or_null("PanelPrincipal/VBoxContainer/BtnJugar") as Button
+	if not is_instance_valid(btn_jugar) or btn_jugar.has_node("ContenidoCTA"):
+		return
+	btn_jugar.text = ""
+	var margin := MarginContainer.new()
+	margin.name = "ContenidoCTA"
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	btn_jugar.add_child(margin)
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 14)
+	hbox.alignment = BoxContainer.ALIGNMENT_BEGIN
+	margin.add_child(hbox)
+
+	var icono_panel := PanelContainer.new()
+	icono_panel.set_meta("estilo_personalizado", true)
+	icono_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icono_panel.custom_minimum_size = Vector2(44, 44)
+	icono_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb_ico := StyleBoxFlat.new()
+	sb_ico.bg_color = Color(0.24, 0.14, 0.02, 0.90)
+	sb_ico.set_corner_radius_all(22)
+	icono_panel.add_theme_stylebox_override(&"panel", sb_ico)
+	hbox.add_child(icono_panel)
+
+	var lbl_ico := Label.new()
+	lbl_ico.set_meta("estilo_personalizado", true)
+	lbl_ico.text = "▶"
+	lbl_ico.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_ico.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_ico.add_theme_font_size_override(&"font_size", 18)
+	lbl_ico.add_theme_color_override(&"font_color", Color(1.0, 0.92, 0.65, 1.0))
+	icono_panel.add_child(lbl_ico)
+
+	var vbox_txt := VBoxContainer.new()
+	vbox_txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox_txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vbox_txt.add_theme_constant_override("separation", 0)
+	hbox.add_child(vbox_txt)
+
+	var lbl_main := Label.new()
+	lbl_main.set_meta("estilo_personalizado", true)
+	lbl_main.text = "JUGAR PARTIDA"
+	lbl_main.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	lbl_main.add_theme_font_size_override(&"font_size", 19)
+	lbl_main.add_theme_color_override(&"font_color", EstiloMenuLimbo.COLOR_ORO_TEXTO)
+	vbox_txt.add_child(lbl_main)
+
+	var lbl_sub := Label.new()
+	lbl_sub.set_meta("estilo_personalizado", true)
+	lbl_sub.text = "COOPERATIVO · SOLITARIO"
+	lbl_sub.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
+	lbl_sub.add_theme_font_size_override(&"font_size", 11)
+	lbl_sub.add_theme_color_override(&"font_color", Color(0.32, 0.20, 0.04, 0.88))
+	vbox_txt.add_child(lbl_sub)
+
+func _conectar_top_right_bar():
+	var btn_perfil := menu.get_node_or_null("TopRightBar/RowButtons/BtnPerfilTop") as Button
+	if is_instance_valid(btn_perfil):
+		btn_perfil.pressed.connect(func():
+			if is_instance_valid(menu.amigos_opciones_ctrl):
+				menu.amigos_opciones_ctrl._on_btn_ajustes_red_pressed()
+		)
+	var btn_opc_top := menu.get_node_or_null("TopRightBar/RowButtons/BtnOpcionesTop") as Button
+	if is_instance_valid(btn_opc_top):
+		btn_opc_top.pressed.connect(_on_btn_opciones_pressed)
+
+	var red_mgr := menu.get_tree().root.get_node_or_null("RedManager")
+	if is_instance_valid(red_mgr):
+		if red_mgr.has_signal("config_red_actualizada"):
+			red_mgr.config_red_actualizada.connect(_actualizar_top_right_bar)
+	var eos_mgr := menu.get_tree().root.get_node_or_null("EosManager")
+	if is_instance_valid(eos_mgr):
+		if eos_mgr.has_signal("login_completado"):
+			eos_mgr.login_completado.connect(func(_ok): _actualizar_top_right_bar())
+	_actualizar_top_right_bar()
+
+func _actualizar_top_right_bar():
+	var btn_perfil := menu.get_node_or_null("TopRightBar/RowButtons/BtnPerfilTop") as Button
+	var red_mgr := menu.get_tree().root.get_node_or_null("RedManager")
+	if is_instance_valid(btn_perfil):
+		var nom := "JUGADOR 1"
+		if is_instance_valid(red_mgr) and not str(red_mgr.nombre_jugador_local).strip_edges().is_empty():
+			nom = str(red_mgr.nombre_jugador_local).strip_edges().to_upper()
+		btn_perfil.text = "👤  " + nom
+
+	var lbl_coop := menu.get_node_or_null("TopRightBar/RowStatus/BadgeCoopTop/LabelCoopTop") as Label
+	if is_instance_valid(lbl_coop):
+		var eos_mgr := menu.get_tree().root.get_node_or_null("EosManager")
+		if is_instance_valid(eos_mgr) and eos_mgr.is_logged_in:
+			lbl_coop.text = "CO-OP: ONLINE"
+			lbl_coop.add_theme_color_override(&"font_color", Color(0.72, 0.98, 0.82, 1.0))
+		elif is_instance_valid(eos_mgr) and not eos_mgr.login_finished:
+			lbl_coop.text = "CO-OP: CONECTANDO..."
+			lbl_coop.add_theme_color_override(&"font_color", Color(1.0, 0.90, 0.55, 1.0))
+		else:
+			lbl_coop.text = "CO-OP: MODO LAN"
+			lbl_coop.add_theme_color_override(&"font_color", Color(0.78, 0.88, 1.0, 0.95))
 
 func _conectar_senales():
 	menu.get_node("PanelPrincipal/VBoxContainer/BtnJugar").pressed.connect(_on_btn_jugar_pressed)
@@ -16,121 +123,70 @@ func _conectar_senales():
 	menu.get_node("PanelPrincipal/VBoxContainer/BtnSalir").pressed.connect(_on_btn_salir_pressed)
 
 func estilar_interfaz_general(nodo: Node):
-	if nodo is Label:
-		if not nodo.has_theme_color_override(&"font_color"):
-			nodo.add_theme_color_override(&"font_color", Color(0.96, 0.97, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_outline_color", Color(0.02, 0.02, 0.08, 0.9))
-		nodo.add_theme_constant_override(&"outline_size", 6)
-		nodo.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.4))
-		nodo.add_theme_constant_override(&"shadow_offset_x", 1)
-		nodo.add_theme_constant_override(&"shadow_offset_y", 2)
-		
-	elif nodo is Button:
-		var es_boton_principal = (nodo.name == "BtnJugar" or nodo.name == "BtnJugador" or nodo.name == "BtnModoOnline")
-		
-		nodo.add_theme_color_override(&"font_color", Color(1.0, 0.98, 0.9, 1.0) if es_boton_principal else Color(0.9, 0.95, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_pressed_color", Color(0.8, 0.95, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_hover_color", Color(1.0, 0.9, 0.5, 1.0) if es_boton_principal else Color(0.3, 0.9, 1.0, 1.0))
-		nodo.add_theme_color_override(&"font_outline_color", Color(0.02, 0.02, 0.08, 0.95))
-		nodo.add_theme_constant_override(&"outline_size", 6)
-		
-		if nodo.custom_minimum_size.y < 52:
-			nodo.custom_minimum_size.y = 54
-			
-		var style_normal = StyleBoxFlat.new()
-		style_normal.bg_color = Color(0.08, 0.11, 0.20, 0.88)
-		style_normal.set_corner_radius_all(20)
-		style_normal.content_margin_left = 20
-		style_normal.content_margin_right = 20
-		style_normal.content_margin_top = 10
-		style_normal.content_margin_bottom = 10
-		
-		if es_boton_principal:
-			style_normal.border_width_left = 2
-			style_normal.border_width_top = 2
-			style_normal.border_width_right = 2
-			style_normal.border_width_bottom = 2
-			style_normal.border_color = Color(0.98, 0.78, 0.25, 1.0) # Dorado brillante
-			style_normal.shadow_size = 0
-		else:
-			style_normal.border_width_left = 2
-			style_normal.border_width_top = 2
-			style_normal.border_width_right = 2
-			style_normal.border_width_bottom = 2
-			style_normal.border_color = Color(0.2, 0.55, 0.85, 0.85) # Azul místico
-			style_normal.shadow_size = 0
-		
-		var style_hover = style_normal.duplicate()
-		if es_boton_principal:
-			style_hover.bg_color = Color(0.16, 0.18, 0.30, 0.95)
-			style_hover.border_color = Color(1.0, 0.88, 0.4, 1.0)
-			style_hover.shadow_size = 0
-		else:
-			style_hover.bg_color = Color(0.14, 0.18, 0.32, 0.95)
-			style_hover.border_color = Color(0.3, 0.75, 1.0, 1.0)
-			style_hover.shadow_size = 0
-		
-		var style_pressed = style_normal.duplicate()
-		style_pressed.bg_color = Color(0.06, 0.08, 0.15, 0.98)
-		style_pressed.shadow_size = 0
-		
-		var style_disabled = style_normal.duplicate()
-		style_disabled.bg_color = Color(0.08, 0.09, 0.14, 0.5)
-		style_disabled.border_color = Color(0.15, 0.18, 0.25, 0.3)
-		style_disabled.shadow_size = 0
-		
-		nodo.add_theme_stylebox_override(&"normal", style_normal)
-		nodo.add_theme_stylebox_override(&"hover", style_hover)
-		nodo.add_theme_stylebox_override(&"pressed", style_pressed)
-		nodo.add_theme_stylebox_override(&"focus", style_hover)
-		nodo.add_theme_stylebox_override(&"disabled", style_disabled)
+	# Estilar cabecera renovada y barra superior HUD si es la raíz del menú
+	if nodo == menu:
+		_estilar_header_y_hud_principal()
+	EstiloMenuLimbo.estilar_arbol(nodo)
 
-	elif nodo is LineEdit:
-		if nodo.custom_minimum_size.y < 50:
-			nodo.custom_minimum_size.y = 52
-		var style_input = StyleBoxFlat.new()
-		style_input.bg_color = Color(0.06, 0.08, 0.14, 0.95)
-		style_input.border_width_left = 2
-		style_input.border_width_top = 2
-		style_input.border_width_right = 2
-		style_input.border_width_bottom = 2
-		style_input.border_color = Color(0.2, 0.4, 0.7, 0.8)
-		style_input.set_corner_radius_all(14)
-		style_input.content_margin_left = 14
-		style_input.content_margin_right = 14
-		nodo.add_theme_stylebox_override(&"normal", style_input)
-		nodo.add_theme_stylebox_override(&"focus", style_input)
-		nodo.add_theme_font_size_override(&"font_size", 16)
+func _estilar_header_y_hud_principal():
+	var title_top := menu.get_node_or_null("HeaderContainer/TitleTop") as Label
+	if is_instance_valid(title_top):
+		title_top.set_meta("estilo_personalizado", true)
+		title_top.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_titulo())
+	var title_main := menu.get_node_or_null("HeaderContainer/Title") as Label
+	if is_instance_valid(title_main):
+		title_main.set_meta("estilo_personalizado", true)
+		title_main.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_titulo())
+	var subtitle := menu.get_node_or_null("HeaderContainer/Subtitle") as Label
+	if is_instance_valid(subtitle):
+		subtitle.set_meta("estilo_personalizado", true)
+		subtitle.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui())
 
-	elif nodo is Panel or nodo is PanelContainer:
-		if nodo.name == "Background":
-			var style_bg = StyleBoxFlat.new()
-			style_bg.bg_color = Color(0.05, 0.05, 0.10, 1.0)
-			nodo.add_theme_stylebox_override(&"panel", style_bg)
-		elif nodo.name == "PanelPrincipal":
-			var style_empty = StyleBoxEmpty.new()
-			nodo.add_theme_stylebox_override(&"panel", style_empty)
-		else:
-			var style_panel = StyleBoxFlat.new()
-			style_panel.bg_color = Color(0.07, 0.09, 0.17, 0.93)
-			style_panel.border_width_left = 2
-			style_panel.border_width_top = 2
-			style_panel.border_width_right = 2
-			style_panel.border_width_bottom = 2
-			style_panel.border_color = Color(0.2, 0.4, 0.75, 0.6)
-			style_panel.set_corner_radius_all(20)
-			style_panel.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-			style_panel.shadow_size = 14
-			style_panel.shadow_offset = Vector2(0, 4)
-			nodo.add_theme_stylebox_override(&"panel", style_panel)
+	for p_path in [
+		"TopRightBar/RowButtons/BtnPerfilTop",
+		"TopRightBar/RowButtons/BtnAmigosTop",
+		"TopRightBar/RowButtons/BtnOpcionesTop",
+		"TopRightBar/RowStatus/BadgeCoopTop"
+	]:
+		var ctrl := menu.get_node_or_null(p_path) as Control
+		if is_instance_valid(ctrl):
+			EstiloMenuLimbo.aplicar_pill_hud(ctrl, 22)
 
-	for hijo in nodo.get_children():
-		estilar_interfaz_general(hijo)
+	# Fondo de vidrio esmerilado de capa única detrás de PanelPrincipal
+	if is_instance_valid(menu.panel_principal) and not menu.panel_principal.has_node("VidrioBackdrop"):
+		var sh_vidrio := load("res://shaders/ui/vidrio_hud.gdshader") as Shader
+		if sh_vidrio:
+			var backdrop := ColorRect.new()
+			backdrop.name = "VidrioBackdrop"
+			backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+			backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sm := ShaderMaterial.new()
+			sm.shader = sh_vidrio
+			sm.set_shader_parameter("corner_radius", 30.0)
+			sm.set_shader_parameter("panel_size", menu.panel_principal.size)
+			backdrop.material = sm
+			menu.panel_principal.add_child(backdrop)
+			menu.panel_principal.move_child(backdrop, 0)
+			menu.panel_principal.resized.connect(func():
+				if is_instance_valid(backdrop) and backdrop.material is ShaderMaterial:
+					(backdrop.material as ShaderMaterial).set_shader_parameter("panel_size", menu.panel_principal.size)
+			)
 
 func mostrar_panel(panel_activo: Panel):
-	menu.panel_principal.visible = (panel_activo == menu.panel_principal)
+	var es_principal: bool = (panel_activo == menu.panel_principal)
+	menu.panel_principal.visible = es_principal
 	if menu.has_node("HeaderContainer"):
-		menu.get_node("HeaderContainer").visible = (panel_activo == menu.panel_principal)
+		menu.get_node("HeaderContainer").visible = es_principal
+	if menu.has_node("TopRightBar"):
+		menu.get_node("TopRightBar").visible = es_principal
+	if menu.has_node("FooterHint"):
+		menu.get_node("FooterHint").visible = es_principal
+	if is_instance_valid(menu.background_3d) and menu.background_3d.has_method("set_submenu_dim"):
+		var mantener_brillante: bool = es_principal or (panel_activo == menu.panel_un_jugador) or (panel_activo == menu.panel_lobby)
+		menu.background_3d.set_submenu_dim(not mantener_brillante)
+	if is_instance_valid(menu.background_3d) and menu.background_3d.has_method("set_vivo_selector_offset"):
+		var en_selector: bool = (panel_activo == menu.panel_un_jugador) or (panel_activo == menu.panel_lobby)
+		menu.background_3d.set_vivo_selector_offset(2.15 if en_selector else 0.0, 0.40)
 	menu.panel_jugar.visible = (panel_activo == menu.panel_jugar)
 	menu.panel_lobby.visible = (panel_activo == menu.panel_lobby)
 	menu.panel_amigos.visible = (panel_activo == menu.panel_amigos)
@@ -141,6 +197,12 @@ func mostrar_panel(panel_activo: Panel):
 		menu.panel_ajustes_video.visible = (panel_activo == menu.panel_ajustes_video)
 	if is_instance_valid(menu.panel_grabacion_shorts):
 		menu.panel_grabacion_shorts.visible = (panel_activo == menu.panel_grabacion_shorts)
+	if is_instance_valid(menu.panel_ajustes_red):
+		menu.panel_ajustes_red.visible = (panel_activo == menu.panel_ajustes_red)
+	if is_instance_valid(menu.panel_desarrollador):
+		menu.panel_desarrollador.visible = (panel_activo == menu.panel_desarrollador)
+	if is_instance_valid(menu.panel_buzon):
+		menu.panel_buzon.visible = (panel_activo == menu.panel_buzon)
 	
 	if is_instance_valid(menu.panel_modos):
 		menu.panel_modos.visible = (panel_activo == menu.panel_modos)
@@ -148,14 +210,27 @@ func mostrar_panel(panel_activo: Panel):
 		menu.panel_salas.visible = (panel_activo == menu.panel_salas)
 	if is_instance_valid(menu.panel_un_jugador):
 		menu.panel_un_jugador.visible = (panel_activo == menu.panel_un_jugador)
+	if is_instance_valid(menu.panel_mapa_niveles):
+		menu.panel_mapa_niveles.visible = (panel_activo == menu.panel_mapa_niveles)
 		
-	if panel_activo == menu.panel_un_jugador:
-		if is_instance_valid(menu.matchmaking_ctrl) and menu.matchmaking_ctrl.has_method("_actualizar_seleccion_visual_un_jugador"):
+	if panel_activo == menu.panel_un_jugador or panel_activo == menu.panel_mapa_niveles or panel_activo == menu.panel_lobby:
+		if panel_activo == menu.panel_lobby and is_instance_valid(menu.lobby_ctrl) and menu.lobby_ctrl.has_method("actualizar_fondo_lobby"):
+			menu.lobby_ctrl.actualizar_fondo_lobby()
+		elif is_instance_valid(menu.matchmaking_ctrl) and menu.matchmaking_ctrl.has_method("_actualizar_seleccion_visual_un_jugador") and (panel_activo == menu.panel_un_jugador or not (is_instance_valid(menu.panel_mapa_niveles) and menu.panel_mapa_niveles.modo_multijugador)):
 			menu.matchmaking_ctrl._actualizar_seleccion_visual_un_jugador()
+		if panel_activo == menu.panel_mapa_niveles and menu.panel_mapa_niveles.has_method("desplazar_a_seleccion"):
+			menu.panel_mapa_niveles.desplazar_a_seleccion()
 	else:
 		if menu.has_method("cambiar_color_ambiente"):
 			menu.cambiar_color_ambiente(Color(0, 0, 0, 0), 0.35)
 			
+	if is_instance_valid(panel_activo):
+		if is_instance_valid(_panel_tween) and _panel_tween.is_running():
+			_panel_tween.kill()
+		panel_activo.modulate.a = 0.0
+		_panel_tween = menu.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_panel_tween.tween_property(panel_activo, "modulate:a", 1.0, 0.22)
+		
 	enfocar_primer_control_en_panel(panel_activo)
 
 func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
@@ -167,6 +242,9 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 		control_a_enfocar = menu.get_node_or_null("PanelPrincipal/VBoxContainer/BtnJugar")
 	elif is_instance_valid(menu.panel_modos) and panel_activo == menu.panel_modos:
 		control_a_enfocar = menu.btn_modo_solo if is_instance_valid(menu.btn_modo_solo) else menu.btn_modo_online
+	elif is_instance_valid(menu.panel_mapa_niveles) and panel_activo == menu.panel_mapa_niveles:
+		if menu.panel_mapa_niveles.has_method("obtener_boton_jugar"):
+			control_a_enfocar = menu.panel_mapa_niveles.obtener_boton_jugar()
 	elif is_instance_valid(menu.panel_un_jugador) and panel_activo == menu.panel_un_jugador:
 		if is_instance_valid(menu.matchmaking_ctrl):
 			if is_instance_valid(menu.matchmaking_ctrl.btn_iniciar_solo):
@@ -178,7 +256,13 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 	elif panel_activo == menu.panel_jugar:
 		control_a_enfocar = menu.get_node_or_null("PanelJugar/VBoxContainer/BtnHost")
 	elif panel_activo == menu.panel_lobby:
-		control_a_enfocar = menu.btn_listo if is_instance_valid(menu.btn_listo) else menu.btn_iniciar
+		if is_instance_valid(menu.lobby_ctrl):
+			if is_instance_valid(menu.lobby_ctrl.btn_iniciar_lobby_live) and menu.lobby_ctrl.btn_iniciar_lobby_live.visible and not menu.lobby_ctrl.btn_iniciar_lobby_live.disabled:
+				control_a_enfocar = menu.lobby_ctrl.btn_iniciar_lobby_live
+			elif is_instance_valid(menu.lobby_ctrl.btn_listo_lobby_live) and menu.lobby_ctrl.btn_listo_lobby_live.visible and not menu.lobby_ctrl.btn_listo_lobby_live.disabled:
+				control_a_enfocar = menu.lobby_ctrl.btn_listo_lobby_live
+			elif is_instance_valid(menu.lobby_ctrl.btn_zona_vivo_lobby):
+				control_a_enfocar = menu.lobby_ctrl.btn_zona_vivo_lobby
 	elif panel_activo == menu.panel_amigos:
 		control_a_enfocar = menu.get_node_or_null("PanelAmigos/VBoxContainer/BtnVolver")
 	elif panel_activo == menu.panel_opciones:
@@ -189,6 +273,12 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 		control_a_enfocar = menu.btn_fullscreen if (is_instance_valid(menu.btn_fullscreen) and menu.btn_fullscreen.visible) else menu.btn_escala_render
 	elif is_instance_valid(menu.panel_grabacion_shorts) and panel_activo == menu.panel_grabacion_shorts:
 		control_a_enfocar = menu.btn_guia_shorts if is_instance_valid(menu.btn_guia_shorts) else menu.btn_volver_grabacion
+	elif is_instance_valid(menu.panel_ajustes_red) and panel_activo == menu.panel_ajustes_red:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_ajustes_red)
+	elif is_instance_valid(menu.panel_desarrollador) and panel_activo == menu.panel_desarrollador:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_desarrollador)
+	elif is_instance_valid(menu.panel_buzon) and panel_activo == menu.panel_buzon:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_buzon)
 		
 	if is_instance_valid(control_a_enfocar) and control_a_enfocar.is_visible_in_tree() and (not (control_a_enfocar is Button) or not control_a_enfocar.disabled):
 		control_a_enfocar.grab_focus()
@@ -240,6 +330,7 @@ func _on_btn_amigos_menu_pressed():
 	mostrar_panel(menu.panel_amigos)
 	if menu.amigos_opciones_ctrl != null:
 		menu.amigos_opciones_ctrl._actualizar_lista_amigos()
+		menu.amigos_opciones_ctrl.buscar_amigos_activos()
 
 func _on_btn_opciones_pressed():
 	mostrar_panel(menu.panel_opciones)

@@ -47,7 +47,7 @@ func _construir_interfaz() -> void:
 	var fondo = ColorRect.new()
 	fondo.name = "FondoModal"
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fondo.color = Color(0.02, 0.04, 0.08, 0.94)
+	fondo.color = Color(0.02, 0.04, 0.08, 0.72)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(fondo)
 	
@@ -63,16 +63,7 @@ func _construir_interfaz() -> void:
 	panel.name = "PanelCentral"
 	panel.custom_minimum_size = Vector2(580, 520)
 	
-	var style_panel = StyleBoxFlat.new()
-	style_panel.bg_color = Color(0.08, 0.11, 0.16, 0.96)
-	style_panel.border_color = Color(0.35, 0.70, 0.95, 0.90)
-	style_panel.border_width_left = 2
-	style_panel.border_width_top = 2
-	style_panel.border_width_right = 2
-	style_panel.border_width_bottom = 2
-	style_panel.set_corner_radius_all(16)
-	style_panel.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
-	style_panel.shadow_size = 20
+	var style_panel = EstiloMenuLimbo.crear_panel_submenu(26)
 	style_panel.content_margin_left = 24
 	style_panel.content_margin_right = 24
 	style_panel.content_margin_top = 20

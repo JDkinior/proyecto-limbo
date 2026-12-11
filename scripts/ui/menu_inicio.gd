@@ -6,6 +6,8 @@ extends Control
 @onready var panel_lobby = $PanelLobby
 @onready var panel_amigos = $PanelAmigos
 @onready var panel_opciones = $PanelOpciones
+@onready var background_3d = get_node_or_null("Background")
+@onready var top_right_bar = get_node_or_null("TopRightBar")
 
 # Inputs de Conexión
 @onready var ip_input = $PanelJugar/VBoxContainer/HBoxContainer/IPInput
@@ -61,6 +63,10 @@ extends Control
 var panel_modos: Panel
 var panel_salas: Panel
 var panel_un_jugador: Panel
+var panel_mapa_niveles: Panel
+var panel_ajustes_red: Panel
+var panel_desarrollador: Panel
+var panel_buzon: Panel
 
 # Elementos PanelModos
 var btn_modo_local: Button
@@ -91,8 +97,8 @@ var subviewport_container: SubViewportContainer
 var subviewport: SubViewport
 var camera_3d: Camera3D
 var light_3d: DirectionalLight3D
-var model_jugador: MeshInstance3D
-var model_fantasma: MeshInstance3D
+var model_jugador: Node3D
+var model_fantasma: Node3D
 var label_3d_jugador: Label3D
 var label_3d_fantasma: Label3D
 
@@ -110,6 +116,7 @@ var navegacion_ctrl: MenuNavegacionCtrl
 var matchmaking_ctrl: MenuMatchmakingCtrl
 var lobby_ctrl: MenuLobbyCtrl
 var amigos_opciones_ctrl: MenuAmigosOpcionesCtrl
+var social_ctrl: MenuSocialCtrl
 
 func _ready():
 	_inicializar_overlay_ambiente()
@@ -129,6 +136,13 @@ func _ready():
 	amigos_opciones_ctrl = MenuAmigosOpcionesCtrl.new()
 	add_child(amigos_opciones_ctrl)
 	amigos_opciones_ctrl.init(self)
+
+	social_ctrl = MenuSocialCtrl.new()
+	add_child(social_ctrl)
+	social_ctrl.init(self)
+	
+	if is_instance_valid(navegacion_ctrl):
+		navegacion_ctrl.estilar_interfaz_general(self)
 	
 	_crear_ventana_logs()
 	mostrar_panel(panel_principal)
@@ -156,12 +170,18 @@ func _inicializar_overlay_ambiente():
 		move_child(ambient_overlay, 0)
 
 func cambiar_color_ambiente(color_destino: Color, duracion: float = 0.45):
-	if not is_instance_valid(ambient_overlay):
-		return
-	if is_instance_valid(_ambient_tween) and _ambient_tween.is_running():
-		_ambient_tween.kill()
-	_ambient_tween = create_tween()
-	_ambient_tween.tween_property(ambient_overlay, "color", color_destino, duracion).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(ambient_overlay):
+		if is_instance_valid(_ambient_tween) and _ambient_tween.is_running():
+			_ambient_tween.kill()
+		_ambient_tween = create_tween()
+		_ambient_tween.tween_property(ambient_overlay, "color", color_destino, duracion).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(background_3d) and background_3d.has_method("set_rift_focus"):
+		if color_destino.a <= 0.01:
+			background_3d.set_rift_focus(0.63, duracion)
+		elif color_destino.r > color_destino.b:
+			background_3d.set_rift_focus(0.76, duracion)
+		else:
+			background_3d.set_rift_focus(0.24, duracion)
 
 func mostrar_panel(panel_activo: Panel):
 	if is_instance_valid(navegacion_ctrl):
@@ -170,6 +190,11 @@ func mostrar_panel(panel_activo: Panel):
 func _unhandled_input(event: InputEvent) -> void:
 	# 1. Botón B o Escape: Volver hacia atrás jerárquicamente en los menús
 	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
+		var foco_actual: Control = get_viewport().gui_get_focus_owner()
+		if is_instance_valid(foco_actual) and foco_actual is LineEdit:
+			foco_actual.release_focus()
+			get_viewport().set_input_as_handled()
+			return
 		if volver_panel_atras():
 			get_viewport().set_input_as_handled()
 			return
@@ -189,6 +214,8 @@ func _enfocar_panel_activo() -> void:
 func _obtener_panel_activo_actual() -> Panel:
 	if is_instance_valid(panel_salas) and panel_salas.visible:
 		return panel_salas
+	if is_instance_valid(panel_mapa_niveles) and panel_mapa_niveles.visible:
+		return panel_mapa_niveles
 	if is_instance_valid(panel_un_jugador) and panel_un_jugador.visible:
 		return panel_un_jugador
 	if is_instance_valid(panel_jugar) and panel_jugar.visible:
@@ -199,12 +226,18 @@ func _obtener_panel_activo_actual() -> Panel:
 		return panel_modos
 	if is_instance_valid(panel_amigos) and panel_amigos.visible:
 		return panel_amigos
+	if is_instance_valid(panel_buzon) and panel_buzon.visible:
+		return panel_buzon
 	if is_instance_valid(panel_ajustes_controles) and panel_ajustes_controles.visible:
 		return panel_ajustes_controles
 	if is_instance_valid(panel_ajustes_video) and panel_ajustes_video.visible:
 		return panel_ajustes_video
 	if is_instance_valid(panel_grabacion_shorts) and panel_grabacion_shorts.visible:
 		return panel_grabacion_shorts
+	if is_instance_valid(panel_ajustes_red) and panel_ajustes_red.visible:
+		return panel_ajustes_red
+	if is_instance_valid(panel_desarrollador) and panel_desarrollador.visible:
+		return panel_desarrollador
 	if is_instance_valid(panel_opciones) and panel_opciones.visible:
 		return panel_opciones
 	if is_instance_valid(panel_principal) and panel_principal.visible:
@@ -227,6 +260,12 @@ func volver_panel_atras() -> bool:
 		if is_instance_valid(matchmaking_ctrl):
 			matchmaking_ctrl._on_btn_volver_salas_pressed()
 		return true
+	if is_instance_valid(panel_mapa_niveles) and panel_mapa_niveles.visible:
+		if "modo_multijugador" in panel_mapa_niveles and panel_mapa_niveles.modo_multijugador:
+			mostrar_panel(panel_lobby)
+		else:
+			mostrar_panel(panel_un_jugador)
+		return true
 	if is_instance_valid(panel_un_jugador) and panel_un_jugador.visible:
 		if is_instance_valid(matchmaking_ctrl):
 			matchmaking_ctrl._on_btn_volver_un_jugador_pressed()
@@ -247,6 +286,9 @@ func volver_panel_atras() -> bool:
 		if is_instance_valid(amigos_opciones_ctrl):
 			amigos_opciones_ctrl._on_btn_volver_amigos_pressed()
 		return true
+	if is_instance_valid(panel_buzon) and panel_buzon.visible:
+		mostrar_panel(panel_principal)
+		return true
 	if is_instance_valid(panel_ajustes_controles) and panel_ajustes_controles.visible:
 		mostrar_panel(panel_opciones)
 		return true
@@ -254,6 +296,12 @@ func volver_panel_atras() -> bool:
 		mostrar_panel(panel_opciones)
 		return true
 	if is_instance_valid(panel_grabacion_shorts) and panel_grabacion_shorts.visible:
+		mostrar_panel(panel_opciones)
+		return true
+	if is_instance_valid(panel_ajustes_red) and panel_ajustes_red.visible:
+		mostrar_panel(panel_opciones)
+		return true
+	if is_instance_valid(panel_desarrollador) and panel_desarrollador.visible:
 		mostrar_panel(panel_opciones)
 		return true
 	if is_instance_valid(panel_opciones) and panel_opciones.visible:
