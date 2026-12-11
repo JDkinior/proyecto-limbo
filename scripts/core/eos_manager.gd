@@ -6,13 +6,17 @@ extends Node
 signal eos_inicializado
 signal login_completado(success: bool)
 signal estado_eos_actualizado(message: String)
+signal relay_mode_cambiado(mode: int)
+
+const MAX_LOG_LINES := 400
+const OPCIONES_CFG_PATH := "user://opciones.cfg"
 
 var log_buffer: Array[String] = []
 signal log_agregado(msg: String)
 
 @export_group("Epic Online Services Credentials")
 @export var product_name: String = "Proyecto Limbo"
-@export var product_version: String = "1.0.30"
+@export var product_version: String = "1.0.31"
 @export var product_id: String = "3dc843c12f224b21b3a403f9c2d64e80"
 @export var sandbox_id: String = "1dbd33f99f5e49589e6019dc9654ae1e"
 @export var deployment_id: String = "b6c5f3c60f6c41a5a7288cea96896e68"
@@ -29,7 +33,9 @@ var login_finished := false
 var initialization_error := ""
 var local_product_user_id := ""
 var current_lobby = null
+var social_lobby = null
 var cached_nat_type: int = 0 # Unknown=0, Open=1, Moderate=2, Strict=3
+var relay_mode_actual: int = 1 # 1 = AllowRelays, 2 = ForceRelays
 
 var _initialization_started := false
 var _nat_query_in_progress := false
@@ -64,6 +70,7 @@ func _iniciar_eos() -> void:
 	creds.client_secret = client_secret
 	creds.encryption_key = encryption_key
 
+	hplatform.tick_budget_in_milliseconds = 16
 	var success: bool = await hplatform.setup_eos_async(creds)
 	if not success:
 		_finalizar_inicializacion(false, "EOS no pudo inicializarse. Revisa las credenciales, el Client Policy y el log de EOS.")
@@ -80,7 +87,8 @@ func _iniciar_eos() -> void:
 		hlog.log_level = hlog.LogLevel.INFO
 	if not hplatform.log_msg.is_connected(_on_eos_log_msg):
 		hplatform.log_msg.connect(_on_eos_log_msg)
-	hplatform.set_eos_log_level(EOS.Logging.LogCategory.AllCategories, EOS.Logging.LogLevel.VeryVerbose)
+	var verbose_logs: bool = bool(_leer_opcion_red("eos_verbose_logs", false))
+	hplatform.set_eos_log_level(EOS.Logging.LogCategory.AllCategories, EOS.Logging.LogLevel.VeryVerbose if verbose_logs else EOS.Logging.LogLevel.Warning)
 
 	# Deshabilitar RTC Room en Lobbies para evitar conflictos de WebRTC con P2P
 	var hlobbies = get_tree().root.get_node_or_null("HLobbies")
@@ -121,13 +129,41 @@ func _on_eos_log_msg(msg: EOS.Logging.LogMessage) -> void:
 		final_msg = "[EOS NATIVE] " + text
 	
 	print(final_msg)
+	if log_buffer.size() >= MAX_LOG_LINES:
+		log_buffer.pop_front()
 	log_buffer.append(final_msg)
 	log_agregado.emit(final_msg)
 
 func log_diagnostic(msg: String) -> void:
 	print(msg)
+	if log_buffer.size() >= MAX_LOG_LINES:
+		log_buffer.pop_front()
 	log_buffer.append(msg)
 	log_agregado.emit(msg)
+
+
+func set_verbose_logs(activo: bool) -> void:
+	var hplatform = get_tree().root.get_node_or_null("HPlatform")
+	if is_instance_valid(hplatform) and hplatform.has_method("set_eos_log_level"):
+		hplatform.set_eos_log_level(
+			EOS.Logging.LogCategory.AllCategories,
+			EOS.Logging.LogLevel.VeryVerbose if activo else EOS.Logging.LogLevel.Warning
+		)
+	log_diagnostic("[EOS Manager] Nivel de logs EOS: " + ("Detallado (VeryVerbose)" if activo else "Normal (Warning+)"))
+
+
+func _leer_opcion_red(clave: String, default_val: Variant) -> Variant:
+	var cfg := ConfigFile.new()
+	if cfg.load(OPCIONES_CFG_PATH) == OK:
+		return cfg.get_value("red", clave, default_val)
+	return default_val
+
+
+func _guardar_opcion_red(clave: String, valor: Variant) -> void:
+	var cfg := ConfigFile.new()
+	var _err := cfg.load(OPCIONES_CFG_PATH)
+	cfg.set_value("red", clave, valor)
+	cfg.save(OPCIONES_CFG_PATH)
 
 
 func _login_device_id() -> void:
@@ -137,7 +173,10 @@ func _login_device_id() -> void:
 		return
 
 	print("[EOS Manager] Iniciando sesión anónima mediante EOS Connect (Device ID)...")
-	var player_name := "Jugador_%03d" % randi_range(100, 999)
+	var player_name := str(_leer_opcion_red("nombre_jugador", "")).strip_edges()
+	if player_name.is_empty():
+		player_name = "Jugador_%03d" % randi_range(100, 999)
+		_guardar_opcion_red("nombre_jugador", player_name)
 	var login_success: bool = await hauth.login_anonymous_async(player_name)
 	if not login_success:
 		# Un único reintento evita dejar la pantalla en espera infinita ante una pérdida puntual de red.
@@ -196,23 +235,51 @@ func precalentar_red_p2p() -> void:
 		if not EOS.is_success(queue_result):
 			log_diagnostic("[EOS Manager] No se pudo configurar la cola P2P: " + EOS.result_str(queue_result))
 
-	# Por defecto, usamos ForceRelays para garantizar conexión a través de CGNAT (Datos Móviles) y VPNs.
-	set_relay_mode(2) # 1 = AllowRelays, 2 = ForceRelays
+	# Por defecto, usamos AllowRelays para intentar conexión directa primero y caer en Relay solo si es necesario.
+	relay_mode_actual = int(_leer_opcion_red("relay_mode", 1))
+	if relay_mode_actual not in [1, 2]:
+		relay_mode_actual = 1
+	set_relay_mode(relay_mode_actual) # 1 = AllowRelays, 2 = ForceRelays
 	actualizar_nat_async()
 
+
+func get_relay_mode() -> int:
+	return relay_mode_actual
+
+
 func set_relay_mode(mode: int) -> void:
+	relay_mode_actual = 2 if mode == 2 else 1
 	var hp2p = get_tree().root.get_node_or_null("HP2P")
 	if hp2p and hp2p.has_method("set_relay_control"):
 		var ctrl = EOS.P2P.RelayControl.AllowRelays
-		if mode == 2:
+		if relay_mode_actual == 2:
 			ctrl = EOS.P2P.RelayControl.ForceRelays
 		
 		var res = hp2p.set_relay_control(ctrl)
-		var mode_str = "ForceRelays" if mode == 2 else "AllowRelays"
+		var mode_str = "ForceRelays" if relay_mode_actual == 2 else "AllowRelays"
 		if EOS.is_success(res):
 			log_diagnostic("[EOS Manager] Relay P2P configurado a " + mode_str)
 		else:
 			log_diagnostic("[EOS Manager ERROR] Fallo al configurar Relay P2P a " + mode_str + ": " + EOS.result_str(res))
+	relay_mode_cambiado.emit(relay_mode_actual)
+
+
+func reintentar_login_async() -> bool:
+	if is_logged_in and not local_product_user_id.is_empty():
+		return true
+	if not is_initialized:
+		_initialization_started = false
+		initialization_finished = false
+		login_finished = false
+		_iniciar_eos()
+	else:
+		login_finished = false
+		_login_device_id()
+	return await esperar_login_async(15.0)
+
+
+func obtener_nombre_nat() -> String:
+	return _nombre_nat(cached_nat_type)
 
 
 func actualizar_nat_async() -> void:
@@ -284,10 +351,12 @@ func _limpiar_lobbies_huerfanos_async() -> void:
 		if lobby.is_owner(local_product_user_id):
 			if current_lobby != null and is_instance_valid(current_lobby) and lobby.lobby_id == current_lobby.lobby_id:
 				continue
+			if social_lobby != null and is_instance_valid(social_lobby) and lobby.lobby_id == social_lobby.lobby_id:
+				continue
 			print("[EOS Manager] Destruyendo lobby huérfano: ", lobby.lobby_id.left(12), "…")
 			await lobby.destroy_async()
 		else:
 			# Si somos miembros pero no dueños, salimos silenciosamente
-			if current_lobby == null or not is_instance_valid(current_lobby) or lobby.lobby_id != current_lobby.lobby_id:
+			if (current_lobby == null or not is_instance_valid(current_lobby) or lobby.lobby_id != current_lobby.lobby_id) and (social_lobby == null or not is_instance_valid(social_lobby) or lobby.lobby_id != social_lobby.lobby_id):
 				print("[EOS Manager] Saliendo de lobby huérfano: ", lobby.lobby_id.left(12), "…")
 				await lobby.leave_async()
