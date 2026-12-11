@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.30` (Build Code `31`)  
+**Versión Actual:** `1.0.31` (Build Code `32`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 7 de Diciembre de 2026  
+**Última Actualización:** 11 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,23 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.31 (11 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Menú Principal 3D, Interfaz y Shaders UI (`fondo_menu_3d.gd`, `estilo_menu_limbo.gd`, `menu_inicio.gd`)**:
+    *   Nuevo fondo 3D interactivo para el menú principal (`fondo_menu_3d.tscn`, `menu_escena_vivo_3d.tscn`, `menu_escena_fantasma_3d.tscn`) con datos de pasto dedicados y shaders UI (`fondo_menu_rift.gdshader`, `titulo_dorado.gdshader`, `vidrio_hud.gdshader`, `guia_encuadre_3d.gdshader`).
+    *   Incorporación de `mapa_niveles_panel.gd`, `menu_social_ctrl.gd`, `aplicador_estilo_fantasma_menu.gd`, `guia_encuadre_3d.gd` y fuentes en `assets/ui/fuentes/`.
+    *   Actualización de `controles_tactiles.gd`, `ajuste_control.gd`, `ajuste_hud.gd`, `modo_foto.gd`, `pantalla_resultados.gd` y controladores de menú.
+*   **Chat de Voz, Multijugador y Red (`chat_voz_manager.gd`, `eos_manager.gd`, `red_manager.gd`, `amigos_manager.gd`)**:
+    *   Nuevo sistema `ChatVozManager` (`chat_voz_manager.gd`) con habilitación de entrada de audio en `project.godot` y permisos de grabación en `export_presets.cfg`.
+    *   Mejoras en `eos_manager.gd` (modos de relay configurables `AllowRelays`/`ForceRelays`, `social_lobby`, reintento de login, logs configurables), `lan_discovery.gd`, `score_manager.gd` y suite `test_multijugador.gd`.
+*   **Personajes, Shaders y Entorno (`character_base.gd`, `jugador.gd`, `fantasma.gd`, `controlador_entorno_visual.gd`)**:
+    *   Actualización de `fantasma.tscn`, `jugador.tscn`, `caja_empujable.tscn`, `habilidad_aura.gd`, `gema_espiritual.gd` y `test_animaciones_personajes.gd`.
+    *   Refinamiento integral de shaders en `shaders/characters/`, `shaders/components/` y `shaders/entorno/`.
+*   **Plugin Godot AI MCP (`addons/godot_ai/`) y Compilado**:
+    *   Actualización del plugin `godot_ai` con nuevos handlers (`animation_bezier.gd`, `audio_interactive.gd`, `multimesh_handler.gd`, `scene_instance_placement.gd`) y utilidades.
+    *   Actualización de `Nivel 1 _ El Despertar Separado.tscn`, `pasto_nivel_1___el_despertar_separado_datos.res` y `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.30 (7 de Diciembre de 2026)
 
