@@ -161,6 +161,9 @@ static func _optimizar_malla_decorativa(mesh_inst: MeshInstance3D) -> void:
 
 ## Optimiza cuerpos estáticos grandes añadiéndoles oclusores si carecen de uno
 static func _optimizar_static_body(body: StaticBody3D) -> void:
+	# En móviles Vulkan (Android/iOS) los oclusores por software sobre mallas con vértices dinámicos provocan parpadeos
+	if OS.get_name() in ["Android", "iOS"]:
+		return
 	# 1. No añadir oclusores si el cuerpo o su rama es invisible
 	if not body.is_visible_in_tree():
 		return

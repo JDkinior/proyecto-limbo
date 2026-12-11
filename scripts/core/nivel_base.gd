@@ -172,6 +172,9 @@ func _precalentar_pipelines_graficos() -> void:
 	await RenderingServer.frame_post_draw
 	_pipelines_precalentados = true
 
+	if is_instance_valid(red_mgr) and red_mgr.has_method("aplicar_vista_reino_visual"):
+		red_mgr.aplicar_vista_reino_visual()
+
 	# Limpieza
 	if is_instance_valid(prewarm_holder):
 		prewarm_holder.queue_free()

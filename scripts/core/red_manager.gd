@@ -3,11 +3,18 @@ extends Node # Configurar como Autoload con nombre 'RedManager'
 signal personajes_actualizados(peer_personajes: Dictionary)
 signal ready_estados_actualizados(peer_listos: Dictionary)
 signal modo_juego_actualizado(modo: String)
+signal nivel_actualizado(index: int)
+signal nombres_actualizados(peer_nombres: Dictionary)
+signal sala_info_actualizada(nombre_sala: String, codigo_sala: String, es_privada: bool)
+signal companero_desconectado(peer_id: int, nombre: String)
+signal companero_reconectado(peer_id: int, nombre: String)
+signal config_red_actualizada()
 signal conexion_establecida()
 signal conexion_perdida()
 signal ping_actualizado(ms: int)
 signal status_webrtc_changed(msg: String)
 signal lan_server_found(ip: String, port: int, name: String)
+signal lan_servers_updated(servers: Dictionary)
 signal personaje_solo_cambiado(nuevo_personaje: String)
 signal transicion_camara_iniciada(origen: String, destino: String, duracion: float)
 signal transicion_camara_completada(nuevo_personaje: String)
@@ -16,15 +23,20 @@ signal vista_reino_modo_cambiado(modo: String)
 
 const PORT = 7000
 const EOS_P2P_SOCKET_ID = "limbop2pv1"
-const ONLINE_CONNECTION_TIMEOUT_SECONDS := 60.0
+const ONLINE_CONNECTION_TIMEOUT_SECONDS := 45.0
+const ONLINE_DIRECT_ATTEMPT_TIMEOUT_SECONDS := 14.0
+const LAN_CONNECTION_TIMEOUT_SECONDS := 12.0
 const P2P_REQUEST_AUTHORIZATION_TIMEOUT_SECONDS := 12.0
 const P2P_RELAY_COORDINATION_WAIT_SECONDS := 3.0
+const OPCIONES_CFG_PATH := "user://opciones.cfg"
+const CODIGO_SALA_ALFABETO := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const DURACION_TRANSICION_CAMARA := 0.65
 const VISTA_REINO_AUTO := "auto"
 const VISTA_REINO_VIVO := "vivo"
 const VISTA_REINO_FANTASMA := "fantasma"
 const ENTORNO_FANTASMA_RECURSO: Environment = preload("res://assets/materiales/entorno/entorno_fantasma.tres")
 const CatalogoNiveles = preload("res://scripts/core/catalogo_niveles.gd")
+const ChatVozManagerScript = preload("res://scripts/core/chat_voz_manager.gd")
 const MAT_ARBOL_TRONCO: Material = preload("res://assets/materiales/entorno/m_arbol_tronco.tres")
 const MAT_FOLLAJE_BASE: Material = preload("res://assets/materiales/entorno/m_follaje_base.tres")
 const MAT_FOLLAJE_HOJAS: Material = preload("res://assets/materiales/entorno/m_follaje_hojas.tres")
@@ -40,12 +52,26 @@ var NIVELES_HISTORIA_COUNT: int:
 
 var jugador_vivo: CharacterBase
 var fantasma: CharacterBase
+var chat_voz: Node = null
 
 # Estado del Lobby y Modo Un Jugador
 var peer_personajes: Dictionary = {}  # {peer_id: "jugador" | "fantasma" | ""}
 var peer_listos: Dictionary = {}      # {peer_id: listo}
+var peer_nombres: Dictionary = {}     # {peer_id: String}
+var peer_puids: Dictionary = {}       # {peer_id: String}
 var modo_juego: String = "historia"    # "historia" | "libre"
 var nivel_actual_index: int = 0
+
+var nombre_jugador_local: String = ""
+var nombre_sala_actual: String = ""
+var codigo_sala_actual: String = ""
+var sala_es_privada: bool = false
+var ruta_conexion_actual: String = ""
+var sync_rate_hz: int = 20
+var mostrar_ping_hud: bool = true
+var relay_mode_preferido: int = 1
+var eos_verbose_logs_preferido: bool = false
+var _usando_fallback_relay_temporal: bool = false
 
 var es_un_jugador: bool = false
 var personaje_activo_solo: String = "jugador" # "jugador" | "fantasma"
@@ -188,6 +214,10 @@ var ip_publica: String = ""
 var upnp_active: bool = false
 
 func get_mi_peer_id() -> int:
+	if is_inside_tree() and multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		var uid := multiplayer.get_unique_id()
+		if uid > 0:
+			mi_peer_id = uid
 	return mi_peer_id
 
 var iniciar_directo_p2p: bool = false
@@ -197,6 +227,9 @@ var p2p_personaje_elegido: String = ""
 
 var last_ping_time: int = 0
 var current_ping_ms: int = -1
+var current_jitter_ms: int = 0
+var _ping_pendiente: bool = false
+var _pings_perdidos: int = 0
 var ping_timer: Timer = null
 var lan_servers_discovered: Dictionary = {} 
 
@@ -210,32 +243,67 @@ func _crear_interfaz_ping():
 	add_child(ping_timer)
 
 func _on_ping_timer():
-	if not multiplayer.has_multiplayer_peer() or multiplayer.get_peers().is_empty():
-		current_ping_ms = -1
-		ping_actualizado.emit(-1)
+	var tiene_peer_red := multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+	if not tiene_peer_red or multiplayer.get_peers().is_empty():
+		_ping_pendiente = false
+		_pings_perdidos = 0
+		current_jitter_ms = 0
+		if current_ping_ms != -1:
+			current_ping_ms = -1
+			ping_actualizado.emit(-1)
 		return
+
+	if _ping_pendiente:
+		_pings_perdidos += 1
+		if _pings_perdidos >= 3:
+			current_ping_ms = 999
+			ping_actualizado.emit(current_ping_ms)
+
 	var target_id = multiplayer.get_peers()[0]
 	last_ping_time = Time.get_ticks_msec()
+	_ping_pendiente = true
 	rpc_id(target_id, "_rpc_ping_request")
+	_tick_eos_inmediato()
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _rpc_ping_request():
 	var sender = multiplayer.get_remote_sender_id()
 	rpc_id(sender, "_rpc_ping_response")
+	_tick_eos_inmediato()
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _rpc_ping_response():
-	current_ping_ms = Time.get_ticks_msec() - last_ping_time
+	_ping_pendiente = false
+	_pings_perdidos = 0
+	var rtt := maxi(0, Time.get_ticks_msec() - last_ping_time)
+	if current_ping_ms < 0 or current_ping_ms >= 999:
+		current_ping_ms = rtt
+		current_jitter_ms = 0
+	else:
+		current_jitter_ms = absi(rtt - current_ping_ms)
+		current_ping_ms = int(round(lerpf(float(current_ping_ms), float(rtt), 0.35)))
 	ping_actualizado.emit(current_ping_ms)
 
 
 func _ready():
+	cargar_config_red()
 	_crear_interfaz_ping()
+
+	chat_voz = ChatVozManagerScript.new()
+	chat_voz.name = "ChatVozManager"
+	add_child(chat_voz)
 	
 	var lan = LanDiscovery.new()
 	lan.name = "LanDiscovery"
 	add_child(lan)
-	lan.servidor_encontrado.connect(func(ip, port, server_name): lan_server_found.emit(ip, port, server_name))
+	lan.servidor_encontrado.connect(func(ip, port, server_name):
+		lan_servers_discovered = lan.servidores_descubiertos.duplicate()
+		lan_server_found.emit(ip, port, server_name)
+	)
+	lan.servidores_actualizados.connect(func(servidores: Dictionary):
+		lan_servers_discovered = servidores.duplicate()
+		lan_servers_updated.emit(lan_servers_discovered)
+	)
 	
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -332,10 +400,93 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _process(_delta):
-	# Ya no necesitamos poll de webrtc_peer manualmente con EOS
-	var lan_node = get_node_or_null("LanDiscovery") as LanDiscovery
-	if lan_node:
-		lan_servers_discovered = lan_node.servidores_descubiertos
+	pass
+
+
+func _physics_process(_delta: float) -> void:
+	_tick_eos_inmediato()
+
+
+func _tick_eos_inmediato() -> void:
+	if not es_lan_previo and eos_peer != null and Engine.has_singleton("IEOS"):
+		var ieos: Object = Engine.get_singleton("IEOS")
+		if ieos != null and ieos.has_method("tick"):
+			ieos.tick()
+
+
+func _obtener_relay_control_actual() -> int:
+	var hp2p := get_tree().root.get_node_or_null("HP2P") if is_inside_tree() else null
+	if is_instance_valid(hp2p) and hp2p.has_method("get_relay_control"):
+		var rc: Variant = hp2p.get_relay_control()
+		if typeof(rc) == TYPE_DICTIONARY:
+			return int(rc.get("relay_control", relay_mode_preferido))
+		if typeof(rc) == TYPE_INT:
+			return int(rc)
+	return relay_mode_preferido
+
+
+func cargar_config_red() -> void:
+	var cfg := ConfigFile.new()
+	var err := cfg.load(OPCIONES_CFG_PATH)
+	if err == OK:
+		nombre_jugador_local = str(cfg.get_value("red", "nombre_jugador", "")).strip_edges()
+		relay_mode_preferido = int(cfg.get_value("red", "relay_mode", 1))
+		sync_rate_hz = int(cfg.get_value("red", "sync_rate_hz", 20))
+		mostrar_ping_hud = bool(cfg.get_value("red", "mostrar_ping_hud", true))
+		eos_verbose_logs_preferido = bool(cfg.get_value("red", "eos_verbose_logs", false))
+	if nombre_jugador_local.is_empty():
+		nombre_jugador_local = "Jugador_%03d" % randi_range(100, 999)
+		guardar_config_red()
+	if relay_mode_preferido not in [1, 2]:
+		relay_mode_preferido = 1
+	if sync_rate_hz not in [15, 20, 30]:
+		sync_rate_hz = 20
+
+
+func guardar_config_red() -> void:
+	var cfg := ConfigFile.new()
+	var _err := cfg.load(OPCIONES_CFG_PATH)
+	cfg.set_value("red", "nombre_jugador", nombre_jugador_local)
+	cfg.set_value("red", "relay_mode", relay_mode_preferido)
+	cfg.set_value("red", "sync_rate_hz", sync_rate_hz)
+	cfg.set_value("red", "mostrar_ping_hud", mostrar_ping_hud)
+	cfg.set_value("red", "eos_verbose_logs", eos_verbose_logs_preferido)
+	cfg.save(OPCIONES_CFG_PATH)
+	config_red_actualizada.emit()
+
+
+func obtener_intervalo_sincronizacion() -> float:
+	return 1.0 / float(clampi(sync_rate_hz, 10, 60))
+
+
+func generar_codigo_sala(longitud: int = 5) -> String:
+	var code := ""
+	for _i in range(longitud):
+		var idx := randi() % CODIGO_SALA_ALFABETO.length()
+		code += CODIGO_SALA_ALFABETO[idx]
+	return code
+
+
+func obtener_nombre_peer(peer_id: int) -> String:
+	if peer_nombres.has(peer_id) and not str(peer_nombres[peer_id]).is_empty():
+		return str(peer_nombres[peer_id])
+	return "Tú" if peer_id == get_mi_peer_id() else "Compañero"
+
+
+func obtener_puid_companero() -> String:
+	var mi_id := get_mi_peer_id()
+	for pid in peer_puids.keys():
+		if int(pid) != mi_id and not str(peer_puids[pid]).is_empty():
+			return str(peer_puids[pid])
+	return ""
+
+
+func obtener_nombre_companero() -> String:
+	var mi_id := get_mi_peer_id()
+	for pid in peer_nombres.keys():
+		if int(pid) != mi_id and not str(peer_nombres[pid]).is_empty():
+			return str(peer_nombres[pid])
+	return ""
 
 func buscar_personajes_en_escena() -> void:
 	var tree = get_tree()
@@ -416,10 +567,17 @@ func _intentar_asignar_autoridades(preservar_rotacion: bool = false):
 		
 	if sync_fant:
 		sync_fant.set_multiplayer_authority(id_fantasma)
+
+	for hab_nombre in ["HabilidadAura", "HabilidadPosesion"]:
+		var hab_node := fantasma.get_node_or_null(hab_nombre)
+		if is_instance_valid(hab_node):
+			hab_node.set_multiplayer_authority(id_fantasma)
 	
 	jugador_vivo.actualizar_visibilidad_local()
 	fantasma.actualizar_visibilidad_local()
 	_actualizar_interfaz_local()
+	reino_espiritual_activo = calcular_reino_espiritual_visual(_es_fantasma_controlado_local())
+	reino_cambiado.emit(reino_espiritual_activo)
 	
 	print("[RedManager] Autoridades asignadas - Jugador: ", id_jugador, ", Fantasma: ", id_fantasma)
 
@@ -491,12 +649,8 @@ func crear_partida(es_lan: bool = false) -> bool:
 			status_webrtc_changed.emit("El transporte EOS P2P no está incluido en esta compilación.")
 			return false
 
-	var relay_str = "AllowRelays"
-	var hp2p = get_tree().root.get_node_or_null("HP2P")
-	if hp2p and hp2p.has_method("get_relay_control"):
-		var rc = hp2p.get_relay_control()
-		if typeof(rc) == TYPE_DICTIONARY and rc.get("relay_control") == 2:
-			relay_str = "ForceRelays"
+	var relay_actual: int = _obtener_relay_control_actual()
+	var relay_str: String = "ForceRelays" if relay_actual == 2 else "AllowRelays"
 	
 	if not es_lan:
 		# El relay está en AllowRelays (por defecto) o ForceRelays si se alternó en la UI.
@@ -513,6 +667,7 @@ func crear_partida(es_lan: bool = false) -> bool:
 			eos_m.log_diagnostic("[RedManager] Servidor EOS P2P creado (" + relay_str + "). Socket: " + EOS_P2P_SOCKET_ID)
 		else:
 			print("[RedManager] Servidor EOS P2P creado (" + relay_str + "). Socket: ", EOS_P2P_SOCKET_ID)
+		ruta_conexion_actual = "EOS Relay" if relay_str == "ForceRelays" else "EOS P2P"
 	else:
 		print("[RedManager] Creando servidor ENet para LAN.")
 		eos_peer = ENetMultiplayerPeer.new()
@@ -522,18 +677,31 @@ func crear_partida(es_lan: bool = false) -> bool:
 			status_webrtc_changed.emit("No se pudo abrir el servidor LAN.")
 			eos_peer = null
 			return false
+		if eos_peer.host != null:
+			eos_peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+		ruta_conexion_actual = "LAN"
+		if nombre_sala_actual.is_empty():
+			nombre_sala_actual = "Sala de " + nombre_jugador_local
 		iniciar_lan_broadcaster()
 
 	multiplayer.multiplayer_peer = eos_peer
 	peer_personajes.clear()
 	peer_listos.clear()
+	peer_nombres.clear()
+	peer_puids.clear()
 	modo_juego = "historia"
 	nivel_actual_index = 0
 	es_host_previo = true
 	ultima_conexion_ip = "eos_host" if not es_lan else get_local_ip()
 	peer_personajes[1] = ""
 	peer_listos[1] = false
+	var eos_host := get_tree().root.get_node_or_null("EosManager")
+	var mi_puid := str(eos_host.local_product_user_id) if (is_instance_valid(eos_host) and "local_product_user_id" in eos_host) else ""
+	peer_nombres[1] = nombre_jugador_local
+	peer_puids[1] = mi_puid
 	conexion_establecida.emit()
+	if is_instance_valid(chat_voz):
+		chat_voz.actualizar_estado_conexion()
 	status_webrtc_changed.emit("Servidor listo. Esperando al jugador...")
 
 	if iniciar_directo_p2p:
@@ -559,13 +727,11 @@ func unirse_a_partida(host_puid_or_ip: String, es_lan: bool = false, _es_reinten
 	mi_peer_id = randi_range(1000, 90999)
 	es_lan_previo = es_lan
 	_manejando_fallo_conexion = false
+	if not _es_reintento:
+		_usando_fallback_relay_temporal = false
 
-	var relay_str = "AllowRelays"
-	var hp2p = get_tree().root.get_node_or_null("HP2P")
-	if hp2p and hp2p.has_method("get_relay_control"):
-		var rc = hp2p.get_relay_control()
-		if typeof(rc) == TYPE_DICTIONARY and rc.get("relay_control") == 2:
-			relay_str = "ForceRelays"
+	var relay_actual: int = _obtener_relay_control_actual()
+	var relay_str: String = "ForceRelays" if relay_actual == 2 else "AllowRelays"
 	
 	if not es_lan:
 		# El relay está en AllowRelays (por defecto) o ForceRelays si se alternó en la UI.
@@ -582,6 +748,7 @@ func unirse_a_partida(host_puid_or_ip: String, es_lan: bool = false, _es_reinten
 			eos_m.log_diagnostic("[RedManager] Cliente EOS P2P iniciado (" + relay_str + "). Host PUID: " + _id_puid_corto(ultima_conexion_ip))
 		else:
 			print("[RedManager] Cliente EOS P2P iniciado (" + relay_str + "). Host PUID: ", _id_puid_corto(ultima_conexion_ip))
+		ruta_conexion_actual = "EOS Relay" if relay_str == "ForceRelays" else "EOS P2P"
 	else:
 		eos_peer = ENetMultiplayerPeer.new()
 		var lan_error = eos_peer.create_client(ultima_conexion_ip, PORT)
@@ -590,10 +757,19 @@ func unirse_a_partida(host_puid_or_ip: String, es_lan: bool = false, _es_reinten
 			status_webrtc_changed.emit("No se pudo iniciar el cliente LAN.")
 			eos_peer = null
 			return false
+		if eos_peer.host != null:
+			eos_peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+		ruta_conexion_actual = "LAN"
 
 	multiplayer.multiplayer_peer = eos_peer
 	_conectando = true
 	_tiempo_conexion = 0
+	if es_lan:
+		_timer_conexion.wait_time = LAN_CONNECTION_TIMEOUT_SECONDS
+	elif relay_actual == 1 and not _es_reintento:
+		_timer_conexion.wait_time = ONLINE_DIRECT_ATTEMPT_TIMEOUT_SECONDS
+	else:
+		_timer_conexion.wait_time = ONLINE_CONNECTION_TIMEOUT_SECONDS
 	_timer_conexion.start()
 	_actualizar_ui_conexion_loop()
 	return true
@@ -616,7 +792,7 @@ func reconectar_a_partida():
 	else:
 		unirse_a_partida(ultima_conexion_ip, es_lan_previo)
 
-func desconectar(leave_lobby = true):
+func desconectar(leave_lobby = true, limpiar_reconexion: bool = false):
 	print("[RedManager] Desconectando red...")
 	if _tween_transicion and _tween_transicion.is_running():
 		_tween_transicion.kill()
@@ -634,6 +810,10 @@ func desconectar(leave_lobby = true):
 	_siguiente_vista_ciclo_pendiente = ""
 	vista_reino_modo_cambiado.emit(vista_reino_modo)
 	_conectando = false
+	_ping_pendiente = false
+	_pings_perdidos = 0
+	current_ping_ms = -1
+	current_jitter_ms = 0
 	_timer_conexion.stop()
 	detener_lan_broadcaster()
 	detener_lan_listener()
@@ -649,6 +829,21 @@ func desconectar(leave_lobby = true):
 	eos_peer = null
 	peer_personajes.clear()
 	peer_listos.clear()
+	peer_nombres.clear()
+	peer_puids.clear()
+	nombre_sala_actual = ""
+	codigo_sala_actual = ""
+	sala_es_privada = false
+	ruta_conexion_actual = ""
+	if limpiar_reconexion:
+		puede_reconectarse = false
+	if _usando_fallback_relay_temporal:
+		_usando_fallback_relay_temporal = false
+		var eos_m_rest := get_tree().root.get_node_or_null("EosManager") if is_inside_tree() else null
+		if is_instance_valid(eos_m_rest) and eos_m_rest.has_method("set_relay_mode"):
+			eos_m_rest.set_relay_mode(relay_mode_preferido)
+	if is_instance_valid(chat_voz):
+		chat_voz.detener_y_limpiar()
 
 func iniciar_un_jugador(nivel_idx: int = 0, personaje_inicial: String = "jugador") -> void:
 	await desconectar(true)
@@ -954,9 +1149,19 @@ func _cargar_nivel_todos(path: String):
 
 @rpc("reliable")
 func rpc_cargar_nivel(path: String):
-	get_tree().change_scene_to_file(path)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var tree := get_tree()
+	if not tree:
+		return
+	var escena_cambiada := false
+	var on_scene_changed := func():
+		escena_cambiada = true
+	tree.scene_changed.connect(on_scene_changed, CONNECT_ONE_SHOT)
+	tree.change_scene_to_file(path)
+	var frames_espera := 0
+	while not escena_cambiada and frames_espera < 30 and is_inside_tree():
+		await tree.process_frame
+		frames_espera += 1
+	await tree.process_frame
 	_intentar_asignar_autoridades()
 
 @rpc("any_peer", "call_local", "reliable")
@@ -965,18 +1170,32 @@ func rpc_seleccionar_personaje(personaje: String):
 	if sender_id == 0:
 		sender_id = multiplayer.get_unique_id()
 	
+	# Permitir deseleccionar si vuelve a pulsar el personaje ya elegido
+	var personaje_final := personaje
+	if peer_personajes.get(sender_id, "") == personaje and personaje != "":
+		personaje_final = ""
+	
 	if sender_id == multiplayer.get_unique_id():
-		ultimo_personaje = personaje
+		ultimo_personaje = personaje_final
 		
 	for peer in peer_personajes:
-		if peer != sender_id and peer_personajes[peer] == personaje and personaje != "":
+		if peer != sender_id and peer_personajes[peer] == personaje_final and personaje_final != "":
 			return
 			
-	peer_personajes[sender_id] = personaje
+	peer_personajes[sender_id] = personaje_final
 	personajes_actualizados.emit(peer_personajes)
+
+	# Si el jugador cambió o quitó personaje, reiniciar su estado de listo
+	if peer_listos.get(sender_id, false):
+		peer_listos[sender_id] = false
+		ready_estados_actualizados.emit(peer_listos)
+		if multiplayer.is_server():
+			rpc("rpc_sincronizar_listos", peer_listos)
 	
 	if multiplayer.is_server():
 		rpc("rpc_sincronizar_personajes", peer_personajes)
+		if es_lan_previo:
+			iniciar_lan_broadcaster()
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_solicitar_reconexion(personaje_solicitado: String):
@@ -1054,13 +1273,56 @@ func rpc_solicitar_inicio(sync_modo: String, idx_nivel: int):
 			_cargar_nivel_todos(NIVELES[0])
 
 @rpc("reliable")
-func rpc_sincronizar_estado_inicial(sync_personajes: Dictionary, sync_modo: String, sync_listos: Dictionary):
+func rpc_sincronizar_estado_inicial(
+	sync_personajes: Dictionary,
+	sync_modo: String,
+	sync_listos: Dictionary,
+	sync_nivel: int = 0,
+	sync_nombres: Dictionary = {},
+	sync_puids: Dictionary = {},
+	sync_sala_nombre: String = "",
+	sync_sala_codigo: String = "",
+	sync_sala_privada: bool = false
+):
 	peer_personajes = sync_personajes
 	modo_juego = sync_modo
 	peer_listos = sync_listos
+	nivel_actual_index = sync_nivel
+	if not sync_nombres.is_empty():
+		peer_nombres = sync_nombres
+		nombres_actualizados.emit(peer_nombres)
+	if not sync_puids.is_empty():
+		peer_puids = sync_puids
+	if not sync_sala_nombre.is_empty() or not sync_sala_codigo.is_empty():
+		nombre_sala_actual = sync_sala_nombre
+		codigo_sala_actual = sync_sala_codigo
+		sala_es_privada = sync_sala_privada
+		sala_info_actualizada.emit(nombre_sala_actual, codigo_sala_actual, sala_es_privada)
 	personajes_actualizados.emit(peer_personajes)
 	modo_juego_actualizado.emit(modo_juego)
+	nivel_actualizado.emit(nivel_actual_index)
 	ready_estados_actualizados.emit(peer_listos)
+
+@rpc("any_peer", "call_local", "reliable")
+func rpc_registrar_identidad(nombre: String, puid: String = ""):
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id == 0:
+		sender_id = multiplayer.get_unique_id()
+	var nombre_limpio := nombre.strip_edges().left(24)
+	if nombre_limpio.is_empty():
+		nombre_limpio = "Jugador %d" % sender_id
+	peer_nombres[sender_id] = nombre_limpio
+	if not puid.strip_edges().is_empty():
+		peer_puids[sender_id] = puid.strip_edges()
+	nombres_actualizados.emit(peer_nombres)
+	if multiplayer.is_server():
+		rpc("rpc_sincronizar_identidades", peer_nombres, peer_puids)
+
+@rpc("reliable")
+func rpc_sincronizar_identidades(sync_nombres: Dictionary, sync_puids: Dictionary):
+	peer_nombres = sync_nombres
+	peer_puids = sync_puids
+	nombres_actualizados.emit(peer_nombres)
 
 @rpc("reliable")
 func rpc_sincronizar_personajes(sync_personajes: Dictionary):
@@ -1081,15 +1343,29 @@ func rpc_sincronizar_modo(sync_modo: String):
 @rpc("reliable")
 func rpc_sincronizar_nivel(index: int):
 	nivel_actual_index = index
+	nivel_actualizado.emit(index)
 
 func _on_peer_connected(id):
 	status_webrtc_changed.emit("¡Conexión establecida!")
 	if multiplayer.is_server():
 		peer_personajes[id] = ""
 		peer_listos[id] = false
-		rpc_sincronizar_estado_inicial.rpc_id(id, peer_personajes, modo_juego, peer_listos)
+		rpc_sincronizar_estado_inicial.rpc_id(
+			id,
+			peer_personajes,
+			modo_juego,
+			peer_listos,
+			nivel_actual_index,
+			peer_nombres,
+			peer_puids,
+			nombre_sala_actual,
+			codigo_sala_actual,
+			sala_es_privada
+		)
 		rpc("rpc_sincronizar_personajes", peer_personajes)
 		rpc("rpc_sincronizar_listos", peer_listos)
+		if es_lan_previo:
+			iniciar_lan_broadcaster()
 		
 		if iniciar_directo_p2p:
 			await get_tree().create_timer(1.0).timeout
@@ -1098,25 +1374,48 @@ func _on_peer_connected(id):
 				nivel_actual_index = p2p_nivel_inicial
 				iniciar_directo_p2p = false
 				rpc_solicitar_inicio(modo_juego, nivel_actual_index)
+	var escena := get_tree().current_scene
+	if is_instance_valid(escena) and not "menu_inicio" in escena.scene_file_path:
+		companero_reconectado.emit(id, obtener_nombre_peer(id))
+	if is_instance_valid(chat_voz):
+		chat_voz.actualizar_estado_conexion()
+		chat_voz.agregar_mensaje_sistema("Compañero conectado a la sala.")
 
 func _on_peer_disconnected(id):
+	var nombre_desc := obtener_nombre_peer(id)
 	if peer_personajes.has(id):
 		peer_personajes.erase(id)
 	if peer_listos.has(id):
 		peer_listos.erase(id)
+	if peer_nombres.has(id):
+		peer_nombres.erase(id)
+	if peer_puids.has(id):
+		peer_puids.erase(id)
 	personajes_actualizados.emit(peer_personajes)
 	ready_estados_actualizados.emit(peer_listos)
+	nombres_actualizados.emit(peer_nombres)
+	companero_desconectado.emit(id, nombre_desc)
+	if is_instance_valid(chat_voz):
+		chat_voz.agregar_mensaje_sistema("%s se desconectó." % nombre_desc)
 	
 	if multiplayer.is_server():
 		rpc("rpc_sincronizar_personajes", peer_personajes)
 		rpc("rpc_sincronizar_listos", peer_listos)
+		rpc("rpc_sincronizar_identidades", peer_nombres, peer_puids)
+		if es_lan_previo:
+			iniciar_lan_broadcaster()
 
 func _on_connected_to_server():
 	print("[RedManager] Conectado al servidor con éxito.")
 	_conectando = false
 	_timer_conexion.stop()
 	mi_peer_id = multiplayer.get_unique_id()
+	var eos_m := get_tree().root.get_node_or_null("EosManager")
+	var mi_puid := str(eos_m.local_product_user_id) if (is_instance_valid(eos_m) and "local_product_user_id" in eos_m) else ""
+	rpc_id(1, "rpc_registrar_identidad", nombre_jugador_local, mi_puid)
 	conexion_establecida.emit()
+	if is_instance_valid(chat_voz):
+		chat_voz.actualizar_estado_conexion()
 	status_webrtc_changed.emit("¡Conectado!")
 	
 	if puede_reconectarse and not ultimo_personaje.is_empty():
@@ -1132,6 +1431,16 @@ func _on_connection_failed():
 	print("[RedManager] Falló la conexión. Host PUID: ", _id_puid_corto(ultima_conexion_ip), " | es_host: ", es_host_previo, " | es_lan: ", es_lan_previo)
 	_conectando = false
 	_timer_conexion.stop()
+
+	if not es_lan_previo and not es_host_previo and not _usando_fallback_relay_temporal and _obtener_relay_control_actual() == 1 and not ultima_conexion_ip.is_empty():
+		_usando_fallback_relay_temporal = true
+		var eos_m_fb := get_tree().root.get_node_or_null("EosManager") if is_inside_tree() else null
+		if is_instance_valid(eos_m_fb) and eos_m_fb.has_method("set_relay_mode"):
+			eos_m_fb.set_relay_mode(2)
+		status_webrtc_changed.emit("Ruta directa bloqueada; reintentando por Epic Relay...")
+		_manejando_fallo_conexion = false
+		call_deferred("unirse_a_partida", ultima_conexion_ip, false, true)
+		return
 
 	await desconectar(true)
 	_manejando_fallo_conexion = false
@@ -1153,6 +1462,7 @@ func _on_server_disconnected():
 func _on_eos_peer_connection_established(data: Dictionary) -> void:
 	var network_type: int = int(data.get("network_type", 0))
 	var route_name := "Epic Relay" if network_type == 2 else "ruta directa"
+	ruta_conexion_actual = "EOS Relay" if network_type == 2 else "EOS Directo"
 	
 	var msg = "[RedManager] Transporte EOS establecido por " + route_name + ". Datos: " + str(data)
 	var eos_m = get_tree().root.get_node_or_null("EosManager")
@@ -1162,6 +1472,7 @@ func _on_eos_peer_connection_established(data: Dictionary) -> void:
 		print(msg)
 		
 	status_webrtc_changed.emit("Transporte EOS listo (" + route_name + ").")
+	ping_actualizado.emit(current_ping_ms)
 
 
 func _on_eos_peer_connection_interrupted(data: Dictionary) -> void:
@@ -1194,8 +1505,8 @@ func get_lider_peer_id() -> int:
 func iniciar_lan_broadcaster():
 	var lan = get_node_or_null("LanDiscovery")
 	if lan:
-		var nombre_sala = "Sala de " + (ultimo_personaje if ultimo_personaje != "" else "Host")
-		lan.configurar_broadcast(get_local_ip(), PORT, nombre_sala)
+		var nombre_sala = nombre_sala_actual if not nombre_sala_actual.is_empty() else ("Sala de " + nombre_jugador_local)
+		lan.configurar_broadcast(get_local_ip(), PORT, nombre_sala, modo_juego, maxi(1, peer_personajes.size()))
 		lan.iniciar_broadcaster()
 
 func detener_lan_broadcaster():

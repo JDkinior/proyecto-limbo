@@ -27,7 +27,10 @@ func _process(delta: float) -> void:
 
 func iniciar_nivel(tiempo_target: float, monedas_vivo: int, monedas_fantasma: int) -> void:
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		rpc("rpc_iniciar_nivel", tiempo_target, monedas_vivo, monedas_fantasma)
+		if multiplayer.is_server():
+			rpc("rpc_iniciar_nivel", tiempo_target, monedas_vivo, monedas_fantasma)
+		elif not cronometro_activo:
+			rpc_iniciar_nivel(tiempo_target, monedas_vivo, monedas_fantasma)
 	else:
 		rpc_iniciar_nivel(tiempo_target, monedas_vivo, monedas_fantasma)
 
