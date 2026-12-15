@@ -13,6 +13,10 @@ const MAX_LONGITUD_MENSAJE: int = 160
 const COOLDOWN_MENSAJE_MSEC: int = 350
 const VOICE_SAMPLE_RATE: int = 16000
 const VOICE_FRAME_SAMPLES: int = 960
+const VOICE_BUFFER_SEC: float = 0.50
+const VOICE_JITTER_PREROLL_PAQUETES: int = 2
+const VOICE_JITTER_MAX_PAQUETES: int = 6
+const VOICE_FADE_SAMPLES: int = 32
 const VAD_HANGOVER_SEC: float = 0.30
 const MIN_UMBRAL_VAD: float = 0.002
 const MAX_UMBRAL_VAD: float = 0.35
@@ -41,6 +45,11 @@ var _capture_effect: AudioEffectCapture = null
 var _voice_player: AudioStreamPlayer = null
 var _voice_playback: AudioStreamGeneratorPlayback = null
 var _pcm_capture_buffer: PackedFloat32Array = PackedFloat32Array()
+var _resample_cola_stereo: PackedVector2Array = PackedVector2Array()
+var _jitter_queue: Array[PackedFloat32Array] = []
+var _jitter_reproduciendo: bool = false
+var _jitter_tiempo_espera: float = 0.0
+var _jitter_tiempo_vacio: float = 0.0
 var _vad_hangover_timer: float = 0.0
 var _tiempo_hablando_remoto: float = 0.0
 var _seq_envio: int = 0
@@ -266,14 +275,43 @@ static func remuestrear_mono(frames_stereo: PackedVector2Array, tasa_origen: flo
 	var n_out: int = maxi(1, int(floor(float(n_in) / ratio)))
 	salida.resize(n_out)
 	for j in range(n_out):
-		var pos: float = float(j) * ratio
-		var idx0: int = clampi(int(floor(pos)), 0, n_in - 1)
-		var idx1: int = mini(idx0 + 1, n_in - 1)
-		var frac: float = pos - float(idx0)
-		var m0: float = _mezclar_frame_mono(frames_stereo[idx0], modo_canal)
-		var m1: float = _mezclar_frame_mono(frames_stereo[idx1], modo_canal)
-		salida[j] = clampf(lerpf(m0, m1, frac), -1.0, 1.0)
+		if ratio > 1.05:
+			var ini: int = clampi(int(floor(float(j) * ratio)), 0, n_in - 1)
+			var fin: int = clampi(int(ceil(float(j + 1) * ratio)), ini + 1, n_in)
+			var suma: float = 0.0
+			for k in range(ini, fin):
+				suma += _mezclar_frame_mono(frames_stereo[k], modo_canal)
+			salida[j] = clampf(suma / float(fin - ini), -1.0, 1.0)
+		else:
+			var pos: float = float(j) * ratio
+			var idx0: int = clampi(int(floor(pos)), 0, n_in - 1)
+			var idx1: int = mini(idx0 + 1, n_in - 1)
+			var frac: float = pos - float(idx0)
+			var m0: float = _mezclar_frame_mono(frames_stereo[idx0], modo_canal)
+			var m1: float = _mezclar_frame_mono(frames_stereo[idx1], modo_canal)
+			salida[j] = clampf(lerpf(m0, m1, frac), -1.0, 1.0)
 	return salida
+
+
+func _remuestrear_continuo(frames_stereo: PackedVector2Array, tasa_origen: float, tasa_destino: float) -> PackedFloat32Array:
+	if not frames_stereo.is_empty():
+		_resample_cola_stereo.append_array(frames_stereo)
+	var n_in: int = _resample_cola_stereo.size()
+	var salida := PackedFloat32Array()
+	if n_in == 0 or tasa_origen <= 0.0 or tasa_destino <= 0.0:
+		return salida
+	var ratio: float = tasa_origen / tasa_destino
+	if absf(ratio - 1.0) < 0.001:
+		salida = remuestrear_mono(_resample_cola_stereo, tasa_origen, tasa_destino)
+		_resample_cola_stereo.clear()
+		return salida
+	var n_out: int = int(floor(float(n_in) / ratio))
+	if n_out <= 0:
+		return salida
+	var consumidos: int = clampi(int(floor(float(n_out) * ratio)), 1, n_in)
+	var bloque_in: PackedVector2Array = _resample_cola_stereo.slice(0, consumidos)
+	_resample_cola_stereo = _resample_cola_stereo.slice(consumidos)
+	return remuestrear_mono(bloque_in, tasa_origen, tasa_destino)
 
 
 static func sanitizar_mensaje(texto: String) -> String:
@@ -554,6 +592,11 @@ func detener_y_limpiar() -> void:
 	_hp_prev_in = 0.0
 	_hp_prev_out = 0.0
 	_pcm_capture_buffer.clear()
+	_resample_cola_stereo.clear()
+	_jitter_queue.clear()
+	_jitter_reproduciendo = false
+	_jitter_tiempo_espera = 0.0
+	_jitter_tiempo_vacio = 0.0
 	limpiar_historial()
 	estado_voz_actualizado.emit()
 
@@ -566,7 +609,7 @@ func _asegurar_buses_audio() -> void:
 		AudioServer.set_bus_name(idx_mic, BUS_MIC_CAPTURE)
 		AudioServer.set_bus_mute(idx_mic, true)
 		var eff := AudioEffectCapture.new()
-		eff.buffer_length = 0.25
+		eff.buffer_length = VOICE_BUFFER_SEC
 		AudioServer.add_bus_effect(idx_mic, eff)
 		_capture_effect = eff
 	else:
@@ -575,9 +618,10 @@ func _asegurar_buses_audio() -> void:
 			var eff_existing: AudioEffect = AudioServer.get_bus_effect(idx_mic, 0)
 			if eff_existing is AudioEffectCapture:
 				_capture_effect = eff_existing as AudioEffectCapture
+				_capture_effect.buffer_length = VOICE_BUFFER_SEC
 		if not is_instance_valid(_capture_effect):
 			var eff_new := AudioEffectCapture.new()
-			eff_new.buffer_length = 0.25
+			eff_new.buffer_length = VOICE_BUFFER_SEC
 			AudioServer.add_bus_effect(idx_mic, eff_new)
 			_capture_effect = eff_new
 
@@ -624,6 +668,7 @@ func _detener_captura_local() -> void:
 	if is_instance_valid(_capture_effect):
 		_capture_effect.clear_buffer()
 	_pcm_capture_buffer.clear()
+	_resample_cola_stereo.clear()
 	hablando_local = false
 	nivel_mic_actual = 0.0
 	_vad_hangover_timer = 0.0
@@ -637,7 +682,7 @@ func _iniciar_reproduccion_remota() -> void:
 		_voice_player.name = "LimboVoiceOutPlayer"
 		var gen := AudioStreamGenerator.new()
 		gen.mix_rate = float(VOICE_SAMPLE_RATE)
-		gen.buffer_length = 0.25
+		gen.buffer_length = VOICE_BUFFER_SEC
 		_voice_player.stream = gen
 		_voice_player.bus = BUS_VOICE_OUT
 		add_child(_voice_player)
@@ -650,11 +695,58 @@ func _detener_reproduccion_remota() -> void:
 	if is_instance_valid(_voice_player):
 		_voice_player.stop()
 	_voice_playback = null
+	_jitter_queue.clear()
+	_jitter_reproduciendo = false
+	_jitter_tiempo_espera = 0.0
+	_jitter_tiempo_vacio = 0.0
 	_tiempo_hablando_remoto = 0.0
 	hablando_remoto = false
 
 
+func _drenar_jitter_buffer(delta: float) -> void:
+	if _jitter_queue.is_empty():
+		if _jitter_reproduciendo:
+			_jitter_tiempo_vacio += delta
+			if _jitter_tiempo_vacio >= 0.25:
+				_jitter_reproduciendo = false
+				_jitter_tiempo_vacio = 0.0
+		_jitter_tiempo_espera = 0.0
+		return
+
+	_jitter_tiempo_vacio = 0.0
+	if not is_instance_valid(_voice_playback):
+		return
+
+	if not _jitter_reproduciendo:
+		_jitter_tiempo_espera += delta
+		if _jitter_queue.size() < VOICE_JITTER_PREROLL_PAQUETES and _jitter_tiempo_espera < 0.10:
+			return
+		_jitter_reproduciendo = true
+		_jitter_tiempo_espera = 0.0
+		# Fade-in suave en el primer bloque de la frase para evitar clics
+		var primero: PackedFloat32Array = _jitter_queue[0]
+		var n_fade: int = mini(VOICE_FADE_SAMPLES, primero.size())
+		for i in range(n_fade):
+			primero[i] *= float(i) / float(n_fade)
+		_jitter_queue[0] = primero
+
+	while not _jitter_queue.is_empty():
+		var bloque: PackedFloat32Array = _jitter_queue[0]
+		var disponibles: int = _voice_playback.get_frames_available()
+		if disponibles < bloque.size():
+			break
+		_jitter_queue.pop_front()
+		var stereo := PackedVector2Array()
+		stereo.resize(bloque.size())
+		for i in range(bloque.size()):
+			var s: float = bloque[i]
+			stereo[i] = Vector2(s, s)
+		_voice_playback.push_buffer(stereo)
+
+
 func _process(delta: float) -> void:
+	_drenar_jitter_buffer(delta)
+
 	if _tiempo_hablando_remoto > 0.0:
 		_tiempo_hablando_remoto -= delta
 		if _tiempo_hablando_remoto <= 0.0:
@@ -674,7 +766,7 @@ func _process(delta: float) -> void:
 	var avail: int = _capture_effect.get_frames_available()
 	if avail > 0:
 		var frames: PackedVector2Array = _capture_effect.get_buffer(avail)
-		var mono: PackedFloat32Array = remuestrear_mono(frames, AudioServer.get_mix_rate(), float(VOICE_SAMPLE_RATE))
+		var mono: PackedFloat32Array = _remuestrear_continuo(frames, AudioServer.get_mix_rate(), float(VOICE_SAMPLE_RATE))
 		if not mono.is_empty():
 			_pcm_capture_buffer.append_array(mono)
 
@@ -711,9 +803,12 @@ func _process(delta: float) -> void:
 			var bytes: PackedByteArray = codificar_mulaw(bloque_vad)
 			_seq_envio += 1
 			rpc_paquete_voz.rpc(_seq_envio, bytes)
+			var rm_tick := _obtener_red_manager()
+			if is_instance_valid(rm_tick) and rm_tick.has_method("_tick_eos_inmediato"):
+				rm_tick._tick_eos_inmediato()
 
 
-@rpc("any_peer", "call_remote", "unreliable")
+@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
 func rpc_paquete_voz(seq: int, audio_mulaw: PackedByteArray) -> void:
 	if not voz_habilitada or voz_volumen_remoto <= 0.01:
 		return
@@ -731,19 +826,11 @@ func rpc_paquete_voz(seq: int, audio_mulaw: PackedByteArray) -> void:
 		return
 
 	var muestras: PackedFloat32Array = decodificar_mulaw(audio_mulaw)
-	var disponibles: int = _voice_playback.get_frames_available()
-	var cantidad: int = mini(muestras.size(), disponibles)
-	if cantidad <= 0:
-		return
+	_jitter_queue.append(muestras)
+	while _jitter_queue.size() > VOICE_JITTER_MAX_PAQUETES:
+		_jitter_queue.pop_front()
 
-	var stereo := PackedVector2Array()
-	stereo.resize(cantidad)
-	for i in range(cantidad):
-		var s: float = muestras[i]
-		stereo[i] = Vector2(s, s)
-	_voice_playback.push_buffer(stereo)
-
-	_tiempo_hablando_remoto = 0.30
+	_tiempo_hablando_remoto = 0.35
 	if not hablando_remoto:
 		hablando_remoto = true
 		estado_voz_actualizado.emit()

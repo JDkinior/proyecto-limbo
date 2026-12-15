@@ -32,8 +32,9 @@ const KEY_DISTANCIA_CAMARA = "distancia_camara"
 const KEY_ALTURA_CAMARA = "altura_camara"
 const KEY_BOTON_RAPIDO_HUD = "boton_rapido_hud"
 
-const OPCIONES_ESCALA: Array[float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
-const OPCIONES_FPS: Array[int] = [30, 60, 90, 120]
+const OPCIONES_ESCALA: Array[float] = [0.5, 0.65, 0.75, 0.85, 1.0, 1.25, 1.5, 2.0]
+const OPCIONES_ESCALA_MOVIL: Array[float] = [0.5, 0.65, 0.75, 0.85, 1.0]
+const OPCIONES_FPS: Array[int] = [30, 60, 90, 120, 0]
 
 # Parámetros Predeterminados de Cámara (Formato Vertical Shorts 9:16)
 # - Altura SpringArm (0.65m) para elevar el personaje al tercio superior / centro seguro.
@@ -101,6 +102,25 @@ func _ready() -> void:
 		_construir_guia_visual()
 		_construir_toast_notificaciones()
 	cargar_config()
+	if not Engine.is_editor_hint():
+		var gfx = get_node_or_null("/root/GraphicsConfigManager")
+		if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
+			if not gfx.configuracion_grafica_cambiada.is_connected(_sincronizar_desde_gfx):
+				gfx.configuracion_grafica_cambiada.connect(_sincronizar_desde_gfx)
+			_sincronizar_desde_gfx()
+
+func _sincronizar_desde_gfx() -> void:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if not is_instance_valid(gfx):
+		return
+	var cambio_escala: bool = not is_equal_approx(_escala_render, float(gfx.escala_render))
+	var cambio_fps: bool = (_limite_fps != int(gfx.limite_fps))
+	_escala_render = float(gfx.escala_render)
+	_limite_fps = int(gfx.limite_fps)
+	if cambio_escala:
+		escala_render_cambiada.emit(_escala_render)
+	if cambio_fps:
+		limite_fps_cambiado.emit(_limite_fps)
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
@@ -175,37 +195,62 @@ func obtener_escala_render() -> float:
 
 func aplicar_escala_render(nueva_escala: float) -> void:
 	_escala_render = nueva_escala
+	var metodo_render: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
+	var modo_scaling: int = Viewport.SCALING_3D_MODE_FSR if (_escala_render < 0.99 and metodo_render == "forward_plus") else Viewport.SCALING_3D_MODE_BILINEAR
 	var vp = get_viewport()
 	if vp:
+		vp.scaling_3d_mode = modo_scaling
 		vp.scaling_3d_scale = _escala_render
 	var tree = get_tree()
 	if tree and tree.root and tree.root != vp:
+		tree.root.scaling_3d_mode = modo_scaling
 		tree.root.scaling_3d_scale = _escala_render
 	escala_render_cambiada.emit(_escala_render)
 	print("[CamaraConfigManager] Escala de renderizado 3D aplicada: ", _escala_render)
 
 func establecer_escala_render(valor: float) -> void:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("establecer_escala_render"):
+		gfx.establecer_escala_render(valor, true)
+		_escala_render = float(gfx.escala_render)
+		escala_render_cambiada.emit(_escala_render)
+		return
 	_escala_render = valor
 	aplicar_escala_render(_escala_render)
 	guardar_config()
 
 func alternar_escala_render() -> float:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("alternar_escala_render"):
+		_escala_render = float(gfx.alternar_escala_render())
+		escala_render_cambiada.emit(_escala_render)
+		return _escala_render
+	var es_movil: bool = OS.has_feature("mobile") or OS.get_name() in ["Android", "iOS"]
+	var lista: Array[float] = OPCIONES_ESCALA_MOVIL if es_movil else OPCIONES_ESCALA
 	var idx = -1
-	for i in range(OPCIONES_ESCALA.size()):
-		if is_equal_approx(OPCIONES_ESCALA[i], _escala_render):
+	for i in range(lista.size()):
+		if is_equal_approx(lista[i], _escala_render):
 			idx = i
 			break
 	if idx == -1:
-		idx = 2 # Por defecto 1.0 (Nativa)
-	idx = (idx + 1) % OPCIONES_ESCALA.size()
-	establecer_escala_render(OPCIONES_ESCALA[idx])
+		idx = lista.size() - 1
+	idx = (idx + 1) % lista.size()
+	establecer_escala_render(lista[idx])
 	return _escala_render
 
 func obtener_texto_escala_render() -> String:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("obtener_texto_escala_render"):
+		_escala_render = gfx.escala_render
+		return gfx.obtener_texto_escala_render()
 	if is_equal_approx(_escala_render, 0.5):
-		return "🔍 Escala 3D: 50% (Rendimiento)"
+		return "🔍 Escala 3D (FSR): 50% (Rendimiento)"
+	elif is_equal_approx(_escala_render, 0.65):
+		return "🔍 Escala 3D (FSR): 65% (Rápido)"
 	elif is_equal_approx(_escala_render, 0.75):
-		return "🔍 Escala 3D: 75% (Equilibrado)"
+		return "🔍 Escala 3D (FSR): 75% (Equilibrado)"
+	elif is_equal_approx(_escala_render, 0.85):
+		return "🔍 Escala 3D (FSR): 85% (Fluido)"
 	elif is_equal_approx(_escala_render, 1.0):
 		return "🔍 Escala 3D: 100% (Nativa)"
 	elif is_equal_approx(_escala_render, 1.25):
@@ -230,11 +275,22 @@ func aplicar_limite_fps(nuevo_fps: int) -> void:
 	print("[CamaraConfigManager] Límite de FPS aplicado: ", _limite_fps)
 
 func establecer_limite_fps(valor: int) -> void:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("establecer_limite_fps"):
+		gfx.establecer_limite_fps(valor)
+		_limite_fps = int(gfx.limite_fps)
+		limite_fps_cambiado.emit(_limite_fps)
+		return
 	_limite_fps = valor
 	aplicar_limite_fps(_limite_fps)
 	guardar_config()
 
 func alternar_limite_fps() -> int:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("alternar_limite_fps"):
+		_limite_fps = int(gfx.alternar_limite_fps())
+		limite_fps_cambiado.emit(_limite_fps)
+		return _limite_fps
 	var idx = OPCIONES_FPS.find(_limite_fps)
 	if idx == -1:
 		idx = 1 # Por defecto 60 FPS
@@ -243,6 +299,10 @@ func alternar_limite_fps() -> int:
 	return _limite_fps
 
 func obtener_texto_limite_fps() -> String:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_method("obtener_texto_limite_fps"):
+		_limite_fps = gfx.limite_fps
+		return gfx.obtener_texto_limite_fps()
 	if _limite_fps <= 0:
 		return "⚡ Límite de FPS: Ilimitado"
 	return "⚡ Límite de FPS: %d FPS" % _limite_fps
@@ -521,8 +581,10 @@ func cargar_config() -> void:
 			_ocultar_controles = cfg.get_value("video", KEY_OCULTAR_CONTROLES, false)
 			_distancia_camara = cfg.get_value("video", KEY_DISTANCIA_CAMARA, DISTANCIA_CAMARA_DEFECTO)
 			_altura_spring_arm = cfg.get_value("video", KEY_ALTURA_CAMARA, ALTURA_SPRING_ARM_DEFECTO)
-		_escala_render = cfg.get_value("video", KEY_ESCALA_RENDER, 1.0)
-		_limite_fps = cfg.get_value("video", KEY_LIMITE_FPS, 60)
+		var gfx_def = get_node_or_null("/root/GraphicsConfigManager")
+		var fps_def: int = gfx_def.limite_fps if is_instance_valid(gfx_def) else 60
+		_escala_render = cfg.get_value("video", KEY_ESCALA_RENDER, gfx_def.escala_render if is_instance_valid(gfx_def) else 1.0)
+		_limite_fps = cfg.get_value("video", KEY_LIMITE_FPS, fps_def)
 	else:
 		_modo_shorts = false
 		_mostrar_guia = false
@@ -530,14 +592,13 @@ func cargar_config() -> void:
 		_distancia_camara = DISTANCIA_CAMARA_DEFECTO
 		_altura_spring_arm = ALTURA_SPRING_ARM_DEFECTO
 		_mostrar_boton_rapido_hud = false
-		_escala_render = 1.0
-		_limite_fps = 60
+		var gfx_def = get_node_or_null("/root/GraphicsConfigManager")
+		_escala_render = gfx_def.escala_render if is_instance_valid(gfx_def) else 1.0
+		_limite_fps = gfx_def.limite_fps if is_instance_valid(gfx_def) else 60
 	
 	if OS.has_feature("mobile") or OS.get_name() in ["Android", "iOS"]:
 		if _escala_render > 1.0:
 			_escala_render = 1.0
-		if _limite_fps > 60:
-			_limite_fps = 60
 	aplicar_escala_render(_escala_render)
 	aplicar_limite_fps(_limite_fps)
 	_actualizar_visibilidad_guia()

@@ -401,3 +401,14 @@ func vibrar_derrape(intensidad: float = 1.0) -> void:
 func vibrar_paso(intensidad: float = 1.0) -> void:
 	var factor = clampf(intensidad, 0.2, 1.5)
 	vibrar(int(22 * factor), 0.18 * factor, 0.0, 0.04 * factor)
+
+## Activación de un punto de control (checkpoint): doble pulso armónico ascendente
+func vibrar_checkpoint() -> void:
+	if not vibracion_habilitada:
+		return
+	vibrar(40, 0.35, 0.15, 0.08)
+	var tw = create_tween()
+	tw.tween_interval(0.085)
+	tw.tween_callback(func():
+		vibrar(60, 0.55, 0.35, 0.12)
+	)

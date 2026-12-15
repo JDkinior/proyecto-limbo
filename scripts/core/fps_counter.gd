@@ -32,6 +32,7 @@ func establecer_activo(activo: bool) -> void:
 		_guardar_config()
 	if is_instance_valid(_contenedor_badge):
 		_contenedor_badge.visible = _activo
+	set_process(_activo)
 	estado_cambiado.emit(_activo)
 	print("[FPSCounter] Estado de visualización FPS establecido en: ", _activo)
 
@@ -98,6 +99,7 @@ func _cargar_config() -> void:
 		_activo = false
 	if is_instance_valid(_contenedor_badge):
 		_contenedor_badge.visible = _activo
+	set_process(_activo)
 
 func _guardar_config() -> void:
 	var cfg = ConfigFile.new()

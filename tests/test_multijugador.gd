@@ -173,6 +173,26 @@ func test_chat_voz_mulaw_codec_y_rms() -> void:
 	var dc_filtrado: PackedFloat32Array = ChatVozManagerScript.filtrar_pasa_altos(dc_ruido)
 	assert_true(absf(dc_filtrado[319]) < 0.01, "El filtro pasa-altos debe eliminar offset DC / zumbido constante")
 
+
+func test_chat_voz_jitter_y_resampler_continuo() -> void:
+	var voz := track(ChatVozManagerScript.new()) as Node
+	var bloque := PackedVector2Array()
+	bloque.resize(100)
+	for i in range(100):
+		bloque[i] = Vector2(0.25, 0.25)
+	var total_out: int = 0
+	for _k in range(3):
+		var out: PackedFloat32Array = voz.call("_remuestrear_continuo", bloque, 48000.0, 16000.0)
+		total_out += out.size()
+	assert_eq(total_out, 100, "3 bloques de 100 frames a 48kHz->16kHz deben sumar 100 muestras exactas sin perder fase")
+
+	var cola: Array = voz.get("_jitter_queue")
+	for _i in range(8):
+		cola.append(PackedFloat32Array([0.1, 0.2]))
+	voz.call("detener_y_limpiar")
+	assert_eq((voz.get("_jitter_queue") as Array).size(), 0, "detener_y_limpiar debe vaciar _jitter_queue")
+	assert_false(bool(voz.get("_jitter_reproduciendo")), "detener_y_limpiar debe reiniciar _jitter_reproduciendo")
+
 	var voz_500hz := PackedFloat32Array()
 	voz_500hz.resize(320)
 	for i in range(320):
@@ -257,3 +277,54 @@ func test_ui_lobby_y_hud_chat_voz_instanciacion() -> void:
 		assert_false(panel_chat.visible, "Panel_Chat_Juego debe iniciar oculto")
 		panel_chat.visible = true
 		assert_true(hud_inst.esta_bloqueado_para_juego(), "esta_bloqueado_para_juego debe devolver true cuando Panel_Chat_Juego está abierto")
+
+
+func test_social_notificaciones_dm_y_solicitudes_globales() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sm: Node = tree.root.get_node_or_null("SocialNotificacionesManager") if tree and tree.root else null
+	assert_true(is_instance_valid(sm), "SocialNotificacionesManager debe estar registrado como Autoload global")
+	if not is_instance_valid(sm):
+		return
+
+	var dm_limpio := str(sm.call("sanitizar_texto_dm", "  Hola\n amigo \r "))
+	assert_eq(dm_limpio, "Hola  amigo", "sanitizar_texto_dm debe limpiar saltos de línea y espacios")
+
+	var arr_reqs: Array[Dictionary] = [{"from_puid": "puid_test_1", "from_name": "Alex"}]
+	var arr_invs: Array[Dictionary] = [{"from_puid": "puid_test_2", "from_name": "Sam", "host_puid": "puid_test_2", "clave": "k1"}]
+	var arr_dms: Array[Dictionary] = [{"id": "dm1", "from_puid": "puid_test_3", "from_name": "Eli", "texto": "Vamos al nivel 2"}]
+	sm.set("solicitudes_entrantes", arr_reqs)
+	sm.set("invitaciones_entrantes", arr_invs)
+	sm.set("mensajes_directos_entrantes", arr_dms)
+	assert_eq(int(sm.call("obtener_total_pendientes")), 3, "Debe sumar solicitudes + invitaciones + DMs pendientes")
+
+	sm.call("descartar_mensaje_directo", "dm1")
+	assert_eq(int(sm.call("obtener_total_pendientes")), 2, "Al descartar DM debe bajar el contador")
+
+	sm.set("_invitacion_pendiente_puid", "host_puid_999")
+	assert_eq(str(sm.call("consumir_invitacion_pendiente_puid")), "host_puid_999", "consumir_invitacion_pendiente_puid debe devolver el PUID guardado")
+	assert_eq(str(sm.call("consumir_invitacion_pendiente_puid")), "", "consumir_invitacion_pendiente_puid debe limpiar tras consumir")
+
+	var vacio: Array[Dictionary] = []
+	sm.set("solicitudes_entrantes", vacio.duplicate())
+	sm.set("invitaciones_entrantes", vacio.duplicate())
+	sm.set("mensajes_directos_entrantes", vacio.duplicate())
+
+
+func test_red_manager_carga_nivel_idempotencia_y_siguiente() -> void:
+	var Cat := preload("res://scripts/core/catalogo_niveles.gd")
+	assert_eq(Cat.total_niveles_historia(), 12, "La campaña debe tener 12 niveles")
+	var sig_n1 := Cat.obtener_siguiente_nivel_path("res://scenes/levels/Nivel 1 _ El Despertar Separado.tscn")
+	assert_eq(sig_n1, "res://scenes/levels/nivel 2.tscn", "Después de Nivel 1 debe venir Nivel 2")
+
+	var sh_grietas := load("res://shaders/components/peligros/grietas_espectrales.gdshader")
+	assert_true(sh_grietas != null, "grietas_espectrales.gdshader debe compilar sin errores")
+
+	var tree := Engine.get_main_loop() as SceneTree
+	var rm: Node = tree.root.get_node_or_null("RedManager") if tree and tree.root else null
+	assert_true(is_instance_valid(rm), "RedManager debe existir")
+	if is_instance_valid(rm):
+		rm.set("_nivel_objetivo_red", "res://scenes/levels/nivel 2.tscn")
+		rm.set("_carga_nivel_en_curso_path", "res://scenes/levels/nivel 2.tscn")
+		rm.call("desconectar", false, true)
+		assert_eq(str(rm.get("_nivel_objetivo_red")), "", "desconectar debe limpiar _nivel_objetivo_red")
+		assert_eq(str(rm.get("_carga_nivel_en_curso_path")), "", "desconectar debe limpiar _carga_nivel_en_curso_path")

@@ -83,6 +83,18 @@ var _paso_mitad_transicion: bool = false
 var _camara_transicion: Camera3D = null
 var _tween_transicion: Tween = null
 
+var _nivel_objetivo_red: String = ""
+var _carga_nivel_en_curso_path: String = ""
+var _peers_confirmaron_carga: Dictionary = {}
+var _timer_resync_carga: float = 0.0
+var _intentos_resync_carga: int = 0
+var _avanzando_nivel: bool = false
+var _barrera_activa: bool = false
+var _barrera_path: String = ""
+var _barrera_timeout: float = 0.0
+var _yo_listo_barrera: bool = false
+var _peers_escena_lista: Dictionary = {}
+
 func _es_fantasma_controlado_local() -> bool:
 	if es_un_jugador:
 		return personaje_activo_solo == "fantasma"
@@ -286,6 +298,7 @@ func _rpc_ping_response():
 
 
 func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	cargar_config_red()
 	_crear_interfaz_ping()
 
@@ -385,9 +398,14 @@ func _es_evento_alternar_vista_reino(event: InputEvent) -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
+	var vp := get_viewport() if is_inside_tree() else null
+	if is_instance_valid(vp):
+		var foco := vp.gui_get_focus_owner()
+		if foco is LineEdit or foco is TextEdit:
+			return
 	var es_offline = (multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	if es_un_jugador or es_offline:
-		if event.is_action_pressed("cambiar_personaje") or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_TAB or event.keycode == KEY_C or event.keycode == KEY_T)):
+		if (event.is_action_pressed("cambiar_personaje") or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_TAB or event.keycode == KEY_C or event.keycode == KEY_T))) and _puede_procesar_input_juego_solo():
 			if not transicion_en_progreso:
 				alternar_personaje_un_jugador()
 			get_viewport().set_input_as_handled()
@@ -399,8 +417,87 @@ func _input(event: InputEvent) -> void:
 				cam_mgr_notif.mostrar_notificacion_camara("🎨 Vista del Escenario: " + obtener_etiqueta_vista_reino())
 			get_viewport().set_input_as_handled()
 
-func _process(_delta):
-	pass
+func _es_sesion_online_activa() -> bool:
+	return not es_un_jugador and multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not multiplayer.get_peers().is_empty()
+
+func _liberar_barrera_nivel() -> void:
+	_barrera_activa = false
+	_barrera_path = ""
+	_yo_listo_barrera = false
+	_peers_escena_lista.clear()
+	var tree := get_tree()
+	if tree:
+		tree.paused = false
+		var tm := tree.root.get_node_or_null("TransitionManager")
+		if is_instance_valid(tm) and tm.has_method("liberar_transicion"):
+			tm.liberar_transicion()
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_liberar_barrera_nivel(path: String) -> void:
+	if _barrera_activa and (_barrera_path == path or _barrera_path.is_empty()):
+		_liberar_barrera_nivel()
+
+func _procesar_barrera_nivel(delta: float) -> void:
+	if not _barrera_activa:
+		return
+	_barrera_timeout -= delta
+	if not _es_sesion_online_activa():
+		_liberar_barrera_nivel()
+		return
+	if not multiplayer.is_server():
+		if _barrera_timeout <= 0.0:
+			_liberar_barrera_nivel()
+		return
+	if not _yo_listo_barrera:
+		if _barrera_timeout <= 0.0:
+			_liberar_barrera_nivel()
+		return
+	var todos := true
+	for pid in multiplayer.get_peers():
+		if str(_peers_escena_lista.get(pid, "")) != _barrera_path:
+			todos = false
+			break
+	if todos or _barrera_timeout <= 0.0:
+		var p := _barrera_path
+		rpc_liberar_barrera_nivel.rpc(p)
+		_tick_eos_inmediato()
+		_liberar_barrera_nivel()
+
+func _process(delta: float) -> void:
+	_procesar_barrera_nivel(delta)
+	if _nivel_objetivo_red.is_empty():
+		return
+	if es_un_jugador or not multiplayer.has_multiplayer_peer() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_nivel_objetivo_red = ""
+		return
+	if not multiplayer.is_server():
+		return
+
+	var peers := multiplayer.get_peers()
+	if peers.is_empty():
+		_nivel_objetivo_red = ""
+		return
+
+	var faltantes: Array[int] = []
+	for pid in peers:
+		if str(_peers_confirmaron_carga.get(pid, "")) != _nivel_objetivo_red:
+			faltantes.append(pid)
+
+	if faltantes.is_empty():
+		_nivel_objetivo_red = ""
+		return
+
+	_timer_resync_carga -= delta
+	if _timer_resync_carga <= 0.0:
+		if _intentos_resync_carga >= 5:
+			_nivel_objetivo_red = ""
+			return
+		_intentos_resync_carga += 1
+		_timer_resync_carga = 2.5
+		for pid in faltantes:
+			print("[RedManager] Reenviando carga de nivel a peer ", pid, " (intento ", _intentos_resync_carga, "): ", _nivel_objetivo_red)
+			rpc_cargar_nivel.rpc_id(pid, _nivel_objetivo_red)
+		_tick_eos_inmediato()
 
 
 func _physics_process(_delta: float) -> void:
@@ -808,6 +905,11 @@ func desconectar(leave_lobby = true, limpiar_reconexion: bool = false):
 	_actualizar_materiales_arboles(false)
 	vista_reino_modo = VISTA_REINO_AUTO
 	_siguiente_vista_ciclo_pendiente = ""
+	_nivel_objetivo_red = ""
+	_carga_nivel_en_curso_path = ""
+	_peers_confirmaron_carga.clear()
+	_avanzando_nivel = false
+	_liberar_barrera_nivel()
 	vista_reino_modo_cambiado.emit(vista_reino_modo)
 	_conectando = false
 	_ping_pendiente = false
@@ -1080,14 +1182,32 @@ func cargar_nivel_libre(path: String):
 
 func completar_nivel():
 	if not es_un_jugador and not multiplayer.is_server(): return
-	if modo_juego == "historia":
-		nivel_actual_index += 1
-		if nivel_actual_index < NIVELES_HISTORIA_COUNT:
-			_cargar_nivel_todos(NIVELES[nivel_actual_index])
+	if _avanzando_nivel:
+		return
+	_avanzando_nivel = true
+
+	var siguiente_path: String = ""
+	var escena_actual := get_tree().current_scene if is_inside_tree() else null
+	var ruta_actual := escena_actual.scene_file_path if is_instance_valid(escena_actual) else ""
+	if not ruta_actual.is_empty():
+		siguiente_path = CatalogoNiveles.obtener_siguiente_nivel_path(ruta_actual)
+
+	if siguiente_path.is_empty():
+		if modo_juego == "historia":
+			nivel_actual_index += 1
+			if nivel_actual_index < NIVELES_HISTORIA_COUNT:
+				siguiente_path = NIVELES[nivel_actual_index]
+			else:
+				siguiente_path = "res://scenes/ui/menu_inicio.tscn"
 		else:
-			_cargar_nivel_todos("res://scenes/ui/menu_inicio.tscn")
+			siguiente_path = "res://scenes/ui/menu_inicio.tscn"
 	else:
-		_cargar_nivel_todos("res://scenes/ui/menu_inicio.tscn")
+		var idx_nuevo := NIVELES.find(siguiente_path)
+		if idx_nuevo >= 0:
+			nivel_actual_index = idx_nuevo
+
+	await _cargar_nivel_todos(siguiente_path)
+	_avanzando_nivel = false
 
 func reintentar_nivel_actual():
 	if not es_un_jugador and multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -1139,30 +1259,101 @@ func rpc_mostrar_pantalla_resultados():
 	root_escena.add_child(canvas)
 	print("[RedManager] Pantalla de resultados añadida en CanvasLayer (Capa 100).")
 
-func _cargar_nivel_todos(path: String):
+func _cargar_nivel_todos(path: String) -> void:
 	if path.ends_with(".tscn") and not "menu_inicio" in path:
 		ultimo_nivel_path = path
 		puede_reconectarse = not es_un_jugador
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_nivel_objetivo_red = path
+		_peers_confirmaron_carga.clear()
+		_peers_escena_lista.clear()
+		_intentos_resync_carga = 0
+		_timer_resync_carga = 2.5
 		rpc_cargar_nivel.rpc(path)
-	rpc_cargar_nivel(path)
+		_tick_eos_inmediato()
+		# Ceder 2 frames para que EOS P2P / ENet despache el paquete antes de instanciar la escena localmente
+		if is_inside_tree():
+			await get_tree().process_frame
+			_tick_eos_inmediato()
+			await get_tree().process_frame
+			_tick_eos_inmediato()
+	await rpc_cargar_nivel(path)
 
 @rpc("reliable")
 func rpc_cargar_nivel(path: String):
 	var tree := get_tree()
-	if not tree:
+	if not tree or path.is_empty():
 		return
+
+	if not es_un_jugador and multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not multiplayer.is_server():
+		rpc_confirmar_carga_nivel.rpc_id(1, path)
+
+	var escena_actual := tree.current_scene
+	if is_instance_valid(escena_actual) and escena_actual.scene_file_path == path:
+		return
+	if _carga_nivel_en_curso_path == path:
+		return
+
+	# Barrera de sincronización: ambos jugadores esperan en la pantalla de carga hasta que los dos tengan el nivel listo
+	var usa_barrera := _es_sesion_online_activa() or (multiplayer.has_multiplayer_peer() and not es_un_jugador and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not "menu_inicio" in path)
+	var tm0 := tree.root.get_node_or_null("TransitionManager")
+	if usa_barrera and not "menu_inicio" in path:
+		_barrera_activa = true
+		_barrera_path = path
+		_barrera_timeout = 30.0
+		_yo_listo_barrera = false
+		if not multiplayer.is_server():
+			_peers_escena_lista.clear()
+		if is_instance_valid(tm0):
+			tm0.retener_transicion = true
+	else:
+		usa_barrera = false
+
+	_carga_nivel_en_curso_path = path
 	var escena_cambiada := false
 	var on_scene_changed := func():
 		escena_cambiada = true
 	tree.scene_changed.connect(on_scene_changed, CONNECT_ONE_SHOT)
-	tree.change_scene_to_file(path)
+	var tm := tree.root.get_node_or_null("TransitionManager")
+	if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+		tm.cambiar_escena_async(path)
+	else:
+		tree.change_scene_to_file(path)
 	var frames_espera := 0
-	while not escena_cambiada and frames_espera < 30 and is_inside_tree():
+	while not escena_cambiada and frames_espera < 600 and is_inside_tree():
 		await tree.process_frame
 		frames_espera += 1
+	_carga_nivel_en_curso_path = ""
 	await tree.process_frame
 	_intentar_asignar_autoridades()
+	if usa_barrera:
+		if is_instance_valid(tree.current_scene):
+			tree.paused = true
+		if multiplayer.is_server():
+			_yo_listo_barrera = true
+		else:
+			_barrera_timeout = 30.0
+			rpc_escena_lista.rpc_id(1, path)
+	elif not es_un_jugador and multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not multiplayer.is_server():
+		rpc_escena_lista.rpc_id(1, path)
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_confirmar_carga_nivel(path: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id > 0:
+		_peers_confirmaron_carga[sender_id] = path
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_escena_lista(path: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id > 0:
+		_peers_confirmaron_carga[sender_id] = path
+		_peers_escena_lista[sender_id] = path
+		_intentar_asignar_autoridades()
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_seleccionar_personaje(personaje: String):
@@ -1391,6 +1582,8 @@ func _on_peer_disconnected(id):
 		peer_nombres.erase(id)
 	if peer_puids.has(id):
 		peer_puids.erase(id)
+	if _peers_confirmaron_carga.has(id):
+		_peers_confirmaron_carga.erase(id)
 	personajes_actualizados.emit(peer_personajes)
 	ready_estados_actualizados.emit(peer_listos)
 	nombres_actualizados.emit(peer_nombres)

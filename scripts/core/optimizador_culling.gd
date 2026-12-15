@@ -69,19 +69,32 @@ static func _optimizar_camara(cam: Camera3D) -> void:
 
 ## Limita el rango de cálculo de sombras para no desperdiciar GPU en objetos lejanos
 static func _optimizar_luz_direccional(luz: DirectionalLight3D) -> void:
-	if luz.directional_shadow_max_distance > 45.0:
-		luz.directional_shadow_max_distance = 45.0
+	var gfx = luz.get_tree().root.get_node_or_null("GraphicsConfigManager") if luz.is_inside_tree() else null
+	if is_instance_valid(gfx) and gfx.has_method("aplicar_a_luz_direccional"):
+		gfx.aplicar_a_luz_direccional(luz)
+		return
+	if luz.directional_shadow_max_distance < 56.0:
+		luz.directional_shadow_max_distance = 56.0
 	if OS.get_name() == "Android" or OS.get_name() == "iOS":
 		luz.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		luz.directional_shadow_blend_splits = true
+		luz.directional_shadow_split_1 = 0.25
 	else:
 		luz.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	luz.directional_shadow_blend_splits = true
+		luz.directional_shadow_blend_splits = true
+	luz.directional_shadow_fade_start = 0.72
+	luz.directional_shadow_pancake_size = 22.0
+	luz.shadow_bias = maxf(luz.shadow_bias, 0.09)
+	luz.shadow_normal_bias = maxf(luz.shadow_normal_bias, 2.2)
 
 static func _optimizar_luz_omni(luz: OmniLight3D) -> void:
 	# Desactivar sombras en luces puntuales para evitar 6 pases de cubemap por luz en móviles
 	luz.shadow_enabled = false
 	if luz.omni_range > 15.0:
 		luz.omni_range = 15.0
+	luz.distance_fade_enabled = true
+	luz.distance_fade_begin = clampf(luz.omni_range * 4.5, 28.0, 52.0)
+	luz.distance_fade_length = 14.0
 
 static func _optimizar_multimesh(mm: MultiMeshInstance3D) -> void:
 	# El pasto no necesita proyectar sombras sobre sí mismo ni sobre el mundo
@@ -110,10 +123,22 @@ static func _optimizar_particulas(part: GeometryInstance3D) -> void:
 		part.ignore_occlusion_culling = true
 		part.extra_cull_margin = maxf(part.extra_cull_margin, 4.0)
 
+	if nombre_low.contains("polvo") or nombre_low.contains("impacto"):
+		return
+
 	if part.visibility_range_end == 0.0:
-		part.visibility_range_end = RANGO_VISIBILIDAD_PARTICULAS
-		part.visibility_range_end_margin = 3.0
-		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		_asignar_rango_visibilidad(part, RANGO_VISIBILIDAD_PARTICULAS, 3.0)
+
+static func _asignar_rango_visibilidad(gi: GeometryInstance3D, rango_base: float, margen: float) -> void:
+	gi.set_meta("vis_end_base", rango_base)
+	var factor: float = 1.0
+	if gi.is_inside_tree():
+		var gfx = gi.get_tree().root.get_node_or_null("GraphicsConfigManager")
+		if is_instance_valid(gfx) and gfx.has_method("obtener_factor_distancia"):
+			factor = float(gfx.obtener_factor_distancia())
+	gi.visibility_range_end = rango_base * factor
+	gi.visibility_range_end_margin = margen
+	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 static func _optimizar_malla_decorativa(mesh_inst: MeshInstance3D) -> void:
 	var nombre_low = mesh_inst.name.to_lower()
@@ -121,43 +146,33 @@ static func _optimizar_malla_decorativa(mesh_inst: MeshInstance3D) -> void:
 	
 	# Árboles y copas (ampliar margen para evitar que las hojas se corten en los bordes del encuadre por viento/AABB)
 	if nombre_low.contains("canopy") or nombre_low.contains("trunk") or padre_nombre_low.contains("arbol") or nombre_low.contains("arbol"):
-		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 4.0)
+		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 5.5)
 		if mesh_inst.visibility_range_end == 0.0:
-			mesh_inst.visibility_range_end = RANGO_VISIBILIDAD_ARBOLES
-			mesh_inst.visibility_range_end_margin = 5.0
-			mesh_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_asignar_rango_visibilidad(mesh_inst, RANGO_VISIBILIDAD_ARBOLES, 5.0)
 			
 	# Cristales
 	elif nombre_low.contains("cristal") or padre_nombre_low.contains("cristal") or nombre_low.contains("glowcrystal") or nombre_low.contains("monolith"):
 		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 1.5)
 		if mesh_inst.visibility_range_end == 0.0:
-			mesh_inst.visibility_range_end = RANGO_VISIBILIDAD_CRISTALES
-			mesh_inst.visibility_range_end_margin = 4.0
-			mesh_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_asignar_rango_visibilidad(mesh_inst, RANGO_VISIBILIDAD_CRISTALES, 4.0)
 
 	# Faroles
 	elif nombre_low.contains("farol") or padre_nombre_low.contains("farol"):
 		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 1.5)
 		if mesh_inst.visibility_range_end == 0.0:
-			mesh_inst.visibility_range_end = RANGO_VISIBILIDAD_FAROLES
-			mesh_inst.visibility_range_end_margin = 4.0
-			mesh_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_asignar_rango_visibilidad(mesh_inst, RANGO_VISIBILIDAD_FAROLES, 4.0)
 			
 	# Monedas
 	elif nombre_low.contains("coin") or nombre_low.contains("moneda") or padre_nombre_low.contains("moneda"):
 		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 1.0)
 		if mesh_inst.visibility_range_end == 0.0:
-			mesh_inst.visibility_range_end = RANGO_VISIBILIDAD_MONEDAS
-			mesh_inst.visibility_range_end_margin = 4.0
-			mesh_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_asignar_rango_visibilidad(mesh_inst, RANGO_VISIBILIDAD_MONEDAS, 4.0)
 
 	# Nubes
 	elif nombre_low.contains("nube") or padre_nombre_low.contains("nube") or nombre_low.contains("puff"):
 		mesh_inst.extra_cull_margin = maxf(mesh_inst.extra_cull_margin, 6.0)
 		if mesh_inst.visibility_range_end == 0.0:
-			mesh_inst.visibility_range_end = 130.0
-			mesh_inst.visibility_range_end_margin = 5.0
-			mesh_inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_asignar_rango_visibilidad(mesh_inst, 130.0, 5.0)
 
 ## Optimiza cuerpos estáticos grandes añadiéndoles oclusores si carecen de uno
 static func _optimizar_static_body(body: StaticBody3D) -> void:

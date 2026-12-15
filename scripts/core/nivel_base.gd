@@ -33,11 +33,17 @@ const MAT_PASTO_ESPIRITUAL = preload("res://shaders/entorno/vegetacion/pasto_esp
 const MAT_PASTO_FISICO = preload("res://shaders/entorno/vegetacion/pasto_fisico_mat.tres")
 
 signal intro_capitulo_finalizada
+signal checkpoint_activado(checkpoint: Node3D, personaje: CharacterBase)
 
 var intro_en_curso: bool = false
 var _intro_tween: Tween = null
 var _intro_canvas: CanvasLayer = null
 var _puntuacion_inicializada: bool = false
+var checkpoint_activo: Node3D = null
+var _toast_checkpoint_canvas: CanvasLayer = null
+var _toast_checkpoint_contenedor: CenterContainer = null
+var _toast_checkpoint_label: Label = null
+var _toast_checkpoint_tween: Tween = null
 
 func _ready() -> void:
 	# 1. Optimizar renderizado, planos de corte y oclusión
@@ -395,3 +401,88 @@ func _obtener_titulo_intro() -> String:
 	if not titulo_capitulo_personalizado.strip_edges().is_empty():
 		return titulo_capitulo_personalizado.strip_edges()
 	return CatalogoNiveles.obtener_titulo_capitulo(capitulo)
+
+func registrar_checkpoint_activado(
+	checkpoint: Node3D,
+	personaje: CharacterBase,
+	mostrar_toast: bool = true,
+	texto: String = ""
+) -> void:
+	checkpoint_activo = checkpoint
+	checkpoint_activado.emit(checkpoint, personaje)
+	if mostrar_toast:
+		var mensaje := texto.strip_edges()
+		if mensaje.is_empty():
+			mensaje = "✦ Punto de control alcanzado"
+		mostrar_notificacion_checkpoint(mensaje)
+
+func obtener_checkpoints() -> Array[Node]:
+	var resultado: Array[Node] = []
+	if not is_inside_tree() or not get_tree():
+		return resultado
+	for nodo in get_tree().get_nodes_in_group("checkpoints"):
+		if is_instance_valid(nodo):
+			resultado.append(nodo)
+	return resultado
+
+func reiniciar_checkpoints() -> void:
+	checkpoint_activo = null
+	for cp in obtener_checkpoints():
+		if cp.has_method("reiniciar"):
+			cp.reiniciar()
+	if is_inside_tree() and get_tree():
+		for pj in get_tree().get_nodes_in_group("jugadores"):
+			if is_instance_valid(pj) and pj.has_method("limpiar_punto_control"):
+				pj.limpiar_punto_control()
+
+func mostrar_notificacion_checkpoint(texto: String = "✦ Punto de control alcanzado") -> void:
+	if not is_inside_tree():
+		return
+	if not is_instance_valid(_toast_checkpoint_canvas):
+		_crear_ui_toast_checkpoint()
+	if not is_instance_valid(_toast_checkpoint_label) or not is_instance_valid(_toast_checkpoint_contenedor):
+		return
+
+	if is_instance_valid(_toast_checkpoint_tween) and _toast_checkpoint_tween.is_running():
+		_toast_checkpoint_tween.kill()
+
+	_toast_checkpoint_label.text = texto
+	_toast_checkpoint_label.modulate.a = 0.0
+	_toast_checkpoint_label.visible = true
+	_toast_checkpoint_contenedor.offset_top = 18.0
+
+	_toast_checkpoint_tween = create_tween()
+	_toast_checkpoint_tween.set_parallel(true)
+	_toast_checkpoint_tween.tween_property(_toast_checkpoint_label, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_toast_checkpoint_tween.tween_property(_toast_checkpoint_contenedor, "offset_top", 36.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_toast_checkpoint_tween.chain().tween_interval(1.6)
+	_toast_checkpoint_tween.chain().tween_property(_toast_checkpoint_label, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_toast_checkpoint_tween.chain().tween_callback(func():
+		if is_instance_valid(_toast_checkpoint_label):
+			_toast_checkpoint_label.visible = false
+	)
+
+func _crear_ui_toast_checkpoint() -> void:
+	_toast_checkpoint_canvas = CanvasLayer.new()
+	_toast_checkpoint_canvas.name = "CanvasCheckpointToast"
+	_toast_checkpoint_canvas.layer = 95
+	add_child(_toast_checkpoint_canvas)
+
+	_toast_checkpoint_contenedor = CenterContainer.new()
+	_toast_checkpoint_contenedor.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_toast_checkpoint_contenedor.offset_top = 36.0
+	_toast_checkpoint_contenedor.offset_bottom = 110.0
+	_toast_checkpoint_contenedor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_checkpoint_canvas.add_child(_toast_checkpoint_contenedor)
+
+	_toast_checkpoint_label = Label.new()
+	_toast_checkpoint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_checkpoint_label.visible = false
+	_toast_checkpoint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_checkpoint_label.add_theme_font_size_override("font_size", 24)
+	_toast_checkpoint_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_toast_checkpoint_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	_toast_checkpoint_label.add_theme_constant_override("shadow_offset_x", 2)
+	_toast_checkpoint_label.add_theme_constant_override("shadow_offset_y", 2)
+	_toast_checkpoint_label.add_theme_constant_override("shadow_size", 8)
+	_toast_checkpoint_contenedor.add_child(_toast_checkpoint_label)
