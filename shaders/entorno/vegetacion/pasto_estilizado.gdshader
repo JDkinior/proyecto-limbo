@@ -135,7 +135,7 @@ void vertex() {
 			float reach_up = h_vert * escala_inst * (sin( max(theta, 0.05) ) / max(theta, 0.05));
 			float reach_out = h_vert * escala_inst * ((1.0 - cos(theta)) / max(theta, 0.05)) * (1.0 + empuje_borde_exterior * 1.4);
 			// Caída adicional suave solo en el tramo final de la punta cuando asoma por el precipicio
-			float caida_punta = pow(max(factor_altura, 0.0001), 2.0) * h_vert * escala_inst * (0.42 * clamp(caida_borde_vertical / 0.34, 0.2, 2.0)) * smoothstep(0.35, 1.0, peso_borde);
+			float caida_punta = (factor_altura * factor_altura) * h_vert * escala_inst * (0.42 * clamp(caida_borde_vertical / 0.34, 0.2, 2.0)) * smoothstep(0.35, 1.0, peso_borde);
 
 			pos_mundo = pos_base_mundo
 				+ up_inst * (reach_up - caida_punta)

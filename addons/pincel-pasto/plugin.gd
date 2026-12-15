@@ -1662,6 +1662,18 @@ func _crear_popup_plataformas() -> void:
 	btn_rec_todas.pressed.connect(_accion_reconstruir_todas)
 	hbox_top.add_child(btn_rec_todas)
 
+	var btn_limpiar_huerf = Button.new()
+	btn_limpiar_huerf.text = "🧹 Limpiar huérfanas"
+	btn_limpiar_huerf.tooltip_text = "Elimina briznas de plataformas que ya no existen en la escena"
+	btn_limpiar_huerf.pressed.connect(_accion_limpiar_huerfanas)
+	hbox_top.add_child(btn_limpiar_huerf)
+
+	var btn_despejar_cam = Button.new()
+	btn_despejar_cam.text = "🛤️ Despejar caminos"
+	btn_despejar_cam.tooltip_text = "Elimina el pasto que cubre los caminos pintados en las islas de la escena"
+	btn_despejar_cam.pressed.connect(_accion_limpiar_pasto_caminos)
+	hbox_top.add_child(btn_despejar_cam)
+
 	var btn_ref = Button.new()
 	btn_ref.text = "↻"
 	btn_ref.tooltip_text = "Actualizar lista"
@@ -1722,6 +1734,30 @@ func _refrescar_lista_plataformas() -> void:
 	var filtro: String = _input_filtro_plat.text.strip_edges().to_lower() if is_instance_valid(_input_filtro_plat) else ""
 	var plats: Array = _nodo_pasto.obtener_plataformas_disponibles()
 	var stats: Dictionary = _nodo_pasto.obtener_estadisticas_plataformas() if _nodo_pasto.has_method("obtener_estadisticas_plataformas") else {}
+
+	var rutas_validas: Dictionary = {}
+	for plat_v in plats:
+		if is_instance_valid(plat_v):
+			rutas_validas[_nodo_pasto.obtener_ruta_plataforma(plat_v)] = true
+
+	for ruta_stat in stats.keys():
+		var cnt_h: int = int(stats[ruta_stat])
+		if cnt_h > 0 and not rutas_validas.has(ruta_stat):
+			if not filtro.is_empty() and not str(ruta_stat).to_lower().contains(filtro):
+				continue
+			var fila_h = HBoxContainer.new()
+			fila_h.add_theme_constant_override("separation", 4)
+			var lbl_h = Label.new()
+			lbl_h.text = "⚠️ Huérfana: %s (%d)" % [str(ruta_stat), cnt_h]
+			lbl_h.add_theme_color_override("font_color", Color(1.0, 0.72, 0.28))
+			lbl_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fila_h.add_child(lbl_h)
+			var btn_del_h = Button.new()
+			btn_del_h.text = "🗑️"
+			btn_del_h.tooltip_text = "Eliminar pasto huérfano de " + str(ruta_stat)
+			btn_del_h.pressed.connect(_accion_limpiar_huerfanas)
+			fila_h.add_child(btn_del_h)
+			_vbox_lista_plataformas.add_child(fila_h)
 
 	for plat in plats:
 		if not is_instance_valid(plat):
@@ -1851,6 +1887,20 @@ func _accion_reconstruir_todas() -> void:
 	}
 	_ejecutar_accion_plataforma_con_undo("Reconstruir Todas las Plataformas", func():
 		_nodo_pasto.reconstruir_todas_las_plataformas(overrides)
+	)
+
+func _accion_limpiar_huerfanas() -> void:
+	if not is_instance_valid(_nodo_pasto) or not _nodo_pasto.has_method("limpiar_plataformas_huerfanas"):
+		return
+	_ejecutar_accion_plataforma_con_undo("Limpiar Pasto Huérfano", func():
+		_nodo_pasto.limpiar_plataformas_huerfanas()
+	)
+
+func _accion_limpiar_pasto_caminos() -> void:
+	if not is_instance_valid(_nodo_pasto) or not _nodo_pasto.has_method("limpiar_pasto_en_caminos"):
+		return
+	_ejecutar_accion_plataforma_con_undo("Despejar Pasto en Caminos", func():
+		_nodo_pasto.limpiar_pasto_en_caminos()
 	)
 
 # ==============================================================================

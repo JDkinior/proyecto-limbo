@@ -1,18 +1,14 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://db45ounoaoutg"]
 
-[ext_resource type="Shader" uid="uid://b3kopkfreul6t" path="res://shaders/entorno/arboles/follaje_viento.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" uid="uid://k1rgob1qiojb" path="res://assets/texturas/entorno/follaje_arbol_base.png" id="2_tex"]
+[ext_resource type="Shader" uid="uid://2k1j7l7evwsv" path="res://shaders/entorno/arboles/follaje_viento_opaco.gdshader" id="1_shader"]
 
 [resource]
 resource_name = "M_Follaje_Base"
 render_priority = 0
 shader = ExtResource("1_shader")
-shader_parameter/usar_textura = false
-shader_parameter/textura_albedo = ExtResource("2_tex")
 shader_parameter/color_albedo = Color(0.9, 0.7, 0.26, 1)
 shader_parameter/color_sombra = Color(0.74, 0.5, 0.16, 1)
 shader_parameter/brillo_autiluminado = 0.02
-shader_parameter/umbral_alfa = 0.35
 shader_parameter/rugosidad = 0.88
 shader_parameter/especular = 0.15
 shader_parameter/factor_fantasma = 0.0

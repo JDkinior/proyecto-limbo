@@ -10,5 +10,7 @@ domain_warp_frequency = 0.012
 domain_warp_fractal_octaves = 2
 
 [resource]
+width = 256
+height = 256
 noise = SubResource("FastNoiseLite_terreno")
 seamless = true

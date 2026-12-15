@@ -17,6 +17,7 @@ enum EstadoCaida {
 }
 
 const TEX_POLVO_PUFF = preload("res://assets/texturas/efectos/polvo_puff.png")
+const SHADER_POLVO_PARTICULA: Shader = preload("res://shaders/efectos/polvo_particula.gdshader")
 
 @export_group("Caída por Proximidad")
 @export var caida_habilitada: bool = true
@@ -64,19 +65,14 @@ func _ready() -> void:
 
 static func _obtener_malla_polvo() -> QuadMesh:
 	if _malla_polvo_compartida == null:
-		var mat := StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.vertex_color_use_as_albedo = true
-		mat.albedo_color = Color(0.96, 0.9, 0.76, 0.72)
-		mat.albedo_texture = TEX_POLVO_PUFF
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.billboard_keep_scale = true
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADER_POLVO_PARTICULA
+		mat.set_shader_parameter("textura_polvo", TEX_POLVO_PUFF)
+		mat.set_shader_parameter("color_albedo", Color(0.96, 0.9, 0.76, 0.72))
 
 		var malla := QuadMesh.new()
 		malla.material = mat
-		malla.size = Vector2(0.55, 0.55)
+		malla.size = Vector2(0.32, 0.32)
 		_malla_polvo_compartida = malla
 	return _malla_polvo_compartida
 
@@ -145,6 +141,7 @@ func _crear_particulas_caida() -> void:
 	_particulas_polvo_base.explosiveness = 0.65
 	_particulas_polvo_base.randomness = 0.45
 	_particulas_polvo_base.emitting = false
+	_particulas_polvo_base.visible = false
 	_particulas_polvo_base.local_coords = false
 	_particulas_polvo_base.extra_cull_margin = 3.0
 	_particulas_polvo_base.ignore_occlusion_culling = true
@@ -163,6 +160,10 @@ func _crear_particulas_caida() -> void:
 	_particulas_polvo_base.scale_amount_max = 1.4
 	_particulas_polvo_base.scale_amount_curve = curva_polvo
 	_particulas_polvo_base.color_ramp = rampa_polvo
+	_particulas_polvo_base.finished.connect(func():
+		if is_instance_valid(_particulas_polvo_base) and not _particulas_polvo_base.emitting:
+			_particulas_polvo_base.visible = false
+	)
 	add_child(_particulas_polvo_base)
 
 	# 2. Hojas cayendo continuamente mientras la copa barre el aire
@@ -173,6 +174,7 @@ func _crear_particulas_caida() -> void:
 	_particulas_hojas_caida.lifetime = 2.6
 	_particulas_hojas_caida.one_shot = false
 	_particulas_hojas_caida.emitting = false
+	_particulas_hojas_caida.visible = false
 	_particulas_hojas_caida.randomness = 0.5
 	_particulas_hojas_caida.local_coords = false
 	_particulas_hojas_caida.extra_cull_margin = 4.0
@@ -194,6 +196,10 @@ func _crear_particulas_caida() -> void:
 	_particulas_hojas_caida.scale_amount_max = 1.0
 	if rampa_hoja != null:
 		_particulas_hojas_caida.color_ramp = rampa_hoja
+	_particulas_hojas_caida.finished.connect(func():
+		if is_instance_valid(_particulas_hojas_caida) and not _particulas_hojas_caida.emitting:
+			_particulas_hojas_caida.visible = false
+	)
 	add_child(_particulas_hojas_caida)
 
 	# 3. Contenedor en espacio mundial para polvo y hojas del impacto contra el suelo
@@ -217,6 +223,7 @@ func _crear_particulas_caida() -> void:
 	_particulas_polvo_impacto.explosiveness = 0.88
 	_particulas_polvo_impacto.randomness = 0.5
 	_particulas_polvo_impacto.emitting = false
+	_particulas_polvo_impacto.visible = false
 	_particulas_polvo_impacto.local_coords = false
 	_particulas_polvo_impacto.extra_cull_margin = 4.0
 	_particulas_polvo_impacto.ignore_occlusion_culling = true
@@ -235,6 +242,10 @@ func _crear_particulas_caida() -> void:
 	_particulas_polvo_impacto.scale_amount_max = 2.1
 	_particulas_polvo_impacto.scale_amount_curve = curva_polvo
 	_particulas_polvo_impacto.color_ramp = rampa_polvo
+	_particulas_polvo_impacto.finished.connect(func():
+		if is_instance_valid(_particulas_polvo_impacto) and not _particulas_polvo_impacto.emitting:
+			_particulas_polvo_impacto.visible = false
+	)
 	_contenedor_impacto.add_child(_particulas_polvo_impacto)
 
 	_particulas_hojas_impacto = CPUParticles3D.new()
@@ -246,6 +257,7 @@ func _crear_particulas_caida() -> void:
 	_particulas_hojas_impacto.explosiveness = 0.82
 	_particulas_hojas_impacto.randomness = 0.55
 	_particulas_hojas_impacto.emitting = false
+	_particulas_hojas_impacto.visible = false
 	_particulas_hojas_impacto.local_coords = false
 	_particulas_hojas_impacto.extra_cull_margin = 5.0
 	_particulas_hojas_impacto.ignore_occlusion_culling = true
@@ -266,6 +278,10 @@ func _crear_particulas_caida() -> void:
 	_particulas_hojas_impacto.scale_amount_max = 1.15
 	if rampa_hoja != null:
 		_particulas_hojas_impacto.color_ramp = rampa_hoja
+	_particulas_hojas_impacto.finished.connect(func():
+		if is_instance_valid(_particulas_hojas_impacto) and not _particulas_hojas_impacto.emitting:
+			_particulas_hojas_impacto.visible = false
+	)
 	_contenedor_impacto.add_child(_particulas_hojas_impacto)
 
 func _obtener_vivo() -> Node3D:
@@ -375,9 +391,11 @@ func _ejecutar_caida() -> void:
 
 	if is_instance_valid(_particulas_polvo_base):
 		_particulas_polvo_base.position = Vector3(0.0, _altura_pivote_suelo + 0.25, 0.0)
+		_particulas_polvo_base.visible = true
 		_particulas_polvo_base.restart()
 		_particulas_polvo_base.emitting = true
 	if is_instance_valid(_particulas_hojas_caida):
+		_particulas_hojas_caida.visible = true
 		_particulas_hojas_caida.emitting = true
 
 	caida_iniciada.emit()
@@ -431,10 +449,12 @@ func _alcanzar_impacto() -> void:
 	var delta_suelo := _y_suelo_camino - _y_suelo_base
 	if is_instance_valid(_particulas_polvo_impacto):
 		_particulas_polvo_impacto.position.y = delta_suelo + 0.25
+		_particulas_polvo_impacto.visible = true
 		_particulas_polvo_impacto.restart()
 		_particulas_polvo_impacto.emitting = true
 	if is_instance_valid(_particulas_hojas_impacto):
 		_particulas_hojas_impacto.position.y = delta_suelo + 0.9
+		_particulas_hojas_impacto.visible = true
 		_particulas_hojas_impacto.restart()
 		_particulas_hojas_impacto.emitting = true
 
@@ -476,16 +496,24 @@ func reiniciar_arbol() -> void:
 	global_position = _pos_inicial
 	if is_instance_valid(_particulas_polvo_base):
 		_particulas_polvo_base.emitting = false
+		_particulas_polvo_base.visible = false
 	if is_instance_valid(_particulas_hojas_caida):
 		_particulas_hojas_caida.emitting = false
+		_particulas_hojas_caida.visible = false
 	if is_instance_valid(_particulas_polvo_impacto):
 		_particulas_polvo_impacto.emitting = false
+		_particulas_polvo_impacto.visible = false
 	if is_instance_valid(_particulas_hojas_impacto):
 		_particulas_hojas_impacto.emitting = false
+		_particulas_hojas_impacto.visible = false
 	if is_instance_valid(_hojas_cayendo):
+		_hojas_cayendo.visible = true
 		_hojas_cayendo.emitting = true
 	if is_instance_valid(_mesh_arbol):
 		_mesh_arbol.set_instance_shader_parameter("sacudida_fuerza", 0.0)
+
+func _puede_emitir_hojas_ambiente() -> bool:
+	return _estado_caida == EstadoCaida.DE_PIE
 
 func obtener_estado_caida() -> int:
 	return _estado_caida

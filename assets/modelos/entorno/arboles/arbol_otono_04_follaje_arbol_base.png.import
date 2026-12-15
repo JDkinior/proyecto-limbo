@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uaxs0ht20aq3"
-path="res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.ctex"
+path.s3tc="res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.s3tc.ctex"
+path.etc2="res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5f2352e562e52ad13fb1cd37e33317cf"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/modelos/entorno/arboles/arbol_otono_04_follaje_arbol_base.png"
-dest_files=["res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.ctex"]
+dest_files=["res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.s3tc.ctex", "res://.godot/imported/arbol_otono_04_follaje_arbol_base.png-15b12da6dbc480fc285638c02ad6fa20.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

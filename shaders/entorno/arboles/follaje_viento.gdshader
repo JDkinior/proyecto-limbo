@@ -86,11 +86,12 @@ void vertex() {
 	// Prioridad 2: Si el modelo es nuevo o re-exportado desde Blender (COLOR.r >= 0.98), se calcula proceduralmente.
 	float factor_anclaje = COLOR.r;
 	if (COLOR.r > 0.98) {
-		float dist_rama = 999.0;
+		float dist_sq = 999999.0;
 		for (int i = 0; i < 14; i++) {
-			dist_rama = min(dist_rama, distance(VERTEX, RAMAS[i]));
+			vec3 d = VERTEX - RAMAS[i];
+			dist_sq = min(dist_sq, dot(d, d));
 		}
-		factor_anclaje = smoothstep(0.20, 0.95, dist_rama);
+		factor_anclaje = smoothstep(0.20, 0.95, sqrt(dist_sq));
 		factor_anclaje = factor_anclaje * factor_anclaje;
 	}
 	float peso_viento = factor_copa * factor_anclaje;

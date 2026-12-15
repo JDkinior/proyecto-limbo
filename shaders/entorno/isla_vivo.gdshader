@@ -70,6 +70,8 @@ varying float v_y_local;
 varying vec3 v_pos_local;
 varying vec3 v_pos_mundo;
 varying vec4 v_mascara_camino;
+varying vec3 v_world_normal;
+varying vec3 v_up_vista;
 
 void vertex() {
 	v_pos_local = VERTEX;
@@ -128,16 +130,14 @@ void vertex() {
 		NORMAL = r_len_sq > 0.0001 ? r_norm * inversesqrt(r_len_sq) : vec3(0.0, 1.0, 0.0);
 		VERTEX = centro_roca + r_pos + desplazamiento;
 	}
+	v_world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	v_up_vista = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 
 void fragment() {
-	// Normal en espacio de mundo para detectar planos horizontales y terrazas superiores
-	// Protegida contra longitud cero para evitar NaN (pixeles negros en la GPU)
-	float n_len_sq = dot(NORMAL, NORMAL);
-	vec3 safe_norm = n_len_sq > 0.0001 ? NORMAL * inversesqrt(n_len_sq) : vec3(0.0, 1.0, 0.0);
-	vec3 wn_unnorm = (INV_VIEW_MATRIX * vec4(safe_norm, 0.0)).xyz;
-	float wn_len_sq = dot(wn_unnorm, wn_unnorm);
-	vec3 world_normal = wn_len_sq > 0.0001 ? wn_unnorm * inversesqrt(wn_len_sq) : vec3(0.0, 1.0, 0.0);
+	// Normal en espacio de mundo precalculada en vértice para ahorrar multiplicaciones 4x4 por fragmento
+	float wn_len_sq = dot(v_world_normal, v_world_normal);
+	vec3 world_normal = wn_len_sq > 0.0001 ? v_world_normal * inversesqrt(wn_len_sq) : vec3(0.0, 1.0, 0.0);
 
 	// Luminosidad lineal del color por vértice para modular tonos suaves de roca y pasto
 	float lum = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
@@ -382,16 +382,13 @@ void fragment() {
 		}
 
 		if (factor_borde_colgante > 0.001) {
-			// Alinear la normal del borde colgante hacia arriba (0, 1, 0) igual que pasto_estilizado.gdshader
-			// para que reciba exactamente la misma luz solar que la superficie y las briznas 3D, sin costura oscura en el filo
-			vec3 norm_up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-			vec3 norm_up_vista = length(norm_up_raw) > 0.0001 ? normalize(norm_up_raw) : vec3(0.0, 1.0, 0.0);
+			float up_len_sq = dot(v_up_vista, v_up_vista);
+			vec3 norm_up_vista = up_len_sq > 0.0001 ? v_up_vista * inversesqrt(up_len_sq) : vec3(0.0, 1.0, 0.0);
 			vec3 norm_mix_2 = mix(NORMAL, norm_up_vista, 0.95 * factor_borde_colgante);
 			NORMAL = length(norm_mix_2) > 0.0001 ? normalize(norm_mix_2) : norm_up_vista;
 		} else if (factor_pasto > 0.001) {
-			// Alinear también suavemente la normal del pasto de la superficie hacia arriba para fundirse con el borde y las briznas 3D
-			vec3 norm_up_raw = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-			vec3 norm_up_vista = length(norm_up_raw) > 0.0001 ? normalize(norm_up_raw) : vec3(0.0, 1.0, 0.0);
+			float up_len_sq = dot(v_up_vista, v_up_vista);
+			vec3 norm_up_vista = up_len_sq > 0.0001 ? v_up_vista * inversesqrt(up_len_sq) : vec3(0.0, 1.0, 0.0);
 			vec3 norm_mix_3 = mix(NORMAL, norm_up_vista, 0.65 * factor_pasto);
 			NORMAL = length(norm_mix_3) > 0.0001 ? normalize(norm_mix_3) : norm_up_vista;
 		}

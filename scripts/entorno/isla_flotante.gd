@@ -597,6 +597,9 @@ var radio_maximo_vuelo: float:
 ## Intensidad o opacidad de pintura por pasada (0.1 a 1.0).
 @export_range(0.1, 1.0, 0.05) var fuerza_pincel_camino: float = 0.65
 
+## Si está activo, pintar caminos (tierra o roca) borra automáticamente el pasto 3D en la zona pintada.
+@export var despejar_pasto_al_pintar_camino: bool = true
+
 ## Trazos de pintura de caminos guardados en la escena.
 @export var trazos_pintura_caminos: Array[Dictionary] = []
 
@@ -929,6 +932,7 @@ func _ready() -> void:
 	_global_transform_anterior = global_transform
 
 	if not Engine.is_editor_hint():
+		set_notify_transform(false)
 		var red_mgr = get_node_or_null("/root/RedManager")
 		if is_instance_valid(red_mgr):
 			if red_mgr.has_signal("reino_cambiado") and not red_mgr.reino_cambiado.is_connected(_on_reino_cambiado):
@@ -936,7 +940,6 @@ func _ready() -> void:
 			if red_mgr.has_signal("personaje_solo_cambiado") and not red_mgr.personaje_solo_cambiado.is_connected(_on_personaje_cambiado):
 				red_mgr.personaje_solo_cambiado.connect(_on_personaje_cambiado)
 		_actualizar_materiales()
-		_actualizar_materiales.call_deferred()
 
 		match tipo_comportamiento:
 			TipoComportamiento.COLAPSO:
@@ -945,6 +948,7 @@ func _ready() -> void:
 				collision_mask = 1
 			TipoComportamiento.ESPIRITUAL:
 				_inicializar_modo_espiritual()
+				set_physics_process(false)
 			TipoComportamiento.POSEIBLE:
 				_asegurar_nodos_posesion()
 				collision_layer = (1 << 0) | (1 << 1) | (1 << 2)
@@ -955,6 +959,7 @@ func _ready() -> void:
 					collision_layer = (1 << 0) | (1 << 1) | (1 << 2)
 				else:
 					collision_layer = 1
+					set_physics_process(false)
 				collision_mask = 0
 	else:
 		_actualizar_materiales()
@@ -3936,6 +3941,11 @@ func aplicar_trazo_camino(pos_mundo: Vector3, radio: float, fuerza: float, borra
 		if not _paint_recalculo_completo:
 			_paint_trazos_pendientes.append(nuevo_trazo)
 		_solicitar_actualizacion_pintura_caminos(false)
+	if despejar_pasto_al_pintar_camino and not borrar and tipo != 3 and is_inside_tree():
+		var radio_cam: float = maxf(radio, 0.2)
+		for gen in obtener_generadores_pasto_escena():
+			if is_instance_valid(gen) and gen.has_method("despejar_pasto_en_trazo_camino"):
+				gen.despejar_pasto_en_trazo_camino(self, pos_mundo, radio_cam)
 
 
 func limpiar_caminos() -> void:
@@ -4281,34 +4291,43 @@ func tiene_punto_en_superficie(pos_xz: Vector2) -> bool:
 	return pos_xz.length() <= r_max
 
 
+## Recolecta todos los nodos GeneradorPasto válidos de la escena actual.
+func obtener_generadores_pasto_escena() -> Array[Node]:
+	var visitados: Dictionary = {}
+	var lista: Array[Node] = []
+
+	if is_inside_tree() and get_tree() != null:
+		for n in get_tree().get_nodes_in_group("generador_pasto"):
+			if is_instance_valid(n) and not visitados.has(n):
+				visitados[n] = true
+				lista.append(n)
+
+	for c in get_children():
+		if is_instance_valid(c) and not visitados.has(c) and c.has_method("despejar_pasto_en_trazo_camino"):
+			visitados[c] = true
+			lista.append(c)
+
+	if get_parent() != null:
+		for s in get_parent().get_children():
+			if is_instance_valid(s) and not visitados.has(s) and s.has_method("despejar_pasto_en_trazo_camino"):
+				visitados[s] = true
+				lista.append(s)
+
+	if is_instance_valid(owner):
+		for o in owner.find_children("*", "MultiMeshInstance3D", true, false):
+			if is_instance_valid(o) and not visitados.has(o) and o.has_method("despejar_pasto_en_trazo_camino"):
+				visitados[o] = true
+				lista.append(o)
+
+	return lista
+
+
 ## Notifica y adapta automáticamente todos los nodos GeneradorPasto en la escena para que su briznas sigan el relieve
 func _notificar_generadores_pasto(centro: Vector2 = Vector2.INF, radio: float = -1.0) -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
 
-	var visitados: Dictionary = {}
-	var lista: Array[Node] = []
-
-	# 1. Nodos registrados en el grupo oficial
-	for n in get_tree().get_nodes_in_group("generador_pasto"):
-		if is_instance_valid(n) and not visitados.has(n):
-			visitados[n] = true
-			lista.append(n)
-
-	# 2. Hijos de esta isla
-	for c in get_children():
-		if is_instance_valid(c) and not visitados.has(c) and c.has_method("adaptar_a_superficie_isla"):
-			visitados[c] = true
-			lista.append(c)
-
-	# 3. Hermanos en el mismo nivel de jerarquía
-	if get_parent() != null:
-		for s in get_parent().get_children():
-			if is_instance_valid(s) and not visitados.has(s) and s.has_method("adaptar_a_superficie_isla"):
-				visitados[s] = true
-				lista.append(s)
-
-	for gen in lista:
+	for gen in obtener_generadores_pasto_escena():
 		if is_instance_valid(gen) and gen.has_method("adaptar_a_superficie_isla"):
 			gen.adaptar_a_superficie_isla(self, centro, radio)
 

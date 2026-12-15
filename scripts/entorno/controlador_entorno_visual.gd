@@ -53,9 +53,15 @@ func _ready() -> void:
 			es_espiritual = red_mgr.es_reino_espiritual_activo()
 		previsualizar_reino_espiritual = false
 		_restaurar_reino_vivo()
-		_conmutar_pasto(es_espiritual)
-		_conmutar_islas(false)
-		_conmutar_arboles(es_espiritual)
+		for mat_a in [MAT_ARBOL_TRONCO, MAT_FOLLAJE_BASE, MAT_FOLLAJE_HOJAS, MAT_HOJAS_PARTICULA]:
+			if is_instance_valid(mat_a) and mat_a is ShaderMaterial:
+				(mat_a as ShaderMaterial).set_shader_parameter("factor_fantasma", 1.0 if es_espiritual else 0.0)
+		if es_espiritual and get_tree():
+			for mm in get_tree().get_nodes_in_group("generador_pasto"):
+				if mm is GeneradorPasto:
+					var gen := mm as GeneradorPasto
+					if gen.material_espiritual != null:
+						gen.material_override = gen.material_espiritual
 
 func _notification(what: int) -> void:
 	if not Engine.is_editor_hint():

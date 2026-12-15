@@ -35,6 +35,8 @@ var _btn_limpiar: Button = null
 var _chk_monticulos: CheckBox = null
 var _chk_mesetas: CheckBox = null
 var _opt_estilo_meseta: OptionButton = null
+var _chk_despejar_pasto_camino: CheckBox = null
+var _snapshots_pasto_camino_antes: Array[Dictionary] = []
 
 # Cursor visual 3D
 var _gizmo_cursor: Node3D = null
@@ -316,6 +318,16 @@ func _iniciar_trazo() -> void:
 	if _isla.activar_pincel_camino:
 		_isla._esculpiendo_activo = false
 		_caminos_antes_del_trazo = _isla.trazos_pintura_caminos.duplicate(true)
+		_snapshots_pasto_camino_antes.clear()
+		if ("despejar_pasto_al_pintar_camino" in _isla) and _isla.despejar_pasto_al_pintar_camino and _isla.has_method("obtener_generadores_pasto_escena"):
+			for gen in _isla.obtener_generadores_pasto_escena():
+				if is_instance_valid(gen) and gen.has_method("guardar_snapshot_actual") and gen.has_method("obtener_datos_pintados"):
+					_snapshots_pasto_camino_antes.append({
+						"gen": gen,
+						"id": gen.guardar_snapshot_actual(),
+						"count": gen.obtener_datos_pintados().size(),
+						"archivo": gen.archivo_datos_pasto if "archivo_datos_pasto" in gen else ""
+					})
 	else:
 		_isla._esculpiendo_activo = true
 		_deformaciones_antes_del_trazo = _isla.deformaciones_escultura.duplicate(true)
@@ -347,7 +359,18 @@ func _finalizar_trazo() -> void:
 				ur.add_undo_property(_isla, "trazos_pintura_caminos", antes_c)
 				ur.add_do_method(_isla, "refrescar_pintura_caminos")
 				ur.add_undo_method(_isla, "refrescar_pintura_caminos")
+				for snap in _snapshots_pasto_camino_antes:
+					var gen = snap.get("gen", null)
+					if is_instance_valid(gen) and gen.has_method("obtener_datos_pintados") and gen.has_method("guardar_snapshot_actual") and gen.has_method("restaurar_snapshot_undo"):
+						if gen.obtener_datos_pintados().size() != int(snap.get("count", 0)):
+							if ("bajar_altura_cerca_camino" in gen) and gen.bajar_altura_cerca_camino and gen.has_method("aplicar_degradado_altura_caminos"):
+								gen.aplicar_degradado_altura_caminos()
+							var id_do: int = gen.guardar_snapshot_actual()
+							var archivo_p: String = str(snap.get("archivo", ""))
+							ur.add_do_method(gen, "restaurar_snapshot_undo", id_do, archivo_p)
+							ur.add_undo_method(gen, "restaurar_snapshot_undo", int(snap.get("id", -1)), archivo_p)
 				ur.commit_action(false)
+		_snapshots_pasto_camino_antes.clear()
 		return
 
 	# Finalizar arrastre: reconstruye colisión sólida y sincroniza pasto completo de forma definitiva
@@ -596,6 +619,13 @@ func _crear_popup_ajustes() -> void:
 	hbox_acciones.add_child(_btn_limpiar)
 	vbox.add_child(hbox_acciones)
 
+	_chk_despejar_pasto_camino = CheckBox.new()
+	_chk_despejar_pasto_camino.text = "🌾 Quitar pasto al pintar camino"
+	_chk_despejar_pasto_camino.tooltip_text = "Borra automáticamente el pasto 3D al pintar caminos de tierra o roca"
+	_chk_despejar_pasto_camino.button_pressed = true
+	_chk_despejar_pasto_camino.toggled.connect(_on_despejar_pasto_camino_toggled)
+	vbox.add_child(_chk_despejar_pasto_camino)
+
 	var hbox_caminos = HBoxContainer.new()
 	var btn_limpiar_caminos = Button.new()
 	btn_limpiar_caminos.text = "🧹 Borrar Todos los Caminos"
@@ -702,6 +732,10 @@ func _sincronizar_toolbar_con_isla() -> void:
 		_chk_mesetas.set_pressed_no_signal(_isla.habilitar_mesetas_superficie)
 	if is_instance_valid(_opt_estilo_meseta) and "estilo_mesetas_superficie" in _isla:
 		_opt_estilo_meseta.select(int(_isla.estilo_mesetas_superficie))
+	if is_instance_valid(_chk_despejar_pasto_camino):
+		_chk_despejar_pasto_camino.visible = es_camino
+		if "despejar_pasto_al_pintar_camino" in _isla:
+			_chk_despejar_pasto_camino.set_pressed_no_signal(_isla.despejar_pasto_al_pintar_camino)
 	if is_instance_valid(_btn_limpiar_caminos_toolbar):
 		_btn_limpiar_caminos_toolbar.visible = es_camino
 	_actualizar_texto_boton_ajustes()
@@ -760,6 +794,11 @@ func _on_mesetas_toggled(pressed: bool) -> void:
 func _on_estilo_meseta_selected(idx: int) -> void:
 	if is_instance_valid(_isla) and "estilo_mesetas_superficie" in _isla:
 		_isla.estilo_mesetas_superficie = idx as IslaFlotante.EstiloMeseta
+
+
+func _on_despejar_pasto_camino_toggled(pressed: bool) -> void:
+	if is_instance_valid(_isla) and "despejar_pasto_al_pintar_camino" in _isla:
+		_isla.despejar_pasto_al_pintar_camino = pressed
 
 
 func _on_radio_changed(val: float) -> void:

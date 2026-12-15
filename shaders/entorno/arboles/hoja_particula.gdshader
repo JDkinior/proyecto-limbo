@@ -3,21 +3,40 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 
 group_uniforms Apariencia;
 uniform sampler2D textura_hoja : source_color, filter_linear;
+uniform vec4 color_vivo_claro : source_color = vec4(1.0, 0.93, 0.48, 1.0);
+uniform vec4 color_vivo_medio : source_color = vec4(0.95, 0.74, 0.22, 1.0);
+uniform vec4 color_vivo_oscuro : source_color = vec4(0.76, 0.48, 0.14, 1.0);
 
 group_uniforms ReinoFantasma;
 uniform float factor_fantasma : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 color_albedo_fantasma : source_color = vec4(0.22, 0.82, 1.0, 1.0);
-uniform vec4 color_sombra_fantasma : source_color = vec4(0.05, 0.28, 0.68, 1.0);
+uniform vec4 color_albedo_fantasma : source_color = vec4(0.28, 0.85, 1.0, 1.0);
+uniform vec4 color_medio_fantasma : source_color = vec4(0.08, 0.46, 0.88, 1.0);
+uniform vec4 color_sombra_fantasma : source_color = vec4(0.03, 0.14, 0.46, 1.0);
 uniform float brillo_fantasma : hint_range(0.0, 0.5) = 0.12;
+
+varying float v_invalido;
+varying float v_tono;
+
+vec3 evaluar_paleta_3(vec3 oscuro, vec3 medio, vec3 claro, float t) {
+	float tc = clamp(t, 0.0, 1.0);
+	vec3 bajo = mix(oscuro, medio, clamp(tc * 2.0, 0.0, 1.0));
+	vec3 alto = mix(medio, claro, clamp((tc - 0.5) * 2.0, 0.0, 1.0));
+	return mix(bajo, alto, step(0.5, tc));
+}
 
 void vertex() {
 	float raw_sx = length(MODEL_MATRIX[0].xyz);
-	if (raw_sx < 0.001 || isnan(raw_sx) || isinf(raw_sx)) {
+	bool pos_bad = any(isnan(MODEL_MATRIX[3].xyz)) || any(isinf(MODEL_MATRIX[3].xyz));
+	if (pos_bad || raw_sx < 0.001 || raw_sx > 6.0 || isnan(raw_sx) || isinf(raw_sx)) {
+		v_invalido = 1.0;
+		v_tono = 0.5;
 		VERTEX = vec3(0.0);
 		MODELVIEW_MATRIX = VIEW_MATRIX * MODEL_MATRIX;
 		MODELVIEW_NORMAL_MATRIX = mat3(1.0);
 		NORMAL = vec3(0.0, 0.0, 1.0);
 	} else {
+		v_invalido = 0.0;
+		v_tono = fract(float(INSTANCE_ID) * 0.75487766625 + 0.31);
 		float fase = fract(float(INSTANCE_ID) * 0.61803398875);
 		float ang = fase * 6.2831853 + sin(TIME * 1.5 + fase * 12.56637) * 0.55;
 		float ca = cos(ang);
@@ -43,6 +62,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_invalido > 0.5) {
+		discard;
+	}
 	vec4 tex = texture(textura_hoja, UV);
 	if (any(isnan(tex)) || any(isinf(tex))) {
 		discard;
@@ -55,11 +77,16 @@ void fragment() {
 	}
 
 	float lum = clamp(dot(tex.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
-	vec3 col_fant = mix(color_sombra_fantasma.rgb, color_albedo_fantasma.rgb, smoothstep(0.35, 0.92, lum));
-	vec3 col = mix(tex.rgb, col_fant, factor_fantasma);
+	float sombra_tex = smoothstep(0.55, 0.90, lum);
+	float t_hoja = clamp(v_tono * 0.80 + sombra_tex * 0.20, 0.0, 1.0);
+	float mod_relieve = mix(0.85, 1.06, sombra_tex);
+	vec3 col_vivo = evaluar_paleta_3(color_vivo_oscuro.rgb, color_vivo_medio.rgb, color_vivo_claro.rgb, t_hoja) * mod_relieve;
+	vec3 col_fant = evaluar_paleta_3(color_sombra_fantasma.rgb, color_medio_fantasma.rgb, color_albedo_fantasma.rgb, t_hoja) * mod_relieve;
+	vec3 col = mix(col_vivo, col_fant, factor_fantasma);
+	float brillo_tono = mix(0.35, 1.0, v_tono);
 
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
-	EMISSION = clamp(col_fant * brillo_fantasma * factor_fantasma, vec3(0.0), vec3(0.6));
+	EMISSION = clamp(col_fant * brillo_fantasma * brillo_tono * factor_fantasma, vec3(0.0), vec3(0.6));
 	ALPHA = alpha_final;
 	ALPHA_SCISSOR_THRESHOLD = 0.25;
 }

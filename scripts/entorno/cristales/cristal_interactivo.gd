@@ -22,16 +22,21 @@ class_name CristalInteractivo
 @onready var luz: OmniLight3D = get_node_or_null("OmniLight3D")
 @onready var particulas: CPUParticles3D = get_node_or_null("ParticulasResonancia")
 
+static var _malla_particula_compartida: QuadMesh = null
+static var _rampa_particula_compartida: Gradient = null
+
 var _mesh_node: MeshInstance3D = null
 var _material_instancia: StandardMaterial3D = null
 var _esta_resonando: bool = false
 var _tween_brillo: Tween = null
 var _escala_base_mesh: Vector3 = Vector3.ONE
+var _fantasma_cache: Node = null
+var _aura_ref: Node = null
 
 func _ready() -> void:
 	_buscar_mesh_recursivo(self)
-	_configurar_material()
-	_asegurar_particulas()
+	if is_instance_valid(particulas):
+		particulas.emitting = false
 
 	if is_instance_valid(luz):
 		luz.light_energy = luz_energia_base
@@ -74,23 +79,29 @@ func _asegurar_particulas() -> void:
 		particulas.emitting = false
 		return
 	
-	# Si la escena no tenía el nodo de partículas, lo generamos dinámicamente
+	# Si la escena no tenía el nodo de partículas, lo generamos dinámicamente con recursos compartidos
 	particulas = CPUParticles3D.new()
 	particulas.name = "ParticulasResonancia"
 	add_child(particulas)
 	
-	# Crear malla pequeña de destello tipo gema/diamante
-	var quad = QuadMesh.new()
-	quad.size = Vector2(0.12, 0.12)
+	if _malla_particula_compartida == null:
+		_malla_particula_compartida = QuadMesh.new()
+		_malla_particula_compartida.size = Vector2(0.12, 0.12)
+		var mat_part := StandardMaterial3D.new()
+		mat_part.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat_part.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat_part.albedo_color = Color(0.75, 0.95, 1.0, 0.9)
+		mat_part.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_malla_particula_compartida.material = mat_part
+
+	if _rampa_particula_compartida == null:
+		_rampa_particula_compartida = Gradient.new()
+		_rampa_particula_compartida.set_color(0, Color(0.5, 0.9, 1.0, 0.0))
+		_rampa_particula_compartida.add_point(0.2, Color(0.8, 0.98, 1.0, 0.95))
+		_rampa_particula_compartida.add_point(0.7, Color(0.4, 0.85, 1.0, 0.7))
+		_rampa_particula_compartida.set_color(1, Color(0.2, 0.6, 1.0, 0.0))
 	
-	var mat_part = StandardMaterial3D.new()
-	mat_part.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_part.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat_part.albedo_color = Color(0.75, 0.95, 1.0, 0.9)
-	mat_part.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	quad.material = mat_part
-	
-	particulas.mesh = quad
+	particulas.mesh = _malla_particula_compartida
 	particulas.amount = 18
 	particulas.lifetime = 1.3
 	particulas.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -101,42 +112,47 @@ func _asegurar_particulas() -> void:
 	particulas.radial_accel_max = 0.5
 	particulas.scale_amount_min = 0.4
 	particulas.scale_amount_max = 1.2
-	
-	var grad = Gradient.new()
-	grad.set_color(0, Color(0.5, 0.9, 1.0, 0.0))
-	grad.add_point(0.2, Color(0.8, 0.98, 1.0, 0.95))
-	grad.add_point(0.7, Color(0.4, 0.85, 1.0, 0.7))
-	grad.set_color(1, Color(0.2, 0.6, 1.0, 0.0))
-	particulas.color_ramp = grad
-	
+	particulas.color_ramp = _rampa_particula_compartida
 	particulas.emitting = false
 
+func _obtener_fantasma() -> Node:
+	if not is_instance_valid(_fantasma_cache):
+		if not is_inside_tree():
+			return null
+		var fantasmas := get_tree().get_nodes_in_group("fantasmas")
+		_fantasma_cache = fantasmas[0] if fantasmas.size() > 0 else null
+		_aura_ref = _fantasma_cache.get("habilidad_aura") if is_instance_valid(_fantasma_cache) else null
+	return _fantasma_cache
+
 func _process(_delta: float) -> void:
-	var contacto_aura = _verificar_interaccion_aura()
-	
+	var contacto_aura := _verificar_interaccion_aura()
 	if contacto_aura and not _esta_resonando:
 		_activar_resonancia()
 	elif not contacto_aura and _esta_resonando:
 		_desactivar_resonancia()
 
 func _verificar_interaccion_aura() -> bool:
-	var fantasmas = get_tree().get_nodes_in_group("fantasmas")
-	for f in fantasmas:
-		if not is_instance_valid(f):
-			continue
-		var aura = f.get("habilidad_aura")
-		if is_instance_valid(aura) and aura.has_method("esta_activa") and aura.esta_activa():
-			var pos_c_2d = Vector2(global_position.x, global_position.z)
-			var pos_f_2d = Vector2(f.global_position.x, f.global_position.z)
-			var dist = pos_c_2d.distance_to(pos_f_2d)
-			var diff_y = abs(global_position.y - f.global_position.y)
-			var radio_total = aura.obtener_radio() + radio_interaccion
-			if dist <= radio_total and diff_y <= 3.5:
+	var f := _obtener_fantasma()
+	if not is_instance_valid(f):
+		return false
+	if not is_instance_valid(_aura_ref):
+		_aura_ref = f.get("habilidad_aura")
+	if is_instance_valid(_aura_ref) and _aura_ref.has_method("esta_activa") and _aura_ref.esta_activa():
+		var diff_y: float = absf(global_position.y - f.global_position.y)
+		if diff_y <= 3.5:
+			var dx: float = global_position.x - f.global_position.x
+			var dz: float = global_position.z - f.global_position.z
+			var radio_total: float = float(_aura_ref.obtener_radio()) + radio_interaccion
+			if (dx * dx + dz * dz) <= (radio_total * radio_total):
 				return true
 	return false
 
 func _activar_resonancia() -> void:
 	_esta_resonando = true
+	if _material_instancia == null:
+		_configurar_material()
+	if not is_instance_valid(particulas):
+		_asegurar_particulas()
 	
 	if is_instance_valid(_tween_brillo) and _tween_brillo.is_valid():
 		_tween_brillo.kill()

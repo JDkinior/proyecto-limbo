@@ -33,3 +33,4 @@ adjustment_enabled = true
 adjustment_brightness = 1.02
 adjustment_contrast = 1.03
 adjustment_saturation = 1.06
+metadata/glow_enabled_base = true
