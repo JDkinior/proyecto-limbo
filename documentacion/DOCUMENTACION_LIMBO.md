@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.31` (Build Code `32`)  
+**Versión Actual:** `1.0.32` (Build Code `33`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 11 de Diciembre de 2026  
+**Última Actualización:** 14 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,22 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.32 (14 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Optimización Gráfica, Notificaciones Sociales y Core (`graphics_config_manager.gd`, `social_notificaciones_manager.gd`)**:
+    *   Nuevo gestor de configuración gráfica (`graphics_config_manager.gd`) con pruebas automatizadas (`test_optimizacion_grafica.gd`).
+    *   Nuevo gestor de notificaciones sociales (`social_notificaciones_manager.gd`) y mejoras en `red_manager.gd`, `chat_voz_manager.gd`, `camara_config_manager.gd`, `optimizador_culling.gd`, `nivel_base.gd`, `fps_counter.gd` y `vibration_manager.gd`.
+*   **Onboarding, Scroll Táctil Móvil y Menús (`menu_onboarding_ctrl.gd`, `scroll_tactil_mobile.gd`)**:
+    *   Nuevo flujo de onboarding (`menu_onboarding_ctrl.gd`, `test_onboarding_y_galeria.gd`) y soporte de scroll táctil móvil (`scroll_tactil_mobile.gd`).
+    *   Actualización de `menu_inicio.gd`, `fondo_menu_3d.gd`, `controles_tactiles.gd`, `modo_foto.gd`, `pantalla_resultados.gd`, `transition_manager.gd` y controladores de menú.
+*   **Checkpoints, Efectos Visuales y Gameplay (`checkpoint.gd`, `mapa_grietas_sdf.png`, `shaders/efectos/`)**:
+    *   Nueva escena y script de checkpoint (`checkpoint.tscn`, `checkpoint.gd`, `test_checkpoint.gd`).
+    *   Nuevos shaders de efectos (`shaders/efectos/`), textura SDF de grietas (`mapa_grietas_sdf.png`) y ajustes en `character_base.gd`, `torbellino.gd` y `grietas_espectrales.gdshader`.
+*   **Entorno, Follaje Opaco y Niveles (`follaje_viento_opaco.gdshader`, `isla_flotante.gd`, `generador_pasto.gd`)**:
+    *   Nuevo shader `follaje_viento_opaco.gdshader`, mejoras en árboles interactivos, cristales, islas flotantes, pasto y plugins de editor.
+    *   Actualización de `Nivel 1 _ El Despertar Separado.tscn`, datos de pasto y compilado `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.31 (11 de Diciembre de 2026)
 
