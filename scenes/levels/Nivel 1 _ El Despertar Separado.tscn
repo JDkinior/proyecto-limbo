@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges5" path="res://scenes/components/coleccionables/moneda_vivo.tscn" id="8_moneda_vivo"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges6" path="res://scenes/components/coleccionables/moneda_fantasma.tscn" id="9_moneda_fantasma"]
 [ext_resource type="PackedScene" uid="uid://cs88ggghqges8" path="res://scenes/components/metas/goal.tscn" id="11_goal"]
+[ext_resource type="PackedScene" path="res://scenes/components/metas/checkpoint.tscn" id="11_vdlxj"]
 [ext_resource type="PackedScene" uid="uid://b2w7sve5fbqiy" path="res://scenes/entorno/iluminacion/farol.tscn" id="16_0m24d"]
 [ext_resource type="Script" uid="uid://dp1svyhq4kg4c" path="res://scripts/core/nivel_base.gd" id="16_nivel_base"]
 [ext_resource type="PackedScene" uid="uid://dlr4n5fwa5co0" path="res://scenes/entorno/cristales/cristales.tscn" id="16_r2ia1"]
@@ -101,7 +102,7 @@ _surfaces = [{
 [sub_resource type="MultiMesh" id="MultiMesh_22mwp"]
 transform_format = 1
 use_custom_data = true
-custom_aabb = AABB(-51.157482, -14.402026, -83.812645, 69.61724, 20.850683, 160.68964)
+custom_aabb = AABB(-51.157482, -1.0454443, -83.812645, 69.66135, 7.492818, 160.68964)
 mesh = SubResource("ArrayMesh_g1pch")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_qa25u"]
@@ -3347,6 +3348,16 @@ velocidad_movimiento = 6.0
 tiempo_espera_extremos = 0.1
 disparador_objetivo = NodePath("../../Mecanismos/BotonPresion1")
 
+[node name="Checkpoint" parent="Peligros" unique_id=385488694 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(1.3741348, 0, 0, 0, 1, 0, 0, 0, 1.4112825, -12.797209, 3.577211, -19.965893)
+orden_checkpoint = 3
+personaje_permitido = 1
+
+[node name="Checkpoint2" parent="Peligros" unique_id=1880858595 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(4.8806105, 0, -1.1540823, 0, 1, 0, 3.368422, 0, 1.6721855, -9.2663355, 0.34865052, -44.350235)
+orden_checkpoint = 4
+personaje_permitido = 1
+
 [node name="Coleccionables" type="Node3D" parent="." unique_id=720165543]
 
 [node name="MonedaVivo1" parent="Coleccionables" unique_id=935568042 instance=ExtResource("8_moneda_vivo")]
@@ -3573,11 +3584,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3980384, 0, -62.513897)
 [node name="PastoArea" parent="." unique_id=1863511703 instance=ExtResource("17_pasto_area")]
 transform = Transform3D(0.9506353, 0, -0.31031018, 0, 1, 0, 0.31031018, 0, 0.9506353, 9.139502, 0, 1.6056328)
 material_override = SubResource("ShaderMaterial_vdlxj")
-custom_aabb = AABB(-51.157482, -14.402026, -83.812645, 69.61724, 20.850683, 160.68964)
+custom_aabb = AABB(-51.157482, -1.0454443, -83.812645, 69.66135, 7.492818, 160.68964)
 visibility_range_end_margin = 4.0
 multimesh = SubResource("MultiMesh_22mwp")
 activar_pincel = true
-radio_pincel = 0.5
+radio_pincel = 0.1
 densidad_pincel = 100
 bajar_altura_cerca_camino = true
 archivo_datos_pasto = "res://scenes/levels/pasto_nivel_1___el_despertar_separado_datos.res"
@@ -3585,3 +3596,28 @@ solo_pintar_en_objetos = Array[NodePath]([NodePath("../Islas/IslaVivo1_Inicio"),
 cantidad_instancias = 20000
 material_fisico = SubResource("ShaderMaterial_vdlxj")
 material_espiritual = SubResource("ShaderMaterial_qa25u")
+
+[node name="Checkpoint" parent="." unique_id=1193874111 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(2.0832155, 0, -0.5382347, 0, 1, 0, 1.3304051, 0, 0.842795, -14.603511, 0.59442234, 13.435379)
+orden_checkpoint = 1
+personaje_permitido = 1
+
+[node name="Checkpoint2" parent="." unique_id=1493226047 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(2.1192148, 0, 0, 0, 1, 0, 0, 0, 2.1096401, -14.164976, 5.0485134, -3.8035843)
+orden_checkpoint = 2
+personaje_permitido = 1
+
+[node name="Checkpoint3" parent="." unique_id=301302490 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(-5.641969, 0, -1.2058982, 0, 1, 0, 1.3400369, 0, -5.0772033, -0.12253094, 0.28494033, -46.243057)
+orden_checkpoint = 3
+personaje_permitido = 2
+
+[node name="Checkpoint4" parent="." unique_id=1676587532 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(3.4404829, 0, 0, 0, 1, 0, 0, 0, 3.8595924, 12.529318, 0.9692061, 23.084398)
+orden_checkpoint = 1
+personaje_permitido = 2
+
+[node name="Checkpoint5" parent="." unique_id=1446992371 instance=ExtResource("11_vdlxj")]
+transform = Transform3D(2.2760096, 0, 0, 0, 1, 0, 0, 0, 1.6299691, 7.249537, 1.9025996, -14.487038)
+orden_checkpoint = 2
+personaje_permitido = 2
