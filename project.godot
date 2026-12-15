@@ -11,10 +11,9 @@ config_version=5
 [application]
 
 config/name="Proyecto Limbo"
-config/version="1.0.31"
+config/version="1.0.32"
 run/main_scene="res://scenes/ui/menu_inicio.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-run/max_fps=60
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/ui/iconos/icono_app_432.png"
@@ -43,10 +42,12 @@ HP2P="*uid://u6ae5fpm6l8q"
 TransitionManager="*res://scripts/ui/transition_manager.gd"
 GamepadManager="*res://scripts/core/gamepad_manager.gd"
 VibrationManager="*res://scripts/core/vibration_manager.gd"
+GraphicsConfigManager="*res://scripts/core/graphics_config_manager.gd"
 CamaraConfigManager="*res://scripts/core/camara_config_manager.gd"
 EnvLoader="*uid://b6te5n15puqys"
 EOSCreds="*uid://d3xu1oxee48aa"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
+SocialNotificacionesManager="*res://scripts/core/social_notificaciones_manager.gd"
 
 [display]
 
@@ -140,6 +141,7 @@ renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 environment/glow/upscale_mode=0
 occlusion_culling/use_occlusion_culling=true
+occlusion_culling/use_occlusion_culling.mobile=false
 occlusion_culling/occlusion_culling_buffer_size=256
 occlusion_culling/jitter_fix=true
 quality/shadows/soft_shadow_filter_quality=1
