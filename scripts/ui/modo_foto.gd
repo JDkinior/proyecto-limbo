@@ -112,10 +112,20 @@ func _ready() -> void:
 	_actualizar_textos_ui()
 	_actualizar_shader_filtro()
 	
-	if OS.has_feature("android"):
-		OS.request_permissions()
+	_solicitar_permiso_almacenamiento_si_falta()
 	
 	print("[ModoFoto] Inicializado con éxito. Sujeto inicial: ", _obtener_nombre_sujeto())
+
+func _solicitar_permiso_almacenamiento_si_falta() -> void:
+	if OS.get_name() != "Android":
+		return
+	var sdk_int: int = 33
+	if Engine.has_singleton("LimboGallery"):
+		sdk_int = int(Engine.get_singleton("LimboGallery").getAndroidSdkInt())
+	var granted: PackedStringArray = OS.get_granted_permissions()
+	var permiso_req: String = "android.permission.READ_MEDIA_IMAGES" if sdk_int >= 33 else "android.permission.WRITE_EXTERNAL_STORAGE"
+	if not (permiso_req in granted):
+		OS.request_permission(permiso_req)
 
 func _verificar_entorno_juego() -> void:
 	var es_offline = (multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
@@ -787,20 +797,32 @@ func tomar_foto() -> void:
 	else:
 		push_warning("[ModoFoto] Error al guardar imagen en user://: " + str(err))
 
-	# Intentar guardar también en la carpeta pública de Imágenes del dispositivo (Galería / Pictures)
+	# Intentar guardar también en la galería pública del dispositivo (MediaStore en Android / Pictures en PC)
 	var texto_ubicacion = "Fotos / " + nombre_archivo
-	var sys_pics = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
-	if not sys_pics.is_empty():
-		var dir_publico = sys_pics.path_join("ProyectoLimbo")
-		if not DirAccess.dir_exists_absolute(dir_publico):
-			DirAccess.make_dir_recursive_absolute(dir_publico)
-		var ruta_publica = dir_publico.path_join(nombre_archivo)
-		var err_pub = img.save_png(ruta_publica)
-		if err_pub == OK:
-			print("[ModoFoto] Fotografía guardada en galería pública: ", ruta_publica)
-			texto_ubicacion = "Imágenes / ProyectoLimbo"
+	var guardado_en_galeria_android := false
+	if OS.get_name() == "Android" and Engine.has_singleton("LimboGallery"):
+		var gallery_plugin = Engine.get_singleton("LimboGallery")
+		var ruta_abs: String = ProjectSettings.globalize_path(ruta_completa)
+		if gallery_plugin.saveImageToGallery(ruta_abs, nombre_archivo, "ProyectoLimbo"):
+			guardado_en_galeria_android = true
+			texto_ubicacion = "Galería / ProyectoLimbo"
+			print("[ModoFoto] Fotografía guardada en galería Android (MediaStore): ", nombre_archivo)
 		else:
-			print("[ModoFoto] No se pudo guardar en carpeta pública (restringido por SO), guardada en datos del juego.")
+			push_warning("[ModoFoto] LimboGallery.saveImageToGallery devolvió false; intentando ruta Pictures de respaldo.")
+
+	if not guardado_en_galeria_android:
+		var sys_pics = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		if not sys_pics.is_empty():
+			var dir_publico = sys_pics.path_join("ProyectoLimbo")
+			if not DirAccess.dir_exists_absolute(dir_publico):
+				DirAccess.make_dir_recursive_absolute(dir_publico)
+			var ruta_publica = dir_publico.path_join(nombre_archivo)
+			var err_pub = img.save_png(ruta_publica)
+			if err_pub == OK:
+				print("[ModoFoto] Fotografía guardada en galería pública: ", ruta_publica)
+				texto_ubicacion = "Imágenes / ProyectoLimbo"
+			else:
+				print("[ModoFoto] No se pudo guardar en carpeta pública (restringido por SO), guardada en datos del juego.")
 
 	# 4. Efecto de destello de obturador (Flash), sonido y vibración háptica
 	_reproducir_destello_flash()

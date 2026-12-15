@@ -176,7 +176,11 @@ func _on_btn_volver_pressed() -> void:
 	if is_instance_valid(RedManager) and RedManager.has_method("desconectar"):
 		await RedManager.desconectar(true, true)
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+		var tm := get_tree().root.get_node_or_null("TransitionManager")
+		if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+			tm.cambiar_escena_async("res://scenes/ui/menu_inicio.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 func _on_btn_salir_pressed() -> void:
 	if _hay_otro_jugador():
@@ -187,7 +191,11 @@ func _on_btn_salir_pressed() -> void:
 	if is_instance_valid(RedManager) and RedManager.has_method("desconectar"):
 		await RedManager.desconectar(true, true)
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+		var tm := get_tree().root.get_node_or_null("TransitionManager")
+		if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+			tm.cambiar_escena_async("res://scenes/ui/menu_inicio.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_registrar_voto(sender_id: int, tipo_voto: String) -> void:
@@ -258,9 +266,17 @@ func _ejecutar_siguiente_nivel() -> void:
 			ruta_actual = get_tree().current_scene.scene_file_path
 		var sig_path := CatalogoNiveles.obtener_siguiente_nivel_path(ruta_actual)
 		if not sig_path.is_empty():
-			get_tree().change_scene_to_file(sig_path)
+			var tm := get_tree().root.get_node_or_null("TransitionManager")
+			if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+				tm.cambiar_escena_async(sig_path)
+			else:
+				get_tree().change_scene_to_file(sig_path)
 		else:
-			get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+			var tm := get_tree().root.get_node_or_null("TransitionManager")
+			if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+				tm.cambiar_escena_async("res://scenes/ui/menu_inicio.tscn")
+			else:
+				get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 func _ejecutar_reintentar_nivel() -> void:
 	print("[PantallaResultados] Ejecutando Reintento de Nivel...")

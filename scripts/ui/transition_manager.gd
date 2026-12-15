@@ -41,16 +41,26 @@ var _tiempo_mensaje: float = 0.0
 var _idx_mensaje: int = 0
 var _num_puntos: int = 1
 
+## Mientras sea true, la pantalla de carga NO se oculta sola (sincronización multijugador).
+var retener_transicion: bool = false
+
+func liberar_transicion() -> void:
+	retener_transicion = false
+	if estado == Estado.VISIBLE:
+		ocultar_transicion()
+
 func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 200
 	visible = false  # El CanvasLayer completo está oculto — no interfiere con ningún input
+	set_process(false)
 	_construir_overlay()
 	# Detectar cuando una nueva escena ha sido cargada para hacer fade-out automático
 	get_tree().node_added.connect(_on_nodo_agregado)
 
 func _on_nodo_agregado(nodo: Node):
 	# Cuando se carga una nueva escena del juego (no menú), hacemos fade-out
-	if estado != Estado.VISIBLE:
+	if estado != Estado.VISIBLE or retener_transicion:
 		return
 	# El nodo raíz de la nueva escena se agrega al árbol
 	if nodo.get_parent() == get_tree().root and nodo != self:
@@ -154,10 +164,90 @@ func _process(delta: float):
 		_idx_mensaje = (_idx_mensaje + 1) % mensajes.size()
 		_lbl_mensaje.text = mensajes[_idx_mensaje]
 
-	# Barra progreso pseudo-indeterminada
-	_barra.value = fmod(_barra.value + delta * 18.0, 100.0)
-	var fill_val = abs(sin(_barra.value * PI / 100.0)) * 100.0
-	_barra.value = fill_val
+	# Barra progreso (real si hay carga asíncrona activa, pseudo-indeterminada si no)
+	if not _carga_async_activa:
+		_barra.value = fmod(_barra.value + delta * 18.0, 100.0)
+		var fill_val = abs(sin(_barra.value * PI / 100.0)) * 100.0
+		_barra.value = fill_val
+
+var _carga_async_activa: bool = false
+var _ruta_cargando_async: String = ""
+var _token_carga_async: int = 0
+
+const TIMEOUT_CARGA_ASYNC_MS: int = 12000
+
+## Carga una escena en segundo hilo sin congelar la interfaz y actualiza la barra de progreso.
+func cambiar_escena_async(path: String) -> void:
+	var tree := get_tree()
+	if not is_instance_valid(tree) or path.is_empty():
+		return
+	if _carga_async_activa and _ruta_cargando_async == path:
+		return
+
+	_token_carga_async += 1
+	var mi_token: int = _token_carga_async
+	_ruta_cargando_async = path
+
+	# Mostrar pantalla de carga si se inicia un nivel desde oculto
+	if estado == Estado.OCULTO and not "menu_inicio" in path:
+		var pj := "jugador"
+		var red_mgr := tree.root.get_node_or_null("RedManager")
+		if is_instance_valid(red_mgr) and red_mgr.has_method("_es_fantasma_controlado_local"):
+			pj = "fantasma" if red_mgr._es_fantasma_controlado_local() else "jugador"
+		_personaje_activo = pj
+		_preparar_contenido_personaje(pj)
+		visible = true
+		_fondo.modulate.a = 1.0
+		estado = Estado.VISIBLE
+
+	# use_sub_threads = false evita deadlocks conocidos de Godot 4 al cargar escenas con múltiples subescenas
+	var err := ResourceLoader.load_threaded_request(path, "", false)
+	if err != OK:
+		_carga_async_activa = false
+		_ruta_cargando_async = ""
+		tree.change_scene_to_file(path)
+		return
+
+	_carga_async_activa = true
+	set_process(true)
+	var progreso: Array = []
+	var deadline_ms: int = Time.get_ticks_msec() + TIMEOUT_CARGA_ASYNC_MS
+	while is_inside_tree() and mi_token == _token_carga_async:
+		var st := ResourceLoader.load_threaded_get_status(path, progreso)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if not progreso.is_empty() and is_instance_valid(_barra):
+				_barra.value = clampf(float(progreso[0]) * 100.0, 0.0, 99.0)
+			if Time.get_ticks_msec() >= deadline_ms:
+				push_warning("[TransitionManager] Timeout en carga threaded (%s). Usando change_scene_to_file." % path)
+				break
+			await tree.process_frame
+		elif st == ResourceLoader.THREAD_LOAD_LOADED:
+			if is_instance_valid(_barra):
+				_barra.value = 100.0
+			var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+			_carga_async_activa = false
+			_ruta_cargando_async = ""
+			if packed != null:
+				tree.change_scene_to_packed(packed)
+			else:
+				tree.change_scene_to_file(path)
+			if estado == Estado.VISIBLE and not retener_transicion:
+				await tree.process_frame
+				await tree.process_frame
+				ocultar_transicion()
+			return
+		else:
+			break
+
+	if mi_token != _token_carga_async:
+		return
+	_carga_async_activa = false
+	_ruta_cargando_async = ""
+	tree.change_scene_to_file(path)
+	if estado == Estado.VISIBLE and not retener_transicion:
+		await tree.process_frame
+		await tree.process_frame
+		ocultar_transicion()
 
 # ─── API Pública ──────────────────────────────────────────────────────
 
@@ -178,6 +268,7 @@ func iniciar_con_transicion(personaje: String, callback: Callable) -> void:
 	_tween.tween_property(_fondo, "modulate:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.tween_callback(func():
 		estado = Estado.VISIBLE
+		set_process(true)
 		_idx_mensaje = 0
 		_tiempo_mensaje = 0.0
 		_num_puntos = 1
@@ -195,6 +286,7 @@ func ocultar_transicion() -> void:
 	_tween.tween_property(_fondo, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
 		estado = Estado.OCULTO
+		set_process(false)
 		visible = false  # Ocultar el CanvasLayer completo — libera todos los inputs
 		_fondo.modulate.a = 1.0  # Resetear para la próxima vez
 		transicion_completada.emit()

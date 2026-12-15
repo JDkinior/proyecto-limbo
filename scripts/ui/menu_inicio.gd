@@ -67,6 +67,7 @@ var panel_mapa_niveles: Panel
 var panel_ajustes_red: Panel
 var panel_desarrollador: Panel
 var panel_buzon: Panel
+var panel_onboarding: Panel
 
 # Elementos PanelModos
 var btn_modo_local: Button
@@ -117,6 +118,7 @@ var matchmaking_ctrl: MenuMatchmakingCtrl
 var lobby_ctrl: MenuLobbyCtrl
 var amigos_opciones_ctrl: MenuAmigosOpcionesCtrl
 var social_ctrl: MenuSocialCtrl
+var onboarding_ctrl: MenuOnboardingCtrl
 
 func _ready():
 	_inicializar_overlay_ambiente()
@@ -140,12 +142,20 @@ func _ready():
 	social_ctrl = MenuSocialCtrl.new()
 	add_child(social_ctrl)
 	social_ctrl.init(self)
+
+	onboarding_ctrl = MenuOnboardingCtrl.new()
+	add_child(onboarding_ctrl)
+	onboarding_ctrl.init(self)
 	
 	if is_instance_valid(navegacion_ctrl):
 		navegacion_ctrl.estilar_interfaz_general(self)
 	
 	_crear_ventana_logs()
-	mostrar_panel(panel_principal)
+	if is_instance_valid(onboarding_ctrl) and onboarding_ctrl.debe_mostrarse():
+		onboarding_ctrl.iniciar_recorrido()
+		mostrar_panel(panel_onboarding)
+	else:
+		mostrar_panel(panel_principal)
 
 func _process(delta):
 	if is_instance_valid(lobby_ctrl):
@@ -212,6 +222,8 @@ func _enfocar_panel_activo() -> void:
 		navegacion_ctrl.enfocar_primer_control_en_panel(panel_activo)
 
 func _obtener_panel_activo_actual() -> Panel:
+	if is_instance_valid(panel_onboarding) and panel_onboarding.visible:
+		return panel_onboarding
 	if is_instance_valid(panel_salas) and panel_salas.visible:
 		return panel_salas
 	if is_instance_valid(panel_mapa_niveles) and panel_mapa_niveles.visible:
@@ -255,6 +267,12 @@ func volver_panel_atras() -> bool:
 		ajuste_hud.queue_free()
 		return true
 		
+	# Si el recorrido de primera instalación está abierto, retroceder de paso sin cerrarlo
+	if is_instance_valid(panel_onboarding) and panel_onboarding.visible:
+		if is_instance_valid(onboarding_ctrl):
+			onboarding_ctrl.retroceder_paso_si_posible()
+		return true
+
 	# Paneles según jerarquía de navegación
 	if is_instance_valid(panel_salas) and panel_salas.visible:
 		if is_instance_valid(matchmaking_ctrl):

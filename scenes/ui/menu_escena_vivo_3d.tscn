@@ -85,7 +85,7 @@ shader_parameter/habilitar_caida_borde = true
 shader_parameter/caida_borde_vertical = 0.34
 shader_parameter/empuje_borde_exterior = 0.16
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_g1pch"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_vdlxj"]
 _surfaces = [{
 "aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
 "attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
@@ -101,8 +101,8 @@ _surfaces = [{
 [sub_resource type="MultiMesh" id="MultiMesh_qptac"]
 transform_format = 1
 use_custom_data = true
-custom_aabb = AABB(-12.519059, -0.51971406, -9.955412, 19.538826, 4.783647, 29.74328)
-mesh = SubResource("ArrayMesh_g1pch")
+custom_aabb = AABB(-12.519059, -0.5190695, -9.955412, 19.538826, 4.783003, 29.74328)
+mesh = SubResource("ArrayMesh_vdlxj")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_8jjyt"]
 render_priority = 2
@@ -378,7 +378,7 @@ transform = Transform3D(0.519081, 0, 0.148844, 0, 0.54, 0, -0.148844, 0, 0.51908
 [node name="PastoArea" parent="." unique_id=47548110 instance=ExtResource("11_3xcuh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8756604, -0.105665565, -7.8131227)
 material_override = SubResource("ShaderMaterial_u81vx")
-custom_aabb = AABB(-12.519059, -0.51971406, -9.955412, 19.538826, 4.783647, 29.74328)
+custom_aabb = AABB(-12.519059, -0.5190695, -9.955412, 19.538826, 4.783003, 29.74328)
 multimesh = SubResource("MultiMesh_qptac")
 activar_pincel = true
 densidad_pincel = 77

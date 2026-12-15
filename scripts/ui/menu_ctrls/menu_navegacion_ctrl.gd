@@ -160,17 +160,25 @@ func _estilar_header_y_hud_principal():
 			backdrop.name = "VidrioBackdrop"
 			backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 			backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			backdrop.color = Color(0.10, 0.13, 0.20, 0.72)
 			var sm := ShaderMaterial.new()
 			sm.shader = sh_vidrio
 			sm.set_shader_parameter("corner_radius", 30.0)
 			sm.set_shader_parameter("panel_size", menu.panel_principal.size)
-			backdrop.material = sm
+			var gfx = menu.get_node_or_null("/root/GraphicsConfigManager")
+			var usar_blur: bool = gfx.esta_vidrio_blur_activo() if is_instance_valid(gfx) else true
+			backdrop.material = sm if usar_blur else null
 			menu.panel_principal.add_child(backdrop)
 			menu.panel_principal.move_child(backdrop, 0)
 			menu.panel_principal.resized.connect(func():
-				if is_instance_valid(backdrop) and backdrop.material is ShaderMaterial:
-					(backdrop.material as ShaderMaterial).set_shader_parameter("panel_size", menu.panel_principal.size)
+				if is_instance_valid(backdrop):
+					sm.set_shader_parameter("panel_size", menu.panel_principal.size)
 			)
+			if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
+				gfx.configuracion_grafica_cambiada.connect(func():
+					if is_instance_valid(backdrop):
+						backdrop.material = sm if gfx.esta_vidrio_blur_activo() else null
+				)
 
 func mostrar_panel(panel_activo: Panel):
 	var es_principal: bool = (panel_activo == menu.panel_principal)
@@ -203,6 +211,8 @@ func mostrar_panel(panel_activo: Panel):
 		menu.panel_desarrollador.visible = (panel_activo == menu.panel_desarrollador)
 	if is_instance_valid(menu.panel_buzon):
 		menu.panel_buzon.visible = (panel_activo == menu.panel_buzon)
+	if is_instance_valid(menu.panel_onboarding):
+		menu.panel_onboarding.visible = (panel_activo == menu.panel_onboarding)
 	
 	if is_instance_valid(menu.panel_modos):
 		menu.panel_modos.visible = (panel_activo == menu.panel_modos)
@@ -279,6 +289,8 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_desarrollador)
 	elif is_instance_valid(menu.panel_buzon) and panel_activo == menu.panel_buzon:
 		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_buzon)
+	elif is_instance_valid(menu.panel_onboarding) and panel_activo == menu.panel_onboarding:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_onboarding)
 		
 	if is_instance_valid(control_a_enfocar) and control_a_enfocar.is_visible_in_tree() and (not (control_a_enfocar is Button) or not control_a_enfocar.disabled):
 		control_a_enfocar.grab_focus()

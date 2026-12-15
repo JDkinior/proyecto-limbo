@@ -2,6 +2,7 @@ extends Node
 class_name MenuAmigosOpcionesCtrl
 
 const ChatVozManagerScript = preload("res://scripts/core/chat_voz_manager.gd")
+const ScrollTactilMobileScript = preload("res://scripts/ui/scroll_tactil_mobile.gd")
 
 var menu: Control
 
@@ -35,6 +36,10 @@ var lbl_mi_id_amigos: Label = null
 var lbl_estado_amigos: Label = null
 var btn_unirse_amigo: Button = null
 var btn_favorito_amigo: Button = null
+var _hbox_dm_amigo: HBoxContainer = null
+var _input_dm_amigo: LineEdit = null
+var _dm_amigo_puid: String = ""
+var _dm_amigo_nombre: String = ""
 var _amigos_ordenados: Array[Dictionary] = []
 var _amigos_en_linea_eos: Dictionary = {} # { puid: lobby }
 var _buscando_amigos_activos: bool = false
@@ -48,11 +53,21 @@ var btn_abrir_menu_dev: Button = null
 var _dev_personaje: String = "jugador"
 var _btn_dev_personaje: Button = null
 
+var btn_perfil_grafico: Button = null
+var btn_sombras: Button = null
+var btn_msaa: Button = null
+var btn_glow: Button = null
+var btn_densidad_pasto: Button = null
+var btn_distancia_dibujado: Button = null
+var btn_particulas: Button = null
+var btn_vsync: Button = null
+
 func init(p_menu: Control):
 	menu = p_menu
 	_inicializar_ui_amigos_mejorada()
 	_inicializar_panel_ajustes_red()
 	_inicializar_panel_desarrollador()
+	_inicializar_ui_graficos_avanzados()
 	_conectar_senales()
 	_cargar_opciones()
 	_actualizar_lista_amigos()
@@ -102,6 +117,10 @@ func _conectar_senales():
 		menu.btn_escala_render.pressed.connect(_on_btn_escala_render_pressed)
 	if is_instance_valid(menu.btn_limite_fps):
 		menu.btn_limite_fps.pressed.connect(_on_btn_limite_fps_pressed)
+	var gfx = menu.get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
+		if not gfx.configuracion_grafica_cambiada.is_connected(_actualizar_textos_video):
+			gfx.configuracion_grafica_cambiada.connect(_actualizar_textos_video)
 		
 	var btn_volver_opc = menu.get_node_or_null("PanelOpciones/VBoxContainer/BtnVolver")
 	if is_instance_valid(btn_volver_opc):
@@ -173,6 +192,12 @@ func _inicializar_ui_amigos_mejorada() -> void:
 	btn_unirse_amigo.pressed.connect(_on_btn_unirse_amigo_pressed)
 	hbox_acciones.add_child(btn_unirse_amigo)
 
+	var btn_mensaje_amigo := Button.new()
+	btn_mensaje_amigo.text = "💬 Mensaje"
+	btn_mensaje_amigo.custom_minimum_size = Vector2(115, 40)
+	btn_mensaje_amigo.pressed.connect(_on_btn_mensaje_amigo_pressed)
+	hbox_acciones.add_child(btn_mensaje_amigo)
+
 	var btn_buscar_jugadores := Button.new()
 	btn_buscar_jugadores.text = "🔍 Buscar"
 	btn_buscar_jugadores.custom_minimum_size = Vector2(105, 40)
@@ -201,6 +226,32 @@ func _inicializar_ui_amigos_mejorada() -> void:
 	lbl_estado_amigos.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
 	vbox_amigos.add_child(lbl_estado_amigos)
 	vbox_amigos.move_child(lbl_estado_amigos, hbox_acciones.get_index() + 1)
+
+	_hbox_dm_amigo = HBoxContainer.new()
+	_hbox_dm_amigo.visible = false
+	_hbox_dm_amigo.add_theme_constant_override("separation", 6)
+	vbox_amigos.add_child(_hbox_dm_amigo)
+	vbox_amigos.move_child(_hbox_dm_amigo, lbl_estado_amigos.get_index() + 1)
+
+	_input_dm_amigo = LineEdit.new()
+	_input_dm_amigo.placeholder_text = "Escribe un mensaje directo..."
+	_input_dm_amigo.max_length = 160
+	_input_dm_amigo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_input_dm_amigo.custom_minimum_size = Vector2(0, 36)
+	_input_dm_amigo.text_submitted.connect(func(_t: String): _enviar_dm_amigo())
+	_hbox_dm_amigo.add_child(_input_dm_amigo)
+
+	var btn_dm_enviar := Button.new()
+	btn_dm_enviar.text = "Enviar"
+	btn_dm_enviar.custom_minimum_size = Vector2(82, 36)
+	btn_dm_enviar.pressed.connect(_enviar_dm_amigo)
+	_hbox_dm_amigo.add_child(btn_dm_enviar)
+
+	var btn_dm_cerrar := Button.new()
+	btn_dm_cerrar.text = "✕"
+	btn_dm_cerrar.custom_minimum_size = Vector2(36, 36)
+	btn_dm_cerrar.pressed.connect(func(): _hbox_dm_amigo.visible = false)
+	_hbox_dm_amigo.add_child(btn_dm_cerrar)
 
 	_actualizar_mi_id_amigos()
 
@@ -245,7 +296,7 @@ func _inicializar_panel_ajustes_red() -> void:
 	menu.add_child(panel_ajustes_red)
 	menu.panel_ajustes_red = panel_ajustes_red
 
-	var scroll_red := ScrollContainer.new()
+	var scroll_red: ScrollContainer = ScrollTactilMobileScript.new()
 	scroll_red.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll_red.offset_left = 18
 	scroll_red.offset_top = 16
@@ -846,6 +897,48 @@ func _on_btn_unirse_amigo_pressed() -> void:
 		lbl_estado_amigos.text = "⚠️ %s no tiene una sala abierta ahora." % nombre
 
 
+func _on_btn_mensaje_amigo_pressed() -> void:
+	var sel: PackedInt32Array = menu.lista_amigos.get_selected_items()
+	if sel.is_empty():
+		if is_instance_valid(lbl_estado_amigos):
+			lbl_estado_amigos.text = "Selecciona un amigo de la lista para enviarle un mensaje."
+		return
+	var idx: int = sel[0]
+	if idx < 0 or idx >= _amigos_ordenados.size():
+		return
+	var entry := _amigos_ordenados[idx]
+	var nombre := str(entry.get("nombre", ""))
+	var puid := str(entry.get("puid", ""))
+	if puid.is_empty():
+		if is_instance_valid(lbl_estado_amigos):
+			lbl_estado_amigos.text = "⚠️ %s no tiene ID Online (PUID) para mensajes directos." % nombre
+		return
+	_dm_amigo_puid = puid
+	_dm_amigo_nombre = nombre
+	if is_instance_valid(_hbox_dm_amigo):
+		_hbox_dm_amigo.visible = true
+	if is_instance_valid(_input_dm_amigo):
+		_input_dm_amigo.placeholder_text = "Mensaje directo para %s..." % nombre
+		_input_dm_amigo.text = ""
+		_input_dm_amigo.grab_focus()
+
+
+func _enviar_dm_amigo() -> void:
+	if not is_instance_valid(_input_dm_amigo) or _dm_amigo_puid.is_empty():
+		return
+	var texto := _input_dm_amigo.text.strip_edges()
+	if texto.is_empty():
+		return
+	var sm := menu.get_tree().root.get_node_or_null("SocialNotificacionesManager") if is_instance_valid(menu) and menu.is_inside_tree() else null
+	if is_instance_valid(sm) and sm.has_method("enviar_mensaje_directo"):
+		var ok: bool = await sm.enviar_mensaje_directo(_dm_amigo_puid, _dm_amigo_nombre, texto)
+		if is_instance_valid(lbl_estado_amigos):
+			lbl_estado_amigos.text = ("💬 Mensaje enviado a " + _dm_amigo_nombre) if ok else "⚠️ No se pudo enviar el mensaje directo."
+	if is_instance_valid(_hbox_dm_amigo):
+		_hbox_dm_amigo.visible = false
+	_input_dm_amigo.text = ""
+
+
 func _on_btn_favorito_amigo_pressed() -> void:
 	var sel: PackedInt32Array = menu.lista_amigos.get_selected_items()
 	if sel.is_empty():
@@ -984,6 +1077,134 @@ func _actualizar_textos_video():
 			menu.btn_escala_render.text = CamaraConfigManager.obtener_texto_escala_render()
 		if is_instance_valid(menu.btn_limite_fps):
 			menu.btn_limite_fps.text = CamaraConfigManager.obtener_texto_limite_fps()
+	var gfx = menu.get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx):
+		if is_instance_valid(btn_perfil_grafico):
+			btn_perfil_grafico.text = gfx.obtener_texto_perfil()
+		if is_instance_valid(btn_sombras):
+			btn_sombras.text = gfx.obtener_texto_sombras()
+		if is_instance_valid(btn_msaa):
+			btn_msaa.text = gfx.obtener_texto_msaa()
+		if is_instance_valid(btn_glow):
+			btn_glow.text = gfx.obtener_texto_glow()
+		if is_instance_valid(btn_densidad_pasto):
+			btn_densidad_pasto.text = gfx.obtener_texto_densidad_pasto()
+		if is_instance_valid(btn_distancia_dibujado):
+			btn_distancia_dibujado.text = gfx.obtener_texto_distancia_dibujado()
+		if is_instance_valid(btn_particulas):
+			btn_particulas.text = gfx.obtener_texto_particulas()
+		if is_instance_valid(btn_vsync):
+			btn_vsync.text = gfx.obtener_texto_vsync()
+
+func _crear_boton_video_menu(nombre: String, texto: String, estilo_ref: Button, accion: Callable) -> Button:
+	var btn := Button.new()
+	btn.name = nombre
+	btn.text = texto
+	btn.custom_minimum_size = Vector2(0, 42)
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	if is_instance_valid(estilo_ref):
+		for st in ["normal", "pressed", "hover", "disabled"]:
+			var sb = estilo_ref.get_theme_stylebox(st)
+			if sb != null:
+				btn.add_theme_stylebox_override(st, sb)
+	btn.pressed.connect(func():
+		accion.call()
+		_actualizar_textos_video()
+		var vm = menu.get_node_or_null("/root/VibrationManager")
+		if is_instance_valid(vm):
+			vm.vibrar_click()
+	)
+	return btn
+
+func _inicializar_ui_graficos_avanzados() -> void:
+	var panel_vid := menu.get_node_or_null("PanelAjustesVideo") as Panel
+	var vbox_vid := menu.get_node_or_null("PanelAjustesVideo/VBoxContainer") as VBoxContainer
+	if not is_instance_valid(panel_vid) or not is_instance_valid(vbox_vid):
+		return
+	if vbox_vid.has_node("ScrollVideo"):
+		return
+
+	panel_vid.custom_minimum_size = Vector2(520, 540)
+	panel_vid.offset_left = -260.0
+	panel_vid.offset_right = 260.0
+	panel_vid.offset_top = -270.0
+	panel_vid.offset_bottom = 270.0
+
+	var scroll: ScrollContainer = ScrollTactilMobileScript.new()
+	scroll.name = "ScrollVideo"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+	var vbox_scroll := VBoxContainer.new()
+	vbox_scroll.name = "VBoxScroll"
+	vbox_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	vbox_scroll.add_theme_constant_override("separation", 10)
+	scroll.add_child(vbox_scroll)
+
+	var sep2 := vbox_vid.get_node_or_null("HSeparator2")
+	var btn_volver := vbox_vid.get_node_or_null("BtnVolverVideo")
+	var hijos_a_mover: Array[Node] = []
+	for h in vbox_vid.get_children():
+		if h.name == "Title" or h.name == "HSeparator1" or h == sep2 or h == btn_volver:
+			continue
+		hijos_a_mover.append(h)
+
+	for h in hijos_a_mover:
+		vbox_vid.remove_child(h)
+		if h is Control:
+			(h as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		vbox_scroll.add_child(h)
+
+	vbox_vid.add_child(scroll)
+	if is_instance_valid(sep2):
+		vbox_vid.move_child(scroll, sep2.get_index())
+
+	var gfx = menu.get_node_or_null("/root/GraphicsConfigManager")
+	if not is_instance_valid(gfx):
+		return
+
+	var estilo_ref: Button = menu.btn_escala_render as Button
+	btn_perfil_grafico = _crear_boton_video_menu("BtnPerfilGrafico", gfx.obtener_texto_perfil(), estilo_ref, func(): gfx.alternar_perfil())
+	vbox_scroll.add_child(btn_perfil_grafico)
+	vbox_scroll.move_child(btn_perfil_grafico, 0)
+
+	var btn_lim_fps := vbox_scroll.get_node_or_null("BtnLimiteFPS")
+	if is_instance_valid(btn_lim_fps):
+		vbox_scroll.move_child(btn_lim_fps, 1)
+	var btn_esc := vbox_scroll.get_node_or_null("BtnEscalaRender")
+	if is_instance_valid(btn_esc):
+		vbox_scroll.move_child(btn_esc, 2)
+	var btn_fps := vbox_scroll.get_node_or_null("BtnMostrarFPS")
+	if is_instance_valid(btn_fps):
+		vbox_scroll.move_child(btn_fps, 3)
+
+	btn_sombras = _crear_boton_video_menu("BtnSombras", gfx.obtener_texto_sombras(), estilo_ref, func(): gfx.alternar_sombras())
+	vbox_scroll.add_child(btn_sombras)
+
+	btn_msaa = _crear_boton_video_menu("BtnMSAA", gfx.obtener_texto_msaa(), estilo_ref, func(): gfx.alternar_msaa())
+	vbox_scroll.add_child(btn_msaa)
+
+	btn_glow = _crear_boton_video_menu("BtnGlow", gfx.obtener_texto_glow(), estilo_ref, func(): gfx.alternar_glow())
+	vbox_scroll.add_child(btn_glow)
+
+	btn_densidad_pasto = _crear_boton_video_menu("BtnDensidadPasto", gfx.obtener_texto_densidad_pasto(), estilo_ref, func(): gfx.alternar_densidad_pasto())
+	vbox_scroll.add_child(btn_densidad_pasto)
+
+	btn_distancia_dibujado = _crear_boton_video_menu("BtnDistanciaDibujado", gfx.obtener_texto_distancia_dibujado(), estilo_ref, func(): gfx.alternar_distancia_dibujado())
+	vbox_scroll.add_child(btn_distancia_dibujado)
+
+	btn_particulas = _crear_boton_video_menu("BtnParticulas", gfx.obtener_texto_particulas(), estilo_ref, func(): gfx.alternar_calidad_particulas())
+	vbox_scroll.add_child(btn_particulas)
+
+	btn_vsync = _crear_boton_video_menu("BtnVSync", gfx.obtener_texto_vsync(), estilo_ref, func(): gfx.alternar_vsync())
+	vbox_scroll.add_child(btn_vsync)
+
+	if scroll.has_method("preparar_hijos_tactiles"):
+		scroll.preparar_hijos_tactiles()
+	_actualizar_textos_video()
 
 func _on_btn_volver_opciones_pressed():
 	menu.mostrar_panel(menu.panel_principal)
@@ -1189,7 +1410,7 @@ func _inicializar_panel_desarrollador() -> void:
 	)
 	vbox.add_child(_btn_dev_personaje)
 
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = ScrollTactilMobileScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)

@@ -53,13 +53,28 @@ func _ready() -> void:
 	_vincular_escena_fantasma()
 	_configurar_compositor()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
+		if not gfx.configuracion_grafica_cambiada.is_connected(_on_graficos_cambiados):
+			gfx.configuracion_grafica_cambiada.connect(_on_graficos_cambiados)
+	_on_viewport_size_changed()
+
+func _on_graficos_cambiados() -> void:
+	_configurar_viewports()
 	_on_viewport_size_changed()
 
 func _configurar_viewports() -> void:
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	var modo_msaa: int = Viewport.MSAA_DISABLED
+	if is_instance_valid(gfx):
+		if gfx.msaa == 1:
+			modo_msaa = Viewport.MSAA_2X
+		elif gfx.msaa == 2:
+			modo_msaa = Viewport.MSAA_4X
 	for vp in [viewport_vivo, viewport_fantasma]:
 		if is_instance_valid(vp):
 			vp.own_world_3d = true
-			vp.msaa_3d = Viewport.MSAA_2X
+			vp.msaa_3d = modo_msaa
 			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			vp.handle_input_locally = false
 
@@ -70,7 +85,10 @@ func _on_viewport_size_changed() -> void:
 	var win_size := Vector2(root_vp.get_visible_rect().size)
 	if win_size.x < 100.0 or win_size.y < 100.0:
 		win_size = Vector2(1080.0, 720.0)
-	var escala := 0.85 if (OS.get_name() == "Android" or OS.get_name() == "iOS") else 1.0
+	var escala := 0.80 if (OS.get_name() == "Android" or OS.get_name() == "iOS") else 1.0
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx):
+		escala = minf(escala, clampf(float(gfx.escala_render), 0.5, 1.0))
 	var target_size := Vector2i(
 		maxi(640, int(round(win_size.x * escala))),
 		maxi(360, int(round(win_size.y * escala)))

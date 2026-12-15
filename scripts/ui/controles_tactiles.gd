@@ -1,6 +1,7 @@
 extends Control
 
 const ChatVozManagerScript = preload("res://scripts/core/chat_voz_manager.gd")
+const ScrollTactilMobileScript = preload("res://scripts/ui/scroll_tactil_mobile.gd")
 
 @onready var joystick = $Joystick_Virtual
 @onready var icono_moneda = $HUD_Puntuacion/Contenedor_Puntuacion/Icono_Moneda
@@ -85,6 +86,11 @@ func _ready():
 		if not CamaraConfigManager.boton_rapido_hud_cambiado.is_connected(func(_v): _actualizar_visibilidad_elementos_juego()):
 			CamaraConfigManager.boton_rapido_hud_cambiado.connect(func(_v): _actualizar_visibilidad_elementos_juego())
 		_actualizar_texto_boton_camara_estatica()
+	
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
+		if not gfx.configuracion_grafica_cambiada.is_connected(_actualizar_textos_graficos_pausa):
+			gfx.configuracion_grafica_cambiada.connect(_actualizar_textos_graficos_pausa)
 	
 	var gm = _obtener_gamepad_manager()
 	if is_instance_valid(gm):
@@ -1474,6 +1480,15 @@ func _on_boton_cerrar_ajustes_controles_pressed() -> void:
 	_mostrar_panel_menu("Panel_Opciones", "Panel_Opciones/VBoxContainer/Boton_Ajustes_Controles")
 	print("[ControlesTactiles] Volviendo de Controles y HUD a Ajustes")
 
+var _btn_pausa_perfil_grafico: Button = null
+var _btn_pausa_sombras: Button = null
+var _btn_pausa_msaa: Button = null
+var _btn_pausa_glow: Button = null
+var _btn_pausa_densidad_pasto: Button = null
+var _btn_pausa_distancia_dibujado: Button = null
+var _btn_pausa_particulas: Button = null
+var _btn_pausa_vsync: Button = null
+
 func _inicializar_controles_opciones_hud() -> void:
 	var slider_btn = get_node_or_null("Panel_Ajustes_Controles/VBoxContainer/Slider_Escala_Botones")
 	var slider_joy = get_node_or_null("Panel_Ajustes_Controles/VBoxContainer/Slider_Escala_Joy")
@@ -1489,18 +1504,153 @@ func _inicializar_controles_opciones_hud() -> void:
 		if not slider_joy.value_changed.is_connected(_on_slider_escala_joy_changed):
 			slider_joy.value_changed.connect(_on_slider_escala_joy_changed)
 			
+	_inicializar_ui_graficos_pausa()
 	_actualizar_texto_boton_vibracion()
 	_actualizar_texto_boton_fps()
 	_actualizar_texto_boton_guia_shorts()
 	_actualizar_texto_boton_ocultar_controles()
 	_actualizar_texto_boton_escala_render()
 	_actualizar_texto_boton_limite_fps()
+	_actualizar_textos_graficos_pausa()
 
-func _on_boton_ajustes_video_pressed() -> void:
+func _crear_boton_video_pausa(nombre: String, texto: String, estilo_ref: Button, accion: Callable) -> Button:
+	var btn := Button.new()
+	btn.name = nombre
+	btn.text = texto
+	btn.custom_minimum_size = Vector2(440, 46)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	if is_instance_valid(estilo_ref):
+		for st in ["normal", "pressed", "hover", "disabled"]:
+			var sb = estilo_ref.get_theme_stylebox(st)
+			if sb != null:
+				btn.add_theme_stylebox_override(st, sb)
+	btn.pressed.connect(func():
+		accion.call()
+		_actualizar_textos_graficos_pausa()
+		if is_instance_valid(VibrationManager):
+			VibrationManager.vibrar_click()
+	)
+	return btn
+
+func _inicializar_ui_graficos_pausa() -> void:
+	var panel_v := get_node_or_null("Panel_Ajustes_Video") as Panel
+	var vbox_v := get_node_or_null("Panel_Ajustes_Video/VBoxContainer") as VBoxContainer
+	if not is_instance_valid(panel_v) or not is_instance_valid(vbox_v):
+		return
+	if vbox_v.has_node("ScrollVideo"):
+		return
+
+	panel_v.custom_minimum_size = Vector2(540, 540)
+	panel_v.offset_left = -270.0
+	panel_v.offset_right = 270.0
+	panel_v.offset_top = -270.0
+	panel_v.offset_bottom = 270.0
+
+	var scroll: ScrollContainer = ScrollTactilMobileScript.new()
+	scroll.name = "ScrollVideo"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+	var vbox_scroll := VBoxContainer.new()
+	vbox_scroll.name = "VBoxScroll"
+	vbox_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	vbox_scroll.add_theme_constant_override("separation", 10)
+	scroll.add_child(vbox_scroll)
+
+	var sep2 := vbox_v.get_node_or_null("HSeparator2")
+	var btn_cerrar := vbox_v.get_node_or_null("Boton_Cerrar_Ajustes_Video")
+	var estilo_ref := vbox_v.get_node_or_null("Boton_Escala_Render") as Button
+	var hijos_a_mover: Array[Node] = []
+	for h in vbox_v.get_children():
+		if h.name == "Label_Titulo" or h.name == "HSeparator" or h == sep2 or h == btn_cerrar:
+			continue
+		hijos_a_mover.append(h)
+
+	for h in hijos_a_mover:
+		vbox_v.remove_child(h)
+		if h is Control:
+			(h as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		vbox_scroll.add_child(h)
+
+	vbox_v.add_child(scroll)
+	if is_instance_valid(sep2):
+		vbox_v.move_child(scroll, sep2.get_index())
+
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if not is_instance_valid(gfx):
+		return
+
+	_btn_pausa_perfil_grafico = _crear_boton_video_pausa("Boton_Perfil_Grafico", gfx.obtener_texto_perfil(), estilo_ref, func(): gfx.alternar_perfil())
+	vbox_scroll.add_child(_btn_pausa_perfil_grafico)
+	vbox_scroll.move_child(_btn_pausa_perfil_grafico, 0)
+
+	var btn_lim_fps := vbox_scroll.get_node_or_null("Boton_Limite_FPS")
+	if is_instance_valid(btn_lim_fps):
+		vbox_scroll.move_child(btn_lim_fps, 1)
+	var btn_esc := vbox_scroll.get_node_or_null("Boton_Escala_Render")
+	if is_instance_valid(btn_esc):
+		vbox_scroll.move_child(btn_esc, 2)
+	var btn_fps := vbox_scroll.get_node_or_null("Boton_FPS")
+	if is_instance_valid(btn_fps):
+		vbox_scroll.move_child(btn_fps, 3)
+
+	_btn_pausa_sombras = _crear_boton_video_pausa("Boton_Sombras", gfx.obtener_texto_sombras(), estilo_ref, func(): gfx.alternar_sombras())
+	vbox_scroll.add_child(_btn_pausa_sombras)
+
+	_btn_pausa_msaa = _crear_boton_video_pausa("Boton_MSAA", gfx.obtener_texto_msaa(), estilo_ref, func(): gfx.alternar_msaa())
+	vbox_scroll.add_child(_btn_pausa_msaa)
+
+	_btn_pausa_glow = _crear_boton_video_pausa("Boton_Glow", gfx.obtener_texto_glow(), estilo_ref, func(): gfx.alternar_glow())
+	vbox_scroll.add_child(_btn_pausa_glow)
+
+	_btn_pausa_densidad_pasto = _crear_boton_video_pausa("Boton_Densidad_Pasto", gfx.obtener_texto_densidad_pasto(), estilo_ref, func(): gfx.alternar_densidad_pasto())
+	vbox_scroll.add_child(_btn_pausa_densidad_pasto)
+
+	_btn_pausa_distancia_dibujado = _crear_boton_video_pausa("Boton_Distancia_Dibujado", gfx.obtener_texto_distancia_dibujado(), estilo_ref, func(): gfx.alternar_distancia_dibujado())
+	vbox_scroll.add_child(_btn_pausa_distancia_dibujado)
+
+	_btn_pausa_particulas = _crear_boton_video_pausa("Boton_Particulas", gfx.obtener_texto_particulas(), estilo_ref, func(): gfx.alternar_calidad_particulas())
+	vbox_scroll.add_child(_btn_pausa_particulas)
+
+	_btn_pausa_vsync = _crear_boton_video_pausa("Boton_VSync", gfx.obtener_texto_vsync(), estilo_ref, func(): gfx.alternar_vsync())
+	vbox_scroll.add_child(_btn_pausa_vsync)
+
+	if scroll.has_method("preparar_hijos_tactiles"):
+		scroll.preparar_hijos_tactiles()
+
+func _actualizar_textos_graficos_pausa() -> void:
 	_actualizar_texto_boton_escala_render()
 	_actualizar_texto_boton_limite_fps()
+	var gfx = get_node_or_null("/root/GraphicsConfigManager")
+	if not is_instance_valid(gfx):
+		return
+	if is_instance_valid(_btn_pausa_perfil_grafico):
+		_btn_pausa_perfil_grafico.text = gfx.obtener_texto_perfil()
+	if is_instance_valid(_btn_pausa_sombras):
+		_btn_pausa_sombras.text = gfx.obtener_texto_sombras()
+	if is_instance_valid(_btn_pausa_msaa):
+		_btn_pausa_msaa.text = gfx.obtener_texto_msaa()
+	if is_instance_valid(_btn_pausa_glow):
+		_btn_pausa_glow.text = gfx.obtener_texto_glow()
+	if is_instance_valid(_btn_pausa_densidad_pasto):
+		_btn_pausa_densidad_pasto.text = gfx.obtener_texto_densidad_pasto()
+	if is_instance_valid(_btn_pausa_distancia_dibujado):
+		_btn_pausa_distancia_dibujado.text = gfx.obtener_texto_distancia_dibujado()
+	if is_instance_valid(_btn_pausa_particulas):
+		_btn_pausa_particulas.text = gfx.obtener_texto_particulas()
+	if is_instance_valid(_btn_pausa_vsync):
+		_btn_pausa_vsync.text = gfx.obtener_texto_vsync()
+
+func _on_boton_ajustes_video_pressed() -> void:
+	_actualizar_textos_graficos_pausa()
 	_actualizar_texto_boton_fps()
-	_mostrar_panel_menu("Panel_Ajustes_Video", "Panel_Ajustes_Video/VBoxContainer/Boton_Escala_Render")
+	var ruta_foco := "Panel_Ajustes_Video/VBoxContainer/ScrollVideo/VBoxScroll/Boton_Perfil_Grafico"
+	if not is_instance_valid(get_node_or_null(ruta_foco)):
+		ruta_foco = "Panel_Ajustes_Video/VBoxContainer/Boton_Escala_Render"
+	_mostrar_panel_menu("Panel_Ajustes_Video", ruta_foco)
 	print("[ControlesTactiles] Entrando a Video y Rendimiento")
 
 func _on_boton_cerrar_ajustes_video_pressed() -> void:
@@ -1648,7 +1798,11 @@ func _on_boton_salir_pressed() -> void:
 		
 	# 3. Volver de forma limpia al menú de inicio y liberar recursos huérfanos
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
+		var tm := get_tree().root.get_node_or_null("TransitionManager")
+		if is_instance_valid(tm) and tm.has_method("cambiar_escena_async"):
+			tm.cambiar_escena_async("res://scenes/ui/menu_inicio.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/ui/menu_inicio.tscn")
 
 # -----------------------------------------------------------------------------
 # CONTROL DE CÁMARA Y TOMAS (SHORTS) EN EL HUD Y MENÚS

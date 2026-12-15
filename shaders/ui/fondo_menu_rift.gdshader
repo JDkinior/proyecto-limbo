@@ -68,10 +68,12 @@ void fragment() {
 	float core = 1.0 - smoothstep(0.0, max(rift_width * 1.30, 0.0001), dist);
 	base_col = mix(base_col, vec3(1.0, 0.98, 0.92), core * 0.92);
 
-	// Destellos ascendentes sutiles cerca de la grieta
-	float sp = sparkle_layer(uv, rift_pos, t);
-	float near_seam = 1.0 - smoothstep(0.0, 0.10, dist);
-	base_col += vec3(1.0, 0.95, 0.75) * sp * near_seam * 0.95;
+	// Destellos ascendentes sutiles cerca de la grieta (solo se evalúan cerca de la grieta)
+	if (dist < 0.105) {
+		float sp = sparkle_layer(uv, rift_pos, t);
+		float near_seam = 1.0 - smoothstep(0.0, 0.10, dist);
+		base_col += vec3(1.0, 0.95, 0.75) * sp * near_seam * 0.95;
+	}
 
 	// Oscurecimiento suave cuando hay un submenú modal abierto
 	vec3 dimmed = mix(base_col, base_col * vec3(0.38, 0.40, 0.48), dim_amount);
