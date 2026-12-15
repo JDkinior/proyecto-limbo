@@ -1,6 +1,7 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/components/peligros/grietas_espectrales.gdshader" id="1_shader_grietas"]
+[ext_resource type="Texture2D" path="res://assets/texturas/efectos/mapa_grietas_sdf.png" id="2_mapa_sdf"]
 
 [resource]
 render_priority = -1
@@ -15,3 +16,5 @@ shader_parameter/max_desplazamiento = 0.9
 shader_parameter/fuerza_emision = 4.2
 shader_parameter/grosor_grietas = 0.7
 shader_parameter/velocidad_pulso = 2.2
+shader_parameter/usar_mapa_sdf = true
+shader_parameter/mapa_grietas_sdf = ExtResource("2_mapa_sdf")

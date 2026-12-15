@@ -46,6 +46,13 @@ const SHADER_SILUETA_MOVIL: Shader = preload("res://shaders/characters/silueta_p
 var _raycast_sombra_aterrizaje: RayCast3D = null
 var _mesh_sombra_aterrizaje: MeshInstance3D = null
 var _material_sombra_aterrizaje: StandardMaterial3D = null
+var _ultima_pos_sombra: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _silueta_pares_movil: Array[Dictionary] = []
+var _silueta_mat_compartido_movil: ShaderMaterial = null
+var _silueta_movil_visible: bool = false
+var _timer_check_silueta: float = 0.0
+var _gracia_ocultar_silueta: float = 0.0
+var _rids_propios_silueta: Array[RID] = []
 
 @export_group("Salto Compartido")
 @export var FUERZA_SALTO : float = 7.5
@@ -88,6 +95,9 @@ var posicion_inicial : Vector3
 var rotacion_inicial : Vector3
 var punto_control : Vector3 = Vector3.ZERO
 var rotacion_punto_control : Vector3 = Vector3.ZERO
+var _tiene_punto_control_personalizado: bool = false
+var orden_punto_control_actual: int = -1
+var id_checkpoint_actual: String = ""
 var rotacion_inicial_camara_x : float = PITCH_DEFECTO_CAMARA
 var tiempo_desde_suelo : float = 0.0
 var tiempo_desde_salto : float = 0.0
@@ -156,6 +166,8 @@ var _ultimo_input_mov_2d: Vector2 = Vector2.ZERO
 
 signal fantasma_absorbido_en_vortice(centro: Vector3, duracion: float)
 signal fantasma_expulsado_de_vortice(impulso: Vector3)
+signal punto_control_actualizado(nueva_pos: Vector3, nueva_rot: Vector3, id_checkpoint: String)
+signal personaje_reaparecido(pos_destino: Vector3)
 
 var _nodo_vortice_origen: Node3D = null
 
@@ -620,6 +632,7 @@ func _process(delta: float):
 			rotation.x = lerp_angle(rotation.x, sync_rotation.x, factor)
 	_actualizar_interaccion_pareja(delta)
 	actualizar_sombra_aterrizaje()
+	_actualizar_oclusion_silueta_movil(delta)
 
 func _inicializar_sombra_aterrizaje() -> void:
 	if is_instance_valid(_mesh_sombra_aterrizaje):
@@ -710,6 +723,9 @@ func actualizar_sombra_aterrizaje() -> void:
 	if not is_inside_tree() or not debe_mostrar_sombra_aterrizaje():
 		_mesh_sombra_aterrizaje.visible = false
 		return
+	if is_on_floor() and _mesh_sombra_aterrizaje.visible and global_position.distance_squared_to(_ultima_pos_sombra) < 0.0004:
+		return
+	_ultima_pos_sombra = global_position
 	_raycast_sombra_aterrizaje.collision_mask = collision_mask
 	_raycast_sombra_aterrizaje.target_position = Vector3(0.0, -SOMBRA_DISTANCIA_MAX, 0.0)
 	_raycast_sombra_aterrizaje.force_raycast_update()
@@ -1607,18 +1623,38 @@ func _al_resetear_estados():
 	# Hook virtual para subclases
 	pass
 
-func establecer_punto_control(nueva_pos: Vector3, nueva_rot: Vector3 = Vector3.ZERO) -> void:
+func establecer_punto_control(
+	nueva_pos: Vector3,
+	nueva_rot: Vector3 = Vector3.ZERO,
+	aplicar_rotacion: bool = false,
+	orden: int = -1,
+	id_checkpoint: String = ""
+) -> void:
 	punto_control = nueva_pos
-	if nueva_rot != Vector3.ZERO:
+	_tiene_punto_control_personalizado = true
+	if aplicar_rotacion or nueva_rot != Vector3.ZERO:
 		rotacion_punto_control = nueva_rot
+	if orden >= 0:
+		orden_punto_control_actual = orden
+	if not id_checkpoint.is_empty():
+		id_checkpoint_actual = id_checkpoint
+	punto_control_actualizado.emit(punto_control, rotacion_punto_control, id_checkpoint_actual)
+
+func limpiar_punto_control() -> void:
+	punto_control = posicion_inicial
+	rotacion_punto_control = rotacion_inicial
+	_tiene_punto_control_personalizado = false
+	orden_punto_control_actual = -1
+	id_checkpoint_actual = ""
 
 func reaparecer() -> void:
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_dano()
 
-	var destino = punto_control if punto_control != Vector3.ZERO else posicion_inicial
-	var rot_dest = rotacion_punto_control if punto_control != Vector3.ZERO else rotacion_inicial
+	var usar_cp: bool = _tiene_punto_control_personalizado or punto_control != Vector3.ZERO
+	var destino = punto_control if usar_cp else posicion_inicial
+	var rot_dest = rotacion_punto_control if usar_cp else rotacion_inicial
 	global_position = destino
 	velocity = Vector3.ZERO
 	rotation = rot_dest
@@ -1675,6 +1711,7 @@ func reaparecer() -> void:
 	propagate_call("reset_physics_interpolation")
 	if pivote_camara and pivote_camara.top_level:
 		pivote_camara.propagate_call("reset_physics_interpolation")
+	personaje_reaparecido.emit(destino)
 
 func _comprobar_caida_vacio() -> bool:
 	if global_position.y < LIMITE_CAIDA_Y:
@@ -2014,7 +2051,73 @@ func actualizar_silueta_oclusion() -> void:
 	if not nodo_modelo:
 		return
 
+	_silueta_pares_movil.clear()
+	_silueta_movil_visible = false
+	_silueta_mat_compartido_movil = null
+	_rids_propios_silueta = [get_rid()]
 	_aplicar_silueta_recursiva(nodo_modelo)
+
+func _actualizar_oclusion_silueta_movil(delta: float) -> void:
+	if _silueta_pares_movil.is_empty() or not silueta_activa:
+		return
+	if not is_inside_tree() or not is_visible_in_tree():
+		if _silueta_movil_visible:
+			_establecer_silueta_movil_visible(false)
+		return
+	_timer_check_silueta += delta
+	if _timer_check_silueta < 0.06:
+		return
+	_timer_check_silueta = 0.0
+
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
+	if not is_instance_valid(cam):
+		if _silueta_movil_visible:
+			_establecer_silueta_movil_visible(false)
+		return
+
+	var cam_pos := cam.global_position
+	if global_position.distance_squared_to(cam_pos) > 2500.0:
+		if _silueta_movil_visible:
+			_establecer_silueta_movil_visible(false)
+		return
+
+	var space_state := get_world_3d().direct_space_state if get_world_3d() else null
+	if space_state == null:
+		return
+
+	var ocluido := false
+	for offset_y in [0.75, 1.25]:
+		var objetivo := global_position + Vector3(0.0, offset_y, 0.0)
+		var dist_cam_sq := cam_pos.distance_squared_to(objetivo)
+		if dist_cam_sq < 0.64:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(cam_pos, objetivo, 1, _rids_propios_silueta)
+		query.hit_from_inside = false
+		query.hit_back_faces = false
+		var hit := space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"]
+			if hit_pos.distance_squared_to(objetivo) > 0.2025: # > 0.45 m de separación
+				ocluido = true
+				break
+
+	if ocluido:
+		_gracia_ocultar_silueta = 0.16
+		if not _silueta_movil_visible:
+			_establecer_silueta_movil_visible(true)
+	else:
+		if _gracia_ocultar_silueta > 0.0:
+			_gracia_ocultar_silueta = maxf(_gracia_ocultar_silueta - 0.06, 0.0)
+		if _gracia_ocultar_silueta <= 0.0 and _silueta_movil_visible:
+			_establecer_silueta_movil_visible(false)
+
+func _establecer_silueta_movil_visible(visible_sil: bool) -> void:
+	_silueta_movil_visible = visible_sil
+	for par in _silueta_pares_movil:
+		var mat_base: Material = par["mat"]
+		if is_instance_valid(mat_base):
+			mat_base.next_pass = par["silueta"] if visible_sil else null
 
 func _crear_material_silueta_movil() -> ShaderMaterial:
 	var mat_sil := ShaderMaterial.new()
@@ -2059,7 +2162,10 @@ func _aplicar_silueta_recursiva(nodo: Node) -> void:
 						np.albedo_color = color_silueta
 				elif es_movil and silueta_activa:
 					mat_clon.stencil_mode = BaseMaterial3D.STENCIL_MODE_DISABLED
-					mat_clon.next_pass = _crear_material_silueta_movil()
+					mat_clon.next_pass = null
+					if _silueta_mat_compartido_movil == null:
+						_silueta_mat_compartido_movil = _crear_material_silueta_movil()
+					_silueta_pares_movil.append({"mat": mat_clon, "silueta": _silueta_mat_compartido_movil})
 				else:
 					mat_clon.stencil_mode = BaseMaterial3D.STENCIL_MODE_DISABLED
 					mat_clon.next_pass = null
@@ -2082,7 +2188,10 @@ func _aplicar_silueta_recursiva(nodo: Node) -> void:
 					np.render_priority = 20
 					mat_clon_sh.next_pass = np
 				elif es_movil and silueta_activa:
-					mat_clon_sh.next_pass = _crear_material_silueta_movil()
+					mat_clon_sh.next_pass = null
+					if _silueta_mat_compartido_movil == null:
+						_silueta_mat_compartido_movil = _crear_material_silueta_movil()
+					_silueta_pares_movil.append({"mat": mat_clon_sh, "silueta": _silueta_mat_compartido_movil})
 				else:
 					mat_clon_sh.next_pass = null
 				nodo.set_surface_override_material(s, mat_clon_sh)

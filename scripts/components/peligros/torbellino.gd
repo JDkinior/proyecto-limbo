@@ -140,8 +140,32 @@ func _ready() -> void:
 
 	if Engine.is_editor_hint():
 		return
+	set_notify_transform(false)
 	_configurar_areas()
 	_inicializar_disparadores()
+	_configurar_visibilidad_pantalla()
+	if not se_mueve and _cuerpos_en_influencia.is_empty():
+		set_physics_process(false)
+
+func _configurar_visibilidad_pantalla() -> void:
+	var vis := VisibleOnScreenNotifier3D.new()
+	vis.name = "VisibilidadPantalla"
+	vis.aabb = AABB(Vector3(-6.0, -2.0, -6.0), Vector3(12.0, 12.0, 12.0))
+	vis.screen_entered.connect(func():
+		set_process(true)
+		for p in _particulas_todas:
+			if is_instance_valid(p):
+				if (p == particulas_hojas or p == particulas_hojas_2) and not mostrar_hojas:
+					continue
+				p.emitting = true
+	)
+	vis.screen_exited.connect(func():
+		set_process(false)
+		for p in _particulas_todas:
+			if is_instance_valid(p):
+				p.emitting = false
+	)
+	add_child(vis)
 
 func _guardar_datos_base() -> void:
 	if _datos_base_guardados:
@@ -321,12 +345,13 @@ func _procesar_movimiento_patrulla(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_tiempo_acumulado += delta
-	if typeof(_escala_previa) != TYPE_VECTOR3:
-		_escala_previa = scale
-		_actualizar_adaptacion_escala()
-	elif not scale.is_equal_approx(_escala_previa):
-		_actualizar_adaptacion_escala()
-		_escala_previa = scale
+	if Engine.is_editor_hint():
+		if typeof(_escala_previa) != TYPE_VECTOR3:
+			_escala_previa = scale
+			_actualizar_adaptacion_escala()
+		elif not scale.is_equal_approx(_escala_previa):
+			_actualizar_adaptacion_escala()
+			_escala_previa = scale
 	_animar_visuales(delta)
 
 func _animar_visuales(delta: float) -> void:
@@ -414,10 +439,13 @@ func _on_influencia_body_entered(body: Node3D) -> void:
 		return
 	if body is CharacterBody3D and not _cuerpos_en_influencia.has(body):
 		_cuerpos_en_influencia.append(body)
+		set_physics_process(true)
 
 func _on_influencia_body_exited(body: Node3D) -> void:
 	if body is CharacterBody3D:
 		_cuerpos_en_influencia.erase(body)
+		if not se_mueve and _cuerpos_en_influencia.is_empty():
+			set_physics_process(false)
 		if body.has_method("es_activo") and body.es_activo():
 			var vib = _get_vibration_manager()
 			if is_instance_valid(vib):

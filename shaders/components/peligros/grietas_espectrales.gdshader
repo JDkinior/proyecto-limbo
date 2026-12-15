@@ -24,6 +24,8 @@ uniform float max_desplazamiento : hint_range(0.02, 1.5) = 0.9;
 uniform float fuerza_emision : hint_range(1.0, 12.0) = 4.2;
 uniform float grosor_grietas : hint_range(0.0, 2.5) = 1.0;
 uniform float velocidad_pulso : hint_range(0.0, 6.0) = 2.2;
+uniform bool usar_mapa_sdf = true;
+uniform sampler2D mapa_grietas_sdf : filter_linear, repeat_disable;
 
 varying vec3 v_pos_local;
 varying vec3 v_ray_dir_local;
@@ -141,6 +143,15 @@ float eval_grietas(vec2 p_coord, float detalle) {
 	return min_d;
 }
 
+float eval_grietas_fast(vec2 p_coord, float detalle) {
+	if (usar_mapa_sdf) {
+		vec2 uv_tex = clamp(p_coord * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+		vec2 rg = textureLod(mapa_grietas_sdf, uv_tex, 0.0).rg;
+		return mix(rg.g, rg.r, clamp(detalle, 0.0, 1.0)) * 4.0 / max(grosor_grietas, 0.001);
+	}
+	return eval_grietas(p_coord, detalle);
+}
+
 void vertex() {
 	v_pos_local = VERTEX;
 	// Posición de la cámara en el espacio local del objeto
@@ -156,7 +167,7 @@ void fragment() {
 	}
 
 	// 1. Apertura en la superficie del terreno (Y = 0)
-	float d_surf = eval_grietas(uv_c, 1.0);
+	float d_surf = eval_grietas_fast(uv_c, 1.0);
 	if (d_surf >= 1.0) {
 		discard;
 	}
@@ -173,8 +184,8 @@ void fragment() {
 	}
 
 	// 4. Ray marching con pasos adaptativos al angulo + biseccion (sin escalones visibles)
-	const int MAX_STEPS = 40;
-	int n_steps = clamp(int(ceil(len_delta / 0.010)), 8, MAX_STEPS);
+	const int MAX_STEPS = 14;
+	int n_steps = clamp(int(ceil(len_delta / 0.035)), 6, MAX_STEPS);
 	float step_size = 1.0 / float(n_steps);
 	// Jitter por pixel (ruido de gradiente entrelazado): rompe las capas por paso de muestreo
 	float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -187,13 +198,13 @@ void fragment() {
 			break;
 		}
 		float t = min((float(i) - 1.0 + jit) * step_size, 1.0);
-		float dt = eval_grietas(uv_c + delta_uv * t, (1.0 - t) * (1.0 - t));
+		float dt = eval_grietas_fast(uv_c + delta_uv * t, (1.0 - t) * (1.0 - t));
 		if (dt >= 1.0 - 0.22 * t) {
 			float lo = t_prev;
 			float hi = t;
-			for (int k = 0; k < 7; k++) {
+			for (int k = 0; k < 3; k++) {
 				float mid = 0.5 * (lo + hi);
-				if (eval_grietas(uv_c + delta_uv * mid, (1.0 - mid) * (1.0 - mid)) >= 1.0 - 0.22 * mid) {
+				if (eval_grietas_fast(uv_c + delta_uv * mid, (1.0 - mid) * (1.0 - mid)) >= 1.0 - 0.22 * mid) {
 					hi = mid;
 				} else {
 					lo = mid;
@@ -211,7 +222,7 @@ void fragment() {
 
 	// 5. Coordenadas y distancia en el punto de impacto
 	vec2 p_hit = uv_c + delta_uv * t_hit;
-	float d_hit = eval_grietas(p_hit, (1.0 - t_hit) * (1.0 - t_hit));
+	float d_hit = eval_grietas_fast(p_hit, (1.0 - t_hit) * (1.0 - t_hit));
 
 	// 6. Sombreado de la pared rocosa según profundidad t_hit
 	vec3 col_pared = mix(color_borde_sombra.rgb, color_pared_oscura.rgb, clamp(t_hit * 1.5, 0.0, 1.0));
