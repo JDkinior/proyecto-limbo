@@ -63,6 +63,9 @@ func _ejecutar_destruccion() -> void:
 	if is_instance_valid(particulas_escombros):
 		particulas_escombros.restart()
 		particulas_escombros.emitting = true
+	var am_m = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_m):
+		am_m.reproducir_3d("muro_romper", global_position, -0.5, 1.0, 0.05)
 		
 	signal_destruido.emit()
 	print("[MuroAgrietado] '%s' ¡DESTRUIDO por embate físico!" % name)

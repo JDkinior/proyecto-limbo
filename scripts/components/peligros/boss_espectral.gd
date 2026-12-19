@@ -1070,6 +1070,9 @@ func _lanzar_rafaga_tornados(fantasma: Node3D) -> void:
 		_: _cooldown_tornado = maxf(cooldown_tornado_base - 1.25, 1.0)
 
 	_configurar_particulas_carga(false, Color.CYAN)
+	var am_bt = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_bt):
+		am_bt.reproducir_3d("boss_tornado", global_position, -1.5, 1.0, 0.05, 42.0)
 
 	var pos_boss := global_position if is_inside_tree() else position
 	var dir_base := Vector3.BACK
@@ -3520,6 +3523,9 @@ func _feedback_golpe(vivo: Node3D, es_final: bool) -> void:
 	var vm := get_node_or_null("/root/VibrationManager")
 	if is_instance_valid(vm) and vm.has_method("vibrar_impacto_fuerte"):
 		vm.vibrar_impacto_fuerte()
+	var am_bd = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_bd):
+		am_bd.reproducir_3d("boss_derrota" if es_final else "boss_dano", global_position, 0.0, 1.0, 0.03, 45.0)
 
 func _hit_stop(dur: float) -> void:
 	if dur <= 0.0 or _hit_stop_activo or not is_inside_tree():

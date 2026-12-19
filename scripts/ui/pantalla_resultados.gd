@@ -143,6 +143,10 @@ func _cargar_datos_resultados() -> void:
 		lbl_rango_sub.text = desc_rango
 		lbl_rango_sub.modulate = color_rango
 
+	var am_res = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_res):
+		am_res.reproducir_sfx("resultado_rango_s" if (rango == "S" or rango == "A") else "resultado_rango_ok", -2.5, 1.0, 0.0, &"UI")
+
 func _on_btn_siguiente_pressed() -> void:
 	if companero_desconectado: return
 	

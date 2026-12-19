@@ -177,6 +177,9 @@ func _activar_resonancia() -> void:
 	if is_instance_valid(particulas):
 		particulas.emitting = true
 		particulas.restart()
+	var am_cr = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_cr):
+		am_cr.reproducir_3d("cristal_resonancia", global_position, -3.5, 1.0, 0.06, 26.0, 350)
 
 func _desactivar_resonancia() -> void:
 	_esta_resonando = false

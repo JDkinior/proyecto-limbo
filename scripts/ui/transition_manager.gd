@@ -257,6 +257,10 @@ func iniciar_con_transicion(personaje: String, callback: Callable) -> void:
 	_personaje_activo = personaje
 	_preparar_contenido_personaje(personaje)
 	estado = Estado.FADE_IN
+	var am_tr = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_tr):
+		am_tr.detener_todos_los_loops()
+		am_tr.reproducir_ui("ui_transicion", -5.5)
 	
 	# Hacemos visible el CanvasLayer y arrancamos el fondo en transparente
 	visible = true

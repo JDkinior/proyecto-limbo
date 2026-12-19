@@ -200,6 +200,9 @@ func _ejecutar_activacion(personaje: Node3D) -> bool:
 			var vib_mgr := get_node_or_null("/root/VibrationManager") if is_inside_tree() else null
 			if is_instance_valid(vib_mgr) and vib_mgr.has_method("vibrar_checkpoint") and personaje.has_method("es_activo") and personaje.es_activo():
 				vib_mgr.vibrar_checkpoint()
+			var am_cp := get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am_cp):
+				am_cp.reproducir_sfx("checkpoint_activado", -2.0, 1.0, 0.0)
 
 		var nivel := _buscar_nivel_actual()
 		if is_instance_valid(nivel) and nivel.has_method("registrar_checkpoint_activado"):

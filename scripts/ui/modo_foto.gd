@@ -772,6 +772,9 @@ func tomar_foto() -> void:
 	var grid_estaba_activa = _cuadricula_activa
 	if is_instance_valid(hud_contenedor): hud_contenedor.visible = false
 	if is_instance_valid(rect_cuadricula): rect_cuadricula.visible = false
+	var am_f = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_f):
+		am_f.reproducir_ui("foto_obturador", -2.0)
 	
 	# Esperar al siguiente cuadro renderizado para garantizar que la pantalla está completamente limpia
 	await RenderingServer.frame_post_draw

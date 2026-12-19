@@ -457,6 +457,9 @@ func _exit_tree() -> void:
 		vib.detener_succion_torbellino()
 		if vib.has_method("detener_vibracion_puerta"):
 			vib.detener_vibracion_puerta("torbellino_" + str(get_instance_id()), false)
+	var am_ex = get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if is_instance_valid(am_ex):
+		am_ex.detener_loop("torbellino_" + str(get_instance_id()), 0.1)
 
 func _get_vibration_manager() -> Node:
 	if Engine.is_editor_hint() or not is_inside_tree():
@@ -502,6 +505,9 @@ func _disparar_efecto_absorcion() -> void:
 	var vib = _get_vibration_manager()
 	if is_instance_valid(vib) and vib.has_method("vibrar_dano"):
 		vib.vibrar_dano()
+	var am_ab = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ab):
+		am_ab.reproducir_3d("vortice_absorber", global_position, -2.0)
 	if is_instance_valid(luz_nucleo):
 		var tween = create_tween()
 		tween.tween_property(luz_nucleo, "light_energy", 4.0, 0.15)

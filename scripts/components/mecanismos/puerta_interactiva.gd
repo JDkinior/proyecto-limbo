@@ -57,9 +57,14 @@ func _calcular_factor_proximidad_jugador() -> float:
 	return clampf(1.0 - ((distancia_min - 5.0) / 19.0), 0.15, 1.0)
 
 func _detener_vibracion_puerta_actual(con_impacto_final: bool = true, factor: float = 1.0) -> void:
+	var id_puerta = "puerta_" + str(get_instance_id())
 	if is_instance_valid(VibrationManager):
-		var id_puerta = "puerta_" + str(get_instance_id())
 		VibrationManager.detener_vibracion_puerta(id_puerta, con_impacto_final, factor)
+	var am_p = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_p):
+		am_p.detener_loop(id_puerta, 0.14)
+		if con_impacto_final and factor > 0.02:
+			am_p.reproducir_3d("puerta_encaje", global_position, -2.0 + linear_to_db(maxf(factor, 0.2)))
 
 func actualizar_comportamiento(activo: bool) -> void:
 	# En el arranque inicial, no reproducir animación ni vibración
@@ -82,6 +87,10 @@ func actualizar_comportamiento(activo: bool) -> void:
 	# Iniciar vibración háptica continua mientras la puerta se mueve
 	if factor_prox > 0.0 and is_instance_valid(VibrationManager):
 		VibrationManager.iniciar_vibracion_puerta(id_puerta, tiempo_transicion, factor_prox)
+	if factor_prox > 0.0:
+		var am_ini = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_ini):
+			am_ini.iniciar_loop(id_puerta, "loop_puerta", global_position, -8.0, 1.0)
 		
 	tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	

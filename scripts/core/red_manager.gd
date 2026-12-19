@@ -1162,6 +1162,12 @@ func _completar_transicion_camara(nuevo_personaje: String, destino: CharacterBas
 		_camara_transicion.current = false
 		_camara_transicion.environment = null
 
+	var am_sw = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_sw):
+		var es_fant_sw := (nuevo_personaje == "fantasma")
+		am_sw.reproducir_sfx("cambio_a_fantasma" if es_fant_sw else "cambio_a_vivo", -9.5, 1.0, 0.02)
+		am_sw.establecer_ambiente_reino(es_fant_sw)
+
 	transicion_camara_completada.emit(nuevo_personaje)
 	print("[RedManager] Transición de cámara completada sin saltos angulares. Controlando: ", nuevo_personaje)
 

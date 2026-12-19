@@ -399,6 +399,9 @@ func _ejecutar_caida() -> void:
 		_particulas_hojas_caida.emitting = true
 
 	caida_iniciada.emit()
+	var am_ac = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ac):
+		am_ac.reproducir_3d("arbol_caer", global_position, 2.0, 1.0, 0.05, 48.0)
 
 func _aplicar_transform_caida(angulo_grados: float, progreso_hundimiento: float) -> void:
 	var rad := deg_to_rad(angulo_grados)
@@ -463,6 +466,9 @@ func _alcanzar_impacto() -> void:
 		var vivo := _obtener_vivo()
 		if is_instance_valid(vivo) and vivo.global_position.distance_to(_pos_inicial) <= 12.0:
 			vib_mgr.vibrar_aterrizaje(1.1)
+	var am_ai = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ai):
+		am_ai.reproducir_3d("arbol_impacto", _pos_inicial, 2.5, 1.0, 0.05, 48.0)
 
 	caida_impactada.emit()
 

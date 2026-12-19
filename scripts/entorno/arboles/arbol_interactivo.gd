@@ -197,6 +197,9 @@ func recibir_choque_dash(atacante: Node3D, _punto: Vector3 = Vector3.ZERO, norma
 		_particulas_choque.emitting = true
 
 	arbol_sacudido.emit(atacante)
+	var am_ar = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ar):
+		am_ar.reproducir_3d("arbol_sacudida", global_position, -2.5, 1.0, 0.07)
 
 func obtener_aura_brillo() -> float:
 	return _aura_brillo_actual

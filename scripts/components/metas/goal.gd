@@ -112,6 +112,9 @@ func _verificar_activacion() -> void:
 
 		_meta_activada = true
 		print("[Goal] ¡Ambos personajes están dentro de la meta! Mostrando pantalla de resultados...")
+		var am_goal = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_goal):
+			am_goal.reproducir_sfx("meta_victoria", -1.5, 1.0, 0.0)
 
 		if is_instance_valid(ScoreManager):
 			ScoreManager.detener_cronometro()

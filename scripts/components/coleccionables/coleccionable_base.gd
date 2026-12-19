@@ -59,6 +59,10 @@ func _ejecutar_efecto_recoleccion() -> void:
 
 	if is_instance_valid(VibrationManager):
 		VibrationManager.vibrar_coleccionable()
+	var am_col = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_col):
+		var tipo_col := "fantasma" if ("fantasma" in name.to_lower() or is_in_group("monedas_fantasma")) else "vivo"
+		am_col.reproducir_coleccionable(tipo_col, global_position)
 	
 	# Desactivar colisiones de inmediato
 	set_deferred("monitoring", false)

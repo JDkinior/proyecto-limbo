@@ -26,3 +26,6 @@ func rpc_aplicar_impulso(impulso: Vector3) -> void:
 	# Solo el peer que simula la física (el que no está congelado) aplica la fuerza física real
 	if not freeze:
 		apply_central_impulse(impulso)
+		var am_c = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_c):
+			am_c.reproducir_3d("caja_empujar", global_position, -3.0, 1.0, 0.06, 26.0, 120)

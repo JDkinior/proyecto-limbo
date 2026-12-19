@@ -46,6 +46,8 @@ var _squash_stretch_fantasma: Vector3 = Vector3.ONE
 var _offset_y_squash_fantasma: float = 0.0
 var _pulso_luz_salto: float = 0.0
 var _estaba_en_suelo_fantasma: bool = true
+var _loop_planeo_activo: bool = false
+var _loop_mover_activo: bool = false
 var _vel_y_remoto_anterior_fantasma: float = 0.0
 
 ## Control de reproducción de animaciones del fantasma (Idle y flotar/movimiento).
@@ -314,6 +316,33 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 
 	var planeando = esta_planeando()
 	var en_vortice = esta_absorbido_en_vortice()
+	if es_activo():
+		var am_p = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if planeando and not _loop_planeo_activo:
+			_loop_planeo_activo = true
+			if is_instance_valid(am_p):
+				am_p.iniciar_loop("fantasma_planeo", "loop_planeo", global_position, -12.5, 1.0)
+		elif planeando and _loop_planeo_activo:
+			if is_instance_valid(am_p):
+				am_p.actualizar_loop("fantasma_planeo", 1.0, 1.0, global_position)
+		elif not planeando and _loop_planeo_activo:
+			_loop_planeo_activo = false
+			if is_instance_valid(am_p):
+				am_p.detener_loop("fantasma_planeo", 0.18)
+
+		var moviendo_hum := (not planeando) and (not (is_instance_valid(habilidad_posesion) and habilidad_posesion.esta_poseyendo())) and vel_horizontal > 0.45
+		if moviendo_hum:
+			var factor_vel_m := clampf(vel_horizontal / VELOCIDAD, 0.25, 1.0)
+			if not _loop_mover_activo:
+				_loop_mover_activo = true
+				if is_instance_valid(am_p):
+					am_p.iniciar_loop("fantasma_mover", "loop_fantasma_mover", global_position, -15.5, 1.0)
+			elif is_instance_valid(am_p):
+				am_p.actualizar_loop("fantasma_mover", factor_vel_m, lerpf(0.95, 1.08, factor_vel_m), global_position)
+		elif _loop_mover_activo:
+			_loop_mover_activo = false
+			if is_instance_valid(am_p):
+				am_p.detener_loop("fantasma_mover", 0.18)
 	var en_aura = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa()
 	var factor_vel = clampf(vel_horizontal / VELOCIDAD, 0.0, 1.0)
 
@@ -789,6 +818,9 @@ func recibir_pisada_de_companero() -> void:
 	_en_compresion_pisada = true
 	_pulso_luz_salto = 0.85
 	_emitir_rafaga_particulas_impacto_fantasma(false)
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am):
+		am.reproducir_3d("fantasma_squish", global_position, -2.5, 1.0, 0.05)
 
 @rpc("any_peer", "call_local", "unreliable")
 func rpc_recibir_pisada_de_companero() -> void:
@@ -963,11 +995,28 @@ func _iniciar_animacion_aterrizaje_fantasma(vel_y: float) -> void:
 func _al_realizar_salto(numero_salto: int):
 	super(numero_salto)
 	_iniciar_animacion_salto_fantasma()
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am):
+		am.reproducir_3d("fantasma_salto", global_position, -3.5, 1.0, 0.05)
 
 func _al_aterrizar(vel_y: float) -> void:
 	super(vel_y)
 	_iniciar_animacion_aterrizaje_fantasma(vel_y)
 	_emitir_rafaga_particulas_impacto_fantasma(vel_y < -4.5)
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am):
+		am.reproducir_3d("fantasma_aterrizar", global_position, -5.0, 1.0, 0.05)
+
+func _exit_tree() -> void:
+	var am = get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if _loop_planeo_activo:
+		_loop_planeo_activo = false
+		if is_instance_valid(am):
+			am.detener_loop("fantasma_planeo", 0.1)
+	if _loop_mover_activo:
+		_loop_mover_activo = false
+		if is_instance_valid(am):
+			am.detener_loop("fantasma_mover", 0.1)
 
 func _al_iniciar_derrape(velocidad: float, direccion_input: Vector3) -> void:
 	super(velocidad, direccion_input)

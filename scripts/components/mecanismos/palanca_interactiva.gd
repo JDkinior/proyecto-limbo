@@ -78,6 +78,9 @@ func _set_estado(activo: bool) -> void:
 	esta_activa = activo
 	if is_instance_valid(VibrationManager):
 		VibrationManager.vibrar_mecanismo()
+	var am_pal = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_pal):
+		am_pal.reproducir_3d("palanca_activar" if activo else "palanca_desactivar", global_position, -2.5, 1.0, 0.04)
 	if es_temporizada and esta_activa:
 		_timer_retorno = tiempo_retorno
 		

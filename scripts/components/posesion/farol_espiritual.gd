@@ -63,6 +63,9 @@ func _al_iniciar_posesion() -> void:
 		luz_foco.light_energy = energia_luz_posesion
 		luz_foco.spot_range = rango_luz
 		luz_foco.spot_angle = angulo_apertura_luz
+	var am_fe = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_fe):
+		am_fe.reproducir_3d("farol_encender", global_position, -2.5)
 
 func _al_terminar_posesion() -> void:
 	if is_instance_valid(luz_foco):
@@ -78,6 +81,9 @@ func _on_objeto_entro_haz(area_o_cuerpo: Node) -> void:
 		return
 	if area_o_cuerpo is Node3D and not area_o_cuerpo in _objetos_iluminados_actuales:
 		_objetos_iluminados_actuales.append(area_o_cuerpo as Node3D)
+		var am_fr = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_fr):
+			am_fr.reproducir_3d("farol_revelar", area_o_cuerpo.global_position, -3.0, 1.0, 0.04, 28.0, 220)
 		if area_o_cuerpo.has_method("activar_por_luz"):
 			area_o_cuerpo.activar_por_luz(true)
 		haz_iluminando_objeto.emit(area_o_cuerpo as Node3D)

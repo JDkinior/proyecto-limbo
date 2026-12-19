@@ -38,6 +38,9 @@ func _on_body_entered(body: Node) -> void:
 	# Ocultar inmediatamente en el lado local para 0-lag visual
 	hide()
 	set_deferred("monitoring", false)
+	var am_g = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_g):
+		am_g.reproducir_coleccionable("gema", global_position)
 
 	# Solo la autoridad aplica el efecto y emite el RPC
 	var es_offline = (multiplayer.multiplayer_peer == null or

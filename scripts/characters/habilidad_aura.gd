@@ -130,6 +130,11 @@ func _process(delta: float):
 		estado_cambiado.emit(false, progreso)
 		if cooldown_actual == 0.0:
 			estado_cambiado.emit(false, 1.0) # 1.0 = Habilidad totalmente lista
+			var p_ready := get_parent()
+			if not is_instance_valid(p_ready) or not p_ready.has_method("es_activo") or p_ready.es_activo():
+				var am_r = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+				if is_instance_valid(am_r):
+					am_r.reproducir_sfx("aura_lista", -8.0, 1.0, 0.02)
 
 	if not activa:
 		return
@@ -197,6 +202,10 @@ func _process(delta: float):
 		if not is_instance_valid(p) or not p.has_method("es_activo") or p.es_activo():
 			var ratio_radio = clampf(radio_actual / maxf(radio_maximo, 0.1), 0.20, 1.0)
 			vm.actualizar_intensidad_aura(ratio_radio)
+	var am_u = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_u):
+		var ratio_a = clampf(radio_actual / maxf(radio_maximo, 0.1), 0.15, 1.0)
+		am_u.actualizar_loop("aura_" + str(get_instance_id()), ratio_a, lerpf(0.92, 1.05, ratio_a), global_position)
 
 	# Zona de disolución final (últimos 1.2 metros):
 	# Se desvanece la opacidad con smoothstep y se aplana la altura para evitar que
@@ -276,6 +285,10 @@ func _iniciar_retraccion_rapida():
 		var p = get_parent()
 		if not is_instance_valid(p) or not p.has_method("es_activo") or p.es_activo():
 			vm_ret.detener_vibracion_aura(true)
+	var am_ret = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ret):
+		am_ret.detener_loop("aura_" + str(get_instance_id()), 0.18)
+		am_ret.reproducir_3d("aura_retraer", global_position, -4.0)
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_activar_aura():
@@ -311,6 +324,10 @@ func rpc_activar_aura():
 		var p = get_parent()
 		if not is_instance_valid(p) or not p.has_method("es_activo") or p.es_activo():
 			vm_act.iniciar_vibracion_aura(1.0)
+	var am_act = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_act):
+		am_act.reproducir_3d("aura_activar", global_position, -2.5)
+		am_act.iniciar_loop("aura_" + str(get_instance_id()), "loop_aura", global_position, -11.0, 1.0)
 
 func desactivar():
 	if _es_multijugador_en_linea():
@@ -329,6 +346,9 @@ func _finalizar_aura_local() -> void:
 		var p = get_parent()
 		if not is_instance_valid(p) or not p.has_method("es_activo") or p.es_activo():
 			vm_des.detener_vibracion_aura(true)
+	var am_des = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_des):
+		am_des.detener_loop("aura_" + str(get_instance_id()), 0.2)
 
 	_aplicar_opacidad(0.0)
 
@@ -377,3 +397,6 @@ func _exit_tree() -> void:
 	var vm = _obtener_vibration_manager()
 	if vm:
 		vm.detener_vibracion_aura(false)
+	var am = get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if is_instance_valid(am):
+		am.detener_loop("aura_" + str(get_instance_id()), 0.05)

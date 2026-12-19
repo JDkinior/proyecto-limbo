@@ -64,6 +64,8 @@ var _anim_actual: String = ""
 var _pos_anterior_remoto: Vector3 = Vector3.ZERO
 var _pos_y_inicial_vivo: float = 0.129
 var _tiempo_paso_vivo: float = 0.0
+var _indice_paso_previo: int = -1
+var _silenciar_siguiente_sfx_salto: bool = false
 var _balanceo_paso_actual: float = 0.0
 ## Desactivado por ahora: poner en true para reactivar el frontflip del doble salto
 const HABILITAR_GIRO_DOBLE_SALTO: bool = false
@@ -329,6 +331,7 @@ func _physics_process(delta: float):
 			tiempo_desde_salto = TIEMPO_BUFFER_SALTO + 0.1
 			_tiempo_ventana_salto_ground_pound = 0.0
 			_tiempo_squash_ground_pound = 0.0
+			_silenciar_siguiente_sfx_salto = true
 			_al_realizar_salto(1)
 			_tiempo_despegue_salto_vivo = 0.22 # Despegue elástico estirado
 			_fuerza_despegue_especial = 1.38 # Estiramiento vertical de gelatina suprema
@@ -340,6 +343,9 @@ func _physics_process(delta: float):
 			var vib_mgr = _get_vibration_manager()
 			if es_activo() and is_instance_valid(vib_mgr):
 				vib_mgr.vibrar_impacto_fuerte()
+			var am_sup = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am_sup):
+				am_sup.reproducir_3d("vivo_super_salto", global_position, -1.0, 1.0, 0.03)
 	else:
 		if is_instance_valid(luz_vivo) and (not is_equal_approx(luz_vivo.light_energy, _luz_energia_base) or not is_equal_approx(luz_vivo.omni_range, _luz_rango_base)):
 			var factor_suave: float = minf(8.0 * delta, 1.0)
@@ -381,12 +387,16 @@ func _physics_process(delta: float):
 			_fantasma_objetivo_rebote = null
 			velocity.y = FUERZA_SALTO
 			saltos_realizados = 1
+			_silenciar_siguiente_sfx_salto = not (objetivo_previo != null and objetivo_previo.is_in_group("enemigos_espectrales"))
 			_al_realizar_salto(1)
 			_tiempo_despegue_salto_vivo = 0.17
 			_fuerza_despegue_especial = 1.05
 			# Si el objetivo es un enemigo espectral, no duplicamos el anillo de partículas en los pies de Vivo
 			if not (objetivo_previo != null and objetivo_previo.is_in_group("enemigos_espectrales")):
 				_emitir_rafaga_particulas_impacto(true)
+				var am_reb = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+				if is_instance_valid(am_reb):
+					am_reb.reproducir_3d("vivo_rebote_fantasma", global_position, -1.5, 1.0, 0.04)
 			var vib_mgr = _get_vibration_manager()
 			if es_activo() and is_instance_valid(vib_mgr):
 				vib_mgr.vibrar_salto(1)
@@ -605,6 +615,9 @@ func ejecutar_embate() -> void:
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_embate()
+	var am_emb = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_emb):
+		am_emb.reproducir_3d("vivo_embate" if is_on_floor() else "vivo_dive", global_position, -4.0, 1.0, 0.05)
 
 	# 1. Obtener la dirección deseada (Input del joystick/teclado relativo a la cámara)
 	var dir_input = obtener_direccion_movimiento()
@@ -682,6 +695,9 @@ func ejecutar_ground_pound() -> void:
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_salto(1)
+	var am_gp = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_gp):
+		am_gp.reproducir_3d("vivo_ground_pound_inicio", global_position, -4.5, 1.0, 0.04, 34.0)
 
 func ejecutar_dive(dir_impulso: Vector3) -> void:
 	if is_on_floor() or _dive_realizado_en_aire:
@@ -702,6 +718,9 @@ func ejecutar_dive(dir_impulso: Vector3) -> void:
 
 	_comprobar_impacto_frontal(dir_impulso)
 	_emitir_efectos_embate()
+	var am_dive = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_dive):
+		am_dive.reproducir_3d("vivo_dive", global_position, -4.5, 1.0, 0.05)
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_embate()
@@ -715,6 +734,9 @@ func _al_aterrizar_ground_pound(_vel_y: float) -> void:
 	_estaba_en_suelo = true # Evitar que _actualizar_particulas_polvo dispare un segundo aterrizaje encima
 	_comprobar_impacto_ground_pound()
 	_emitir_rafaga_particulas_impacto(true)
+	var am_gpi = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_gpi):
+		am_gpi.reproducir_3d("vivo_ground_pound_impacto", global_position, -3.5, 1.0, 0.04, 38.0)
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_impacto_fuerte()
@@ -806,6 +828,9 @@ func _iniciar_choque_dash(normal_choque: Vector3, objetivo: Node) -> void:
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_impacto_fuerte()
+	var am_ch = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ch):
+		am_ch.reproducir_3d("vivo_choque_dash", global_position, -1.0, 1.0, 0.05)
 	choque_dash_realizado.emit(objetivo)
 
 func _emitir_efectos_embate() -> void:
@@ -1093,7 +1118,14 @@ func _procesar_inclinacion_visual(delta: float):
 			t_anim = fmod(_tiempo_paso_vivo, dur)
 
 		# Curva suave y continua (sin impactos abruptos en los extremos)
-		var fase_paso = fmod((t_anim / dur) * 2.0, 1.0)
+		var fase_paso_continua = (t_anim / dur) * 2.0
+		var idx_paso_actual = int(floor(fase_paso_continua))
+		if idx_paso_actual != _indice_paso_previo and vel_horizontal > 0.8:
+			_indice_paso_previo = idx_paso_actual
+			var am_paso = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am_paso):
+				am_paso.reproducir_3d("vivo_paso", global_position, lerpf(-19.0, -13.5, factor_vel), lerpf(0.92, 1.08, factor_vel), 0.07, 16.0, 120)
+		var fase_paso = fmod(fase_paso_continua, 1.0)
 		var curva_suave = (1.0 - cos(fase_paso * TAU)) * 0.5
 		var rebote_y = curva_suave * 0.045 * factor_vel # Rebote de paso más notorio
 		_pulso_paso_vivo = lerpf(_pulso_paso_vivo, 1.0 - curva_suave, 20.0 * delta) * factor_vel
@@ -1349,6 +1381,12 @@ func _al_realizar_salto(numero_salto: int):
 	super(numero_salto)
 	_iniciar_animacion_salto_vivo(numero_salto)
 	_emitir_rafaga_particulas_impacto(false)
+	if _silenciar_siguiente_sfx_salto:
+		_silenciar_siguiente_sfx_salto = false
+		return
+	var am_s = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_s):
+		am_s.reproducir_3d("vivo_doble_salto" if numero_salto >= 2 else "vivo_salto", global_position, -4.0, 1.0, 0.05)
 
 func _al_aterrizar(vel_y: float) -> void:
 	super(vel_y)
@@ -1518,12 +1556,18 @@ func _emitir_impacto_aterrizaje(es_fuerte: bool = false):
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_aterrizaje(1.5 if es_fuerte else 1.1)
+	var am_at = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_at):
+		am_at.reproducir_3d("vivo_aterrizar_fuerte" if es_fuerte else "vivo_aterrizar_suave", global_position, -2.0 if es_fuerte else -6.5, 1.0, 0.06)
 	_emitir_rafaga_particulas_impacto(es_fuerte)
 
 func _al_iniciar_derrape(velocidad: float, direccion_input: Vector3) -> void:
 	super(velocidad, direccion_input)
 	# Transición suave gestionada continuamente por _procesar_inclinacion_visual y _actualizar_squash_stretch_vivo
 	_emitir_rafaga_particulas_impacto(false)
+	var am_d = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_d):
+		am_d.reproducir_3d("vivo_derrape", global_position, -4.0, 1.0, 0.06)
 		
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):

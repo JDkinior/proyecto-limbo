@@ -57,8 +57,14 @@ func procesar_input_posesion(delta: float, input_dir: Vector2, _acciones: Dictio
 			var nuevo_angulo = clampf(_angulo_acumulado + delta_angulo, 0.0, max_angulo)
 			if nuevo_angulo == max_angulo and _angulo_acumulado < max_angulo:
 				limite_alcanzado.emit(true)
+				var am_el1 = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+				if is_instance_valid(am_el1):
+					am_el1.reproducir_3d("engranaje_limite", global_position, -2.5)
 			elif nuevo_angulo == 0.0 and _angulo_acumulado > 0.0:
 				limite_alcanzado.emit(false)
+				var am_el2 = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+				if is_instance_valid(am_el2):
+					am_el2.reproducir_3d("engranaje_limite", global_position, -3.5)
 			_angulo_acumulado = nuevo_angulo
 		else:
 			_angulo_acumulado += delta_angulo

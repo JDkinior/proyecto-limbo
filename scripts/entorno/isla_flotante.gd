@@ -4715,6 +4715,9 @@ func _iniciar_temblor_colapso() -> void:
 	_estado_colapso = "temblando"
 	_timer_colapso = 0.0
 	plataforma_colapsando.emit()
+	var am_pt = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_pt):
+		am_pt.reproducir_3d("plataforma_temblar", global_position, -3.0)
 	if material_alerta and is_instance_valid(_mesh_instance):
 		_mesh_instance.set_surface_override_material(0, material_alerta)
 		if _mesh_instance.mesh and _mesh_instance.mesh.get_surface_count() > 1:
@@ -4725,6 +4728,9 @@ func _iniciar_caida_colapso() -> void:
 	_estado_colapso = "caida"
 	_timer_colapso = 0.0
 	_notificar_desactivacion_a_personajes()
+	var am_pc = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_pc):
+		am_pc.reproducir_3d("plataforma_colapso", global_position, -1.5)
 	if is_instance_valid(_collision_shape):
 		_collision_shape.set_deferred("disabled", true)
 

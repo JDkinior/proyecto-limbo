@@ -305,6 +305,9 @@ func _finalizar_entrada_salto() -> void:
 	_actualizar_estado_luz_recamara()
 	
 	vivo_cargado_en_canon.emit(_jugador_cargado)
+	var am_cc = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_cc):
+		am_cc.reproducir_3d("canon_cargar", global_position, -2.0)
 	
 	if is_instance_valid(nodo_ojos):
 		nodo_ojos.activar_expresion_sorpresa()
@@ -360,6 +363,9 @@ func ejecutar_disparo() -> void:
 		nodo_mira.pulsar_disparo()
 	
 	disparo_ejecutado.emit(fuerza_disparo, dir_disparo)
+	var am_cd = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_cd):
+		am_cd.reproducir_3d("canon_disparo", global_position, 0.5, 1.0, 0.04, 42.0)
 	
 	# Vibración háptica en el disparo
 	var tree_disparo = get_tree() if is_inside_tree() else Engine.get_main_loop() as SceneTree
@@ -554,6 +560,9 @@ func _finalizar_salida_salto() -> void:
 	_cooldown_recarga = 0.6
 	_actualizar_estado_luz_recamara()
 	vivo_expulsado_de_canon.emit(vivo)
+	var am_cs = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_cs):
+		am_cs.reproducir_3d("canon_salir", global_position, -2.5)
 
 func _restaurar_colisiones_vivo(vivo: CharacterBody3D) -> void:
 	if is_instance_valid(vivo):

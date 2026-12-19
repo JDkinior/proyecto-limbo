@@ -153,6 +153,9 @@ func iniciar_picada(objeto: Node3D) -> void:
 	if is_instance_valid(estela):
 		estela.emitting = true
 		estela.amount = 25
+	var am_pic = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_pic):
+		am_pic.reproducir_3d("posesion_picada", fantasma.global_position, -2.5)
 
 func _procesar_transicion_picada(delta: float) -> void:
 	if not is_instance_valid(_objeto_destino_picada):
@@ -219,6 +222,9 @@ func _finalizar_impacto_posesion(objeto: Node3D) -> void:
 		var vib = fantasma.get_node_or_null("/root/VibrationManager")
 		if is_instance_valid(vib) and vib.has_method("vibrar_ligero"):
 			vib.vibrar_ligero()
+	var am_ent = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ent):
+		am_ent.reproducir_3d("posesion_entrar", objeto.global_position, -1.5)
 	
 	posesion_iniciada.emit(objeto)
 
@@ -231,6 +237,9 @@ func desposeer() -> void:
 	
 	# Terminar posesión en el objeto (él mismo expulsa al fantasma en el punto de eyección)
 	obj.terminar_posesion()
+	var am_sal = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_sal):
+		am_sal.reproducir_3d("posesion_salir", obj.global_position, -2.5)
 	
 	_asegurar_fantasma()
 	# Restaurar visual y física del Fantasma

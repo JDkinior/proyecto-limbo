@@ -56,6 +56,14 @@ func _ready() -> void:
 	_precalentar_pipelines_graficos()
 	
 	# 4. Si hay intro de capítulo, ocultar HUD y reproducir intro; de lo contrario inicializar directamente
+	var am_nb = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_nb):
+		var rm_nb = get_node_or_null("/root/RedManager")
+		var es_fant_ini := is_instance_valid(rm_nb) and bool(rm_nb.get("reino_espiritual_activo"))
+		am_nb.establecer_ambiente_reino(es_fant_ini)
+		if mostrar_intro_capitulo:
+			am_nb.reproducir_sfx("nivel_intro", -4.5, 1.0, 0.0, &"UI")
+
 	if mostrar_intro_capitulo:
 		_ocultar_hud_inicial()
 		_mostrar_intro_capitulo()

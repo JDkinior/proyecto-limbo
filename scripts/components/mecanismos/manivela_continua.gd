@@ -127,6 +127,10 @@ func _physics_process(delta: float) -> void:
 	var accion_presionada = is_instance_valid(_jugador_cerca) and Input.is_action_pressed("interactuar")
 	
 	if accion_presionada:
+		if not _esta_operando:
+			var am_mi = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am_mi):
+				am_mi.iniciar_loop("manivela_" + str(get_instance_id()), "loop_manivela", global_position, -6.5, 1.0)
 		_esta_operando = true
 		progreso_actual = minf(progreso_actual + velocidad_giro * delta, 1.0)
 		if is_instance_valid(rueda_giratoria):
@@ -139,6 +143,10 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(VibrationManager) and is_instance_valid(_jugador_cerca) and _jugador_cerca.has_method("es_activo") and _jugador_cerca.es_activo():
 				VibrationManager.vibrar_manivela_giro()
 	else:
+		if _esta_operando:
+			var am_ms = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am_ms):
+				am_ms.detener_loop("manivela_" + str(get_instance_id()), 0.12)
 		_esta_operando = false
 		_timer_click_manivela = 0.0
 		# Si NO está congelada por éxtasis, retrocede por gravedad

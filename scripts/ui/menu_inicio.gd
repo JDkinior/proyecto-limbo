@@ -157,6 +157,10 @@ func _ready():
 	else:
 		mostrar_panel(panel_principal)
 
+	var am_menu = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_menu):
+		am_menu.establecer_ambiente_menu()
+
 func _process(delta):
 	if is_instance_valid(lobby_ctrl):
 		lobby_ctrl.process(delta)

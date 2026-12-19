@@ -638,6 +638,9 @@ func _mostrar_siguiente_notificacion() -> void:
 	if is_instance_valid(_style_panel):
 		_style_panel.border_color = color_borde
 	_toast_panel.visible = true
+	var am_sn = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_sn):
+		am_sn.reproducir_ui("ui_notificacion", -5.0)
 
 
 func _on_auto_hide_timeout() -> void:

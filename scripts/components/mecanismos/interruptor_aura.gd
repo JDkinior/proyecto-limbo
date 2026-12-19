@@ -91,6 +91,9 @@ func cambiar_estado(activo: bool) -> void:
 		return
 	esta_activo = activo
 	_actualizar_material(esta_activo)
+	var am_ia = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ia):
+		am_ia.reproducir_3d("interruptor_aura_on" if esta_activo else "interruptor_aura_off", global_position, -3.0)
 	if esta_activo:
 		signal_activado.emit()
 		print("[InterruptorAura] ¡Activado! El aura o haz espiritual está en contacto.")

@@ -92,10 +92,16 @@ func _animar_presion(presionado: bool) -> void:
 	if presionado:
 		if is_instance_valid(VibrationManager):
 			VibrationManager.vibrar_mecanismo()
+		var am_bp = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_bp):
+			am_bp.reproducir_3d("boton_presionar", global_position, 0.5, 1.0, 0.03, 36.0)
 		var target_pos = posicion_inicial_boton - Vector3(0, distancia_hundimiento, 0)
 		tween.tween_property(nodo_boton, "position", target_pos, 0.15)
 		_configurar_material(color_presionado, true)
 	else:
+		var am_bs = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_bs):
+			am_bs.reproducir_3d("boton_soltar", global_position, -4.0, 1.0, 0.05)
 		tween.tween_property(nodo_boton, "position", posicion_inicial_boton, 0.15)
 		_configurar_material(color_inactivo, false)
 

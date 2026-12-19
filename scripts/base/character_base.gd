@@ -230,6 +230,10 @@ func ser_absorbido_en_vortice(centro: Vector3, duracion: float, impulso_salida: 
 		_rot_x_arm_fija_vortice = arm.rotation.x if arm else pivote_camara.rotation.x
 		_camara_fijada_en_vortice = true
 	
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am):
+		am.reproducir_3d("vortice_absorber", centro, -2.0)
+
 	fantasma_absorbido_en_vortice.emit(centro, duracion)
 
 func esta_absorbido_en_vortice() -> bool:
@@ -1438,6 +1442,10 @@ func aplicar_friccion_y_movimiento(direccion: Vector3, delta: float):
 			_tiempo_impulso_caida = 1.0
 			_vel_max_caida_impulso = absf(_impulso_expulsion_pendiente.y)
 			
+			var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+			if is_instance_valid(am):
+				am.reproducir_3d("vortice_expulsar", global_position, -1.5)
+
 			fantasma_expulsado_de_vortice.emit(_impulso_expulsion_pendiente)
 		
 		_comprobar_caida_vacio()
@@ -1651,6 +1659,9 @@ func reaparecer() -> void:
 	var vib_mgr = _get_vibration_manager()
 	if es_activo() and is_instance_valid(vib_mgr):
 		vib_mgr.vibrar_dano()
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if es_activo() and is_instance_valid(am):
+		am.reproducir_sfx("respawn_cozy", -3.0, 1.0, 0.02)
 
 	var usar_cp: bool = _tiene_punto_control_personalizado or punto_control != Vector3.ZERO
 	var destino = punto_control if usar_cp else posicion_inicial
@@ -1882,6 +1893,10 @@ func iniciar_interaccion_pareja(nombre_anim: String, companero: Node3D) -> void:
 	interaccion_pareja_actual = nombre_anim
 	_companero_interaccion = companero
 	_tiempo_interaccion_pareja_restante = float(AnimacionPersonajeHelper.DURACIONES_INTERACCION_PAREJA.get(nombre_anim, 2.5))
+	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am):
+		var sfx_pareja := "pareja_corazon" if "corazon" in nombre_anim else "pareja_saludo"
+		am.reproducir_3d(sfx_pareja, global_position, -4.0, 1.0, 0.04)
 	_al_iniciar_interaccion_pareja(nombre_anim)
 
 func detener_interaccion_pareja() -> void:

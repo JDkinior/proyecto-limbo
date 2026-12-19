@@ -98,6 +98,9 @@ func _ejecutar_estasis(duracion: float) -> void:
 			nodo_objetivo.congelar_estasis(duracion)
 			
 	_actualizar_visual(true)
+	var am_ec = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ec):
+		am_ec.reproducir_3d("estasis_congelar", global_position, -2.5)
 	signal_estasis_iniciado.emit(duracion)
 	print("[AnclaEstasis] '%s' ¡CONGELADO EN EL TIEMPO por Aura durante %.1fs!" % [name, duracion])
 
@@ -109,6 +112,9 @@ func _descongelar() -> void:
 		nodo_objetivo.descongelar_estasis()
 		
 	_actualizar_visual(false)
+	var am_ed = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+	if is_instance_valid(am_ed):
+		am_ed.reproducir_3d("estasis_descongelar", global_position, -3.5)
 	signal_estasis_finalizado.emit()
 	print("[AnclaEstasis] '%s' Descongelado." % name)
 

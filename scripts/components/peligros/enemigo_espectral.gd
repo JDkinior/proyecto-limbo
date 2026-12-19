@@ -1524,7 +1524,11 @@ func _crear_rafaga_particulas(pos: Vector3, color: Color, cantidad: int, vel_min
 	)
 func _reproducir_sonido_derrota() -> void:
 	if sonido_derrota == null:
-		return  # Espacio reservado: asignar `sonido_derrota` en el inspector
+		var am_ed = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
+		if is_instance_valid(am_ed):
+			var pitch_c := minf(1.0 + 0.08 * float(_combo_derrotas), 1.8)
+			am_ed.reproducir_3d("enemigo_derrota", global_position, -1.5, pitch_c, 0.03)
+		return
 	var padre: Node = get_tree().current_scene
 	if padre == null:
 		return
