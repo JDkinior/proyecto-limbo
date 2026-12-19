@@ -53,11 +53,15 @@ func _ready() -> void:
 	_vincular_escena_fantasma()
 	_configurar_compositor()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
+	var win := get_window()
+	if is_instance_valid(win) and not win.size_changed.is_connected(_on_viewport_size_changed):
+		win.size_changed.connect(_on_viewport_size_changed)
 	var gfx = get_node_or_null("/root/GraphicsConfigManager")
 	if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
 		if not gfx.configuracion_grafica_cambiada.is_connected(_on_graficos_cambiados):
 			gfx.configuracion_grafica_cambiada.connect(_on_graficos_cambiados)
 	_on_viewport_size_changed()
+	call_deferred("_on_viewport_size_changed")
 
 func _on_graficos_cambiados() -> void:
 	_configurar_viewports()
@@ -77,21 +81,28 @@ func _configurar_viewports() -> void:
 			vp.msaa_3d = modo_msaa
 			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			vp.handle_input_locally = false
+			if is_instance_valid(gfx) and gfx.has_method("aplicar_a_escena"):
+				gfx.aplicar_a_escena(vp)
 
 func _on_viewport_size_changed() -> void:
 	var root_vp := get_viewport()
 	if not is_instance_valid(root_vp):
 		return
-	var win_size := Vector2(root_vp.get_visible_rect().size)
+	var win_size := Vector2.ZERO
+	if DisplayServer.get_name() != "headless":
+		win_size = Vector2(DisplayServer.window_get_size())
+	if win_size.x < 100.0 or win_size.y < 100.0:
+		win_size = Vector2(root_vp.get_visible_rect().size)
 	if win_size.x < 100.0 or win_size.y < 100.0:
 		win_size = Vector2(1080.0, 720.0)
-	var escala := 0.80 if (OS.get_name() == "Android" or OS.get_name() == "iOS") else 1.0
+	var es_movil := (OS.get_name() == "Android" or OS.get_name() == "iOS")
+	var escala: float = 1.0
 	var gfx = get_node_or_null("/root/GraphicsConfigManager")
 	if is_instance_valid(gfx):
-		escala = minf(escala, clampf(float(gfx.escala_render), 0.5, 1.0))
+		escala = clampf(float(gfx.escala_render), 0.5, 1.0 if es_movil else 2.0)
 	var target_size := Vector2i(
-		maxi(640, int(round(win_size.x * escala))),
-		maxi(360, int(round(win_size.y * escala)))
+		clampi(int(round(win_size.x * escala)), 640, 3840),
+		clampi(int(round(win_size.y * escala)), 360, 2160)
 	)
 	if is_instance_valid(viewport_vivo):
 		viewport_vivo.size = target_size

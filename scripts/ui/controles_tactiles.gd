@@ -389,6 +389,7 @@ const PANELES_MENU_NOMBRES: Array[String] = [
 	"Panel_Opciones",
 	"Panel_Ajustes_Controles",
 	"Panel_Ajustes_Video",
+	"Panel_Ajustes_Audio",
 	"Panel_Camara_Tomas"
 ]
 
@@ -1312,6 +1313,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var panel_ac = get_node_or_null("Panel_Ajustes_Controles")
 	var panel_c = get_node_or_null("Panel_Camara_Tomas")
 	var panel_v = get_node_or_null("Panel_Ajustes_Video")
+	var panel_a = get_node_or_null("Panel_Ajustes_Audio")
 	var panel_o = get_node_or_null("Panel_Opciones")
 	var panel_p = get_node_or_null("Panel_Pausa")
 	var ajuste_ctrl = get_node_or_null("AjusteControl")
@@ -1341,6 +1343,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if is_instance_valid(panel_v) and panel_v.visible:
 			_on_boton_cerrar_ajustes_video_pressed()
+			get_viewport().set_input_as_handled()
+			return
+		if is_instance_valid(panel_a) and panel_a.visible:
+			_on_boton_cerrar_ajustes_audio_pressed()
 			get_viewport().set_input_as_handled()
 			return
 		if is_instance_valid(panel_o) and panel_o.visible:
@@ -1374,6 +1380,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if is_instance_valid(panel_v) and panel_v.visible:
 			_on_boton_cerrar_ajustes_video_pressed()
+			get_viewport().set_input_as_handled()
+			return
+		if is_instance_valid(panel_a) and panel_a.visible:
+			_on_boton_cerrar_ajustes_audio_pressed()
 			get_viewport().set_input_as_handled()
 			return
 		if is_instance_valid(panel_o) and panel_o.visible:
@@ -1505,6 +1515,7 @@ func _inicializar_controles_opciones_hud() -> void:
 			slider_joy.value_changed.connect(_on_slider_escala_joy_changed)
 			
 	_inicializar_ui_graficos_pausa()
+	_inicializar_ui_audio_pausa()
 	_actualizar_texto_boton_vibracion()
 	_actualizar_texto_boton_fps()
 	_actualizar_texto_boton_guia_shorts()
@@ -1656,6 +1667,180 @@ func _on_boton_ajustes_video_pressed() -> void:
 func _on_boton_cerrar_ajustes_video_pressed() -> void:
 	_mostrar_panel_menu("Panel_Opciones", "Panel_Opciones/VBoxContainer/Boton_Ajustes_Video")
 	print("[ControlesTactiles] Volviendo de Video y Rendimiento a Ajustes")
+
+var _btn_pausa_audio_toggle: Button = null
+var _lbl_pausa_audio_master: Label = null
+var _slider_pausa_audio_master: HSlider = null
+var _lbl_pausa_audio_sfx: Label = null
+var _slider_pausa_audio_sfx: HSlider = null
+var _lbl_pausa_audio_amb: Label = null
+var _slider_pausa_audio_amb: HSlider = null
+
+func _inicializar_ui_audio_pausa() -> void:
+	if has_node("Panel_Ajustes_Audio"):
+		_sincronizar_ui_audio_pausa()
+		return
+
+	var panel_opc := get_node_or_null("Panel_Opciones") as Panel
+	var vbox_opc := get_node_or_null("Panel_Opciones/VBoxContainer") as VBoxContainer
+	if is_instance_valid(panel_opc):
+		panel_opc.custom_minimum_size = Vector2(520, 480)
+		panel_opc.offset_top = -240.0
+		panel_opc.offset_bottom = 240.0
+	if is_instance_valid(vbox_opc) and not vbox_opc.has_node("Boton_Ajustes_Audio"):
+		var btn_audio := Button.new()
+		btn_audio.name = "Boton_Ajustes_Audio"
+		btn_audio.text = "🔊 Sonido y Audio"
+		btn_audio.custom_minimum_size = Vector2(420, 50)
+		btn_audio.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn_audio.pressed.connect(_on_boton_ajustes_audio_pressed)
+		vbox_opc.add_child(btn_audio)
+		var btn_vib := vbox_opc.get_node_or_null("Boton_Vibracion")
+		if is_instance_valid(btn_vib):
+			vbox_opc.move_child(btn_audio, btn_vib.get_index())
+
+	var panel_a := Panel.new()
+	panel_a.name = "Panel_Ajustes_Audio"
+	panel_a.visible = false
+	panel_a.custom_minimum_size = Vector2(540, 480)
+	panel_a.anchor_left = 0.5
+	panel_a.anchor_top = 0.5
+	panel_a.anchor_right = 0.5
+	panel_a.anchor_bottom = 0.5
+	panel_a.offset_left = -270.0
+	panel_a.offset_top = -240.0
+	panel_a.offset_right = 270.0
+	panel_a.offset_bottom = 240.0
+	add_child(panel_a)
+
+	var vbox_a := VBoxContainer.new()
+	vbox_a.name = "VBoxContainer"
+	vbox_a.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox_a.offset_left = 32.0
+	vbox_a.offset_top = 24.0
+	vbox_a.offset_right = -32.0
+	vbox_a.offset_bottom = -24.0
+	vbox_a.add_theme_constant_override("separation", 12)
+	vbox_a.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel_a.add_child(vbox_a)
+
+	var lbl_tit := Label.new()
+	lbl_tit.name = "Label_Titulo"
+	lbl_tit.text = "🔊 Sonido y Audio"
+	lbl_tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_tit.add_theme_font_size_override(&"font_size", 28)
+	vbox_a.add_child(lbl_tit)
+
+	var sep1 := HSeparator.new()
+	vbox_a.add_child(sep1)
+
+	_btn_pausa_audio_toggle = Button.new()
+	_btn_pausa_audio_toggle.name = "Boton_Sonido_Toggle"
+	_btn_pausa_audio_toggle.text = "🔊 Sonido: Activado"
+	_btn_pausa_audio_toggle.custom_minimum_size = Vector2(420, 48)
+	_btn_pausa_audio_toggle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_btn_pausa_audio_toggle.pressed.connect(func():
+		var am = get_node_or_null("/root/AudioManager")
+		if is_instance_valid(am) and am.has_method("establecer_sfx_habilitado"):
+			am.establecer_sfx_habilitado(not bool(am.sfx_habilitado))
+	)
+	vbox_a.add_child(_btn_pausa_audio_toggle)
+
+	_lbl_pausa_audio_master = Label.new()
+	_lbl_pausa_audio_master.text = "🎚️ Volumen General: 85%"
+	_lbl_pausa_audio_master.add_theme_font_size_override(&"font_size", 18)
+	vbox_a.add_child(_lbl_pausa_audio_master)
+
+	_slider_pausa_audio_master = HSlider.new()
+	_slider_pausa_audio_master.min_value = 0.0
+	_slider_pausa_audio_master.max_value = 1.0
+	_slider_pausa_audio_master.step = 0.05
+	_slider_pausa_audio_master.value_changed.connect(func(val: float):
+		var am = get_node_or_null("/root/AudioManager")
+		if is_instance_valid(am) and am.has_method("establecer_volumen_master"):
+			am.establecer_volumen_master(val)
+	)
+	vbox_a.add_child(_slider_pausa_audio_master)
+
+	_lbl_pausa_audio_sfx = Label.new()
+	_lbl_pausa_audio_sfx.text = "✨ Efectos (SFX): 72%"
+	_lbl_pausa_audio_sfx.add_theme_font_size_override(&"font_size", 18)
+	vbox_a.add_child(_lbl_pausa_audio_sfx)
+
+	_slider_pausa_audio_sfx = HSlider.new()
+	_slider_pausa_audio_sfx.min_value = 0.0
+	_slider_pausa_audio_sfx.max_value = 1.0
+	_slider_pausa_audio_sfx.step = 0.05
+	_slider_pausa_audio_sfx.value_changed.connect(func(val: float):
+		var am = get_node_or_null("/root/AudioManager")
+		if is_instance_valid(am) and am.has_method("establecer_volumen_sfx"):
+			am.establecer_volumen_sfx(val)
+	)
+	vbox_a.add_child(_slider_pausa_audio_sfx)
+
+	_lbl_pausa_audio_amb = Label.new()
+	_lbl_pausa_audio_amb.text = "🌿 Ambiente: 42%"
+	_lbl_pausa_audio_amb.add_theme_font_size_override(&"font_size", 18)
+	vbox_a.add_child(_lbl_pausa_audio_amb)
+
+	_slider_pausa_audio_amb = HSlider.new()
+	_slider_pausa_audio_amb.min_value = 0.0
+	_slider_pausa_audio_amb.max_value = 1.0
+	_slider_pausa_audio_amb.step = 0.05
+	_slider_pausa_audio_amb.value_changed.connect(func(val: float):
+		var am = get_node_or_null("/root/AudioManager")
+		if is_instance_valid(am) and am.has_method("establecer_volumen_ambiente"):
+			am.establecer_volumen_ambiente(val)
+	)
+	vbox_a.add_child(_slider_pausa_audio_amb)
+
+	var sep2 := HSeparator.new()
+	vbox_a.add_child(sep2)
+
+	var btn_atras := Button.new()
+	btn_atras.name = "Boton_Cerrar_Ajustes_Audio"
+	btn_atras.text = "Atrás"
+	btn_atras.custom_minimum_size = Vector2(240, 48)
+	btn_atras.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_atras.pressed.connect(_on_boton_cerrar_ajustes_audio_pressed)
+	vbox_a.add_child(btn_atras)
+
+	var am_conn = get_node_or_null("/root/AudioManager")
+	if is_instance_valid(am_conn) and am_conn.has_signal("volumenes_cambiados"):
+		if not am_conn.volumenes_cambiados.is_connected(_sincronizar_ui_audio_pausa):
+			am_conn.volumenes_cambiados.connect(_sincronizar_ui_audio_pausa)
+	_sincronizar_ui_audio_pausa()
+
+func _sincronizar_ui_audio_pausa() -> void:
+	var am = get_node_or_null("/root/AudioManager")
+	if not is_instance_valid(am):
+		return
+	var hab: bool = bool(am.sfx_habilitado)
+	var v_master: float = float(am.volumen_master)
+	var v_sfx: float = float(am.volumen_sfx)
+	var v_amb: float = float(am.volumen_ambiente)
+	if is_instance_valid(_btn_pausa_audio_toggle):
+		_btn_pausa_audio_toggle.text = "🔊 Sonido: Activado" if hab else "🔇 Sonido: Desactivado"
+	if is_instance_valid(_slider_pausa_audio_master):
+		_slider_pausa_audio_master.set_value_no_signal(v_master)
+	if is_instance_valid(_lbl_pausa_audio_master):
+		_lbl_pausa_audio_master.text = "🎚️ Volumen General: %d%%" % int(round(v_master * 100.0))
+	if is_instance_valid(_slider_pausa_audio_sfx):
+		_slider_pausa_audio_sfx.set_value_no_signal(v_sfx)
+	if is_instance_valid(_lbl_pausa_audio_sfx):
+		_lbl_pausa_audio_sfx.text = "✨ Efectos (SFX): %d%%" % int(round(v_sfx * 100.0))
+	if is_instance_valid(_slider_pausa_audio_amb):
+		_slider_pausa_audio_amb.set_value_no_signal(v_amb)
+	if is_instance_valid(_lbl_pausa_audio_amb):
+		_lbl_pausa_audio_amb.text = "🌿 Ambiente: %d%%" % int(round(v_amb * 100.0))
+
+func _on_boton_ajustes_audio_pressed() -> void:
+	_inicializar_ui_audio_pausa()
+	_sincronizar_ui_audio_pausa()
+	_mostrar_panel_menu("Panel_Ajustes_Audio", "Panel_Ajustes_Audio/VBoxContainer/Boton_Sonido_Toggle")
+
+func _on_boton_cerrar_ajustes_audio_pressed() -> void:
+	_mostrar_panel_menu("Panel_Opciones", "Panel_Opciones/VBoxContainer/Boton_Ajustes_Audio")
 
 func _on_boton_vibracion_pressed() -> void:
 	if is_instance_valid(VibrationManager):

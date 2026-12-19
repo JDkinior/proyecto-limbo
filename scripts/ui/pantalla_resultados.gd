@@ -147,6 +147,12 @@ func _cargar_datos_resultados() -> void:
 	if is_instance_valid(am_res):
 		am_res.reproducir_sfx("resultado_rango_s" if (rango == "S" or rango == "A") else "resultado_rango_ok", -2.5, 1.0, 0.0, &"UI")
 
+	if is_instance_valid(ScoreManager) and ScoreManager.has_method("registrar_nivel_completado"):
+		var tree := get_tree()
+		var ruta_lvl := tree.current_scene.scene_file_path if (tree and is_instance_valid(tree.current_scene)) else ""
+		var es_multi := is_instance_valid(RedManager) and not RedManager.es_un_jugador and multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+		ScoreManager.registrar_nivel_completado(ruta_lvl, rango, t_trans, s_vivo, s_fant, es_multi)
+
 func _on_btn_siguiente_pressed() -> void:
 	if companero_desconectado: return
 	

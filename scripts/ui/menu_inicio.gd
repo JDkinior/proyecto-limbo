@@ -65,6 +65,8 @@ var panel_salas: Panel
 var panel_un_jugador: Panel
 var panel_mapa_niveles: Panel
 var panel_ajustes_red: Panel
+var panel_ajustes_audio: Panel
+var panel_perfil: Panel
 var panel_desarrollador: Panel
 var panel_buzon: Panel
 var panel_onboarding: Panel
@@ -252,6 +254,10 @@ func _obtener_panel_activo_actual() -> Panel:
 		return panel_grabacion_shorts
 	if is_instance_valid(panel_ajustes_red) and panel_ajustes_red.visible:
 		return panel_ajustes_red
+	if is_instance_valid(panel_ajustes_audio) and panel_ajustes_audio.visible:
+		return panel_ajustes_audio
+	if is_instance_valid(panel_perfil) and panel_perfil.visible:
+		return panel_perfil
 	if is_instance_valid(panel_desarrollador) and panel_desarrollador.visible:
 		return panel_desarrollador
 	if is_instance_valid(panel_opciones) and panel_opciones.visible:
@@ -322,6 +328,12 @@ func volver_panel_atras() -> bool:
 		return true
 	if is_instance_valid(panel_ajustes_red) and panel_ajustes_red.visible:
 		mostrar_panel(panel_opciones)
+		return true
+	if is_instance_valid(panel_ajustes_audio) and panel_ajustes_audio.visible:
+		mostrar_panel(panel_opciones)
+		return true
+	if is_instance_valid(panel_perfil) and panel_perfil.visible:
+		mostrar_panel(panel_principal)
 		return true
 	if is_instance_valid(panel_desarrollador) and panel_desarrollador.visible:
 		mostrar_panel(panel_opciones)

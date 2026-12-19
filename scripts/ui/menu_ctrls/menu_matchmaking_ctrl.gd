@@ -20,6 +20,9 @@ var chk_relay_salas: CheckButton
 var lbl_estado_lan: Label
 var btn_partida_rapida_modos: Button
 var btn_partida_rapida_salas: Button
+var btn_host_lan: Button
+var btn_conectar_lan: Button
+var btn_volver_jugar: Button
 var _buscando_partida_rapida: bool = false
 
 # Variables para Modo Un Jugador (Selección 3D en Vivo y Mapa de Niveles)
@@ -49,10 +52,14 @@ func init(p_menu: Control):
 	_conectar_senales()
 
 func _conectar_senales():
-	menu.get_node("PanelJugar/VBoxContainer/BtnHost").pressed.connect(_on_btn_host_pressed)
-	menu.get_node("PanelJugar/VBoxContainer/HBoxContainer/BtnConectar").pressed.connect(_on_btn_conectar_pressed)
-	menu.get_node("PanelJugar/VBoxContainer/QuickJoinOption").item_selected.connect(_on_quick_join_option_item_selected)
-	menu.get_node("PanelJugar/VBoxContainer/BtnVolver").pressed.connect(_on_btn_volver_jugar_pressed)
+	if is_instance_valid(btn_host_lan):
+		btn_host_lan.pressed.connect(_on_btn_host_pressed)
+	if is_instance_valid(btn_conectar_lan):
+		btn_conectar_lan.pressed.connect(_on_btn_conectar_pressed)
+	if is_instance_valid(menu.quick_join_option):
+		menu.quick_join_option.item_selected.connect(_on_quick_join_option_item_selected)
+	if is_instance_valid(btn_volver_jugar):
+		btn_volver_jugar.pressed.connect(_on_btn_volver_jugar_pressed)
 	
 	if is_instance_valid(menu.get_tree().root.get_node_or_null("RedManager")):
 		var RedManager = menu.get_tree().root.get_node("RedManager")
@@ -86,19 +93,18 @@ func _inicializar_nuevos_paneles():
 	menu.panel_modos = Panel.new()
 	menu.panel_modos.name = "PanelModos"
 	menu.panel_modos.visible = false
+	menu.panel_modos.clip_contents = true
 	menu.panel_modos.add_theme_stylebox_override("panel", style_panel)
 	menu.add_child(menu.panel_modos)
 	
-	menu.panel_modos.anchor_left = 0.5
-	menu.panel_modos.anchor_right = 0.5
-	menu.panel_modos.anchor_top = 0.5
-	menu.panel_modos.anchor_bottom = 0.5
-	menu.panel_modos.offset_left = -380
-	menu.panel_modos.offset_top = -260
-	menu.panel_modos.offset_right = 380
-	menu.panel_modos.offset_bottom = 260
-	menu.panel_modos.custom_minimum_size = Vector2(760, 520)
-	menu.panel_modos.size = Vector2(760, 520)
+	menu.panel_modos.anchor_left = 0.04
+	menu.panel_modos.anchor_right = 0.96
+	menu.panel_modos.anchor_top = 0.05
+	menu.panel_modos.anchor_bottom = 0.95
+	menu.panel_modos.offset_left = 0
+	menu.panel_modos.offset_top = 0
+	menu.panel_modos.offset_bottom = 0
+	menu.panel_modos.offset_right = 0
 	
 	var vbox_modos = VBoxContainer.new()
 	vbox_modos.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -113,14 +119,14 @@ func _inicializar_nuevos_paneles():
 	var title_modos = Label.new()
 	title_modos.text = "✦ SELECCIONAR MODO DE JUEGO ✦"
 	title_modos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_modos.add_theme_font_size_override("font_size", 26)
+	title_modos.add_theme_font_size_override("font_size", 32)
 	vbox_modos.add_child(title_modos)
 	
 	var subt_modos = Label.new()
 	subt_modos.text = "Elige la modalidad para adentrarte en el mundo de Limbo"
 	subt_modos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subt_modos.add_theme_color_override("font_color", Color(0.75, 0.8, 0.95))
-	subt_modos.add_theme_font_size_override("font_size", 14)
+	subt_modos.add_theme_font_size_override("font_size", 18)
 	vbox_modos.add_child(subt_modos)
 	
 	var sep_modos = HSeparator.new()
@@ -149,14 +155,14 @@ func _inicializar_nuevos_paneles():
 	var lbl_solo_title = Label.new()
 	lbl_solo_title.text = "🎮 UN JUGADOR"
 	lbl_solo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_solo_title.add_theme_font_size_override("font_size", 20)
+	lbl_solo_title.add_theme_font_size_override("font_size", 24)
 	lbl_solo_title.add_theme_color_override("font_color", Color(0.35, 0.85, 1.0))
 	vbox_card_solo.add_child(lbl_solo_title)
 	
 	var lbl_solo_tag = Label.new()
 	lbl_solo_tag.text = "(Modo Solitario / Pruebas)"
 	lbl_solo_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_solo_tag.add_theme_font_size_override("font_size", 12)
+	lbl_solo_tag.add_theme_font_size_override("font_size", 15)
 	lbl_solo_tag.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0, 0.85))
 	vbox_card_solo.add_child(lbl_solo_tag)
 	
@@ -165,17 +171,17 @@ func _inicializar_nuevos_paneles():
 	lbl_solo_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_solo_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_solo_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lbl_solo_desc.add_theme_font_size_override("font_size", 13)
+	lbl_solo_desc.add_theme_font_size_override("font_size", 17)
 	lbl_solo_desc.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98))
 	vbox_card_solo.add_child(lbl_solo_desc)
 	
 	menu.btn_modo_solo = Button.new()
 	menu.btn_modo_solo.text = "Jugar en Solitario →"
-	menu.btn_modo_solo.custom_minimum_size = Vector2(0, 48)
+	menu.btn_modo_solo.custom_minimum_size = Vector2(0, 54)
 	menu.btn_modo_solo.add_theme_stylebox_override("normal", style_btn_normal)
 	menu.btn_modo_solo.add_theme_stylebox_override("hover", style_btn_hover)
 	menu.btn_modo_solo.add_theme_stylebox_override("pressed", style_btn_pressed)
-	menu.btn_modo_solo.add_theme_font_size_override("font_size", 16)
+	menu.btn_modo_solo.add_theme_font_size_override("font_size", 20)
 	menu.btn_modo_solo.pressed.connect(_on_btn_modo_solo_pressed)
 	vbox_card_solo.add_child(menu.btn_modo_solo)
 	
@@ -196,14 +202,14 @@ func _inicializar_nuevos_paneles():
 	var lbl_multi_title = Label.new()
 	lbl_multi_title.text = "👥 MULTIJUGADOR"
 	lbl_multi_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_multi_title.add_theme_font_size_override("font_size", 20)
+	lbl_multi_title.add_theme_font_size_override("font_size", 24)
 	lbl_multi_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 	vbox_card_multi.add_child(lbl_multi_title)
 	
 	var lbl_multi_tag = Label.new()
 	lbl_multi_tag.text = "(Cooperativo 2 Jugadores)"
 	lbl_multi_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_multi_tag.add_theme_font_size_override("font_size", 12)
+	lbl_multi_tag.add_theme_font_size_override("font_size", 15)
 	lbl_multi_tag.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6, 0.85))
 	vbox_card_multi.add_child(lbl_multi_tag)
 	
@@ -212,7 +218,7 @@ func _inicializar_nuevos_paneles():
 	lbl_multi_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_multi_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_multi_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lbl_multi_desc.add_theme_font_size_override("font_size", 13)
+	lbl_multi_desc.add_theme_font_size_override("font_size", 17)
 	lbl_multi_desc.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98))
 	vbox_card_multi.add_child(lbl_multi_desc)
 	
@@ -221,7 +227,7 @@ func _inicializar_nuevos_paneles():
 	btn_partida_rapida_modos.set_meta("estilo_personalizado", true)
 	btn_partida_rapida_modos.text = "⚡  Partida Rápida"
 	btn_partida_rapida_modos.custom_minimum_size = Vector2(0, 46)
-	btn_partida_rapida_modos.add_theme_font_size_override("font_size", 16)
+	btn_partida_rapida_modos.add_theme_font_size_override("font_size", 20)
 	EstiloMenuLimbo.aplicar_boton_primario_dorado(btn_partida_rapida_modos, 18)
 	btn_partida_rapida_modos.pressed.connect(iniciar_partida_rapida)
 	vbox_card_multi.add_child(btn_partida_rapida_modos)
@@ -229,11 +235,11 @@ func _inicializar_nuevos_paneles():
 	menu.btn_modo_online = Button.new()
 	menu.btn_modo_online.name = "BtnModoOnline"
 	menu.btn_modo_online.text = "Conectar Multijugador →"
-	menu.btn_modo_online.custom_minimum_size = Vector2(0, 48)
+	menu.btn_modo_online.custom_minimum_size = Vector2(0, 54)
 	menu.btn_modo_online.add_theme_stylebox_override("normal", style_btn_normal)
 	menu.btn_modo_online.add_theme_stylebox_override("hover", style_btn_hover)
 	menu.btn_modo_online.add_theme_stylebox_override("pressed", style_btn_pressed)
-	menu.btn_modo_online.add_theme_font_size_override("font_size", 16)
+	menu.btn_modo_online.add_theme_font_size_override("font_size", 20)
 	menu.btn_modo_online.pressed.connect(_on_btn_modo_online_pressed)
 	vbox_card_multi.add_child(menu.btn_modo_online)
 	
@@ -244,7 +250,7 @@ func _inicializar_nuevos_paneles():
 	menu.btn_volver_modos.add_theme_stylebox_override("normal", style_btn_normal)
 	menu.btn_volver_modos.add_theme_stylebox_override("hover", style_btn_hover)
 	menu.btn_volver_modos.add_theme_stylebox_override("pressed", style_btn_pressed)
-	menu.btn_volver_modos.add_theme_font_size_override("font_size", 15)
+	menu.btn_volver_modos.add_theme_font_size_override("font_size", 19)
 	menu.btn_volver_modos.pressed.connect(_on_btn_volver_modos_pressed)
 	vbox_modos.add_child(menu.btn_volver_modos)
 	
@@ -315,7 +321,7 @@ func _inicializar_nuevos_paneles():
 	lbl_subtitulo_solo.text = "☀  JUGADOR VIVO · Plano Físico"
 	lbl_subtitulo_solo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_subtitulo_solo.add_theme_font_override(&"font", EstiloMenuLimbo.obtener_fuente_ui_bold())
-	lbl_subtitulo_solo.add_theme_font_size_override(&"font_size", 16)
+	lbl_subtitulo_solo.add_theme_font_size_override(&"font_size", 20)
 	lbl_subtitulo_solo.add_theme_color_override(&"font_outline_color", Color(0.02, 0.03, 0.08, 0.88))
 	lbl_subtitulo_solo.add_theme_constant_override(&"outline_size", 4)
 	vbox_header_solo.add_child(lbl_subtitulo_solo)
@@ -440,193 +446,230 @@ func _inicializar_nuevos_paneles():
 
 	_actualizar_seleccion_visual_un_jugador()
 	
-	# 2. PANEL SALAS (ROOM MATCHMAKING DEDICADO - MÓVIL)
+	# 2. PANEL SALAS (ROOM MATCHMAKING DEDICADO - REDISEÑO MÓVIL 2 COLUMNAS)
 	menu.panel_salas = Panel.new()
 	menu.panel_salas.name = "PanelSalas"
 	menu.panel_salas.visible = false
+	menu.panel_salas.clip_contents = true
 	menu.panel_salas.add_theme_stylebox_override("panel", style_panel)
 	menu.add_child(menu.panel_salas)
-	
-	menu.panel_salas.anchor_left = 0.5
-	menu.panel_salas.anchor_right = 0.5
-	menu.panel_salas.anchor_top = 0.5
-	menu.panel_salas.anchor_bottom = 0.5
-	menu.panel_salas.offset_left = -360
-	menu.panel_salas.offset_top = -320
-	menu.panel_salas.offset_right = 360
-	menu.panel_salas.offset_bottom = 320
-	menu.panel_salas.custom_minimum_size = Vector2(720, 640)
-	menu.panel_salas.size = Vector2(720, 640)
-	
+
+	menu.panel_salas.anchor_left = 0.04
+	menu.panel_salas.anchor_right = 0.96
+	menu.panel_salas.anchor_top = 0.05
+	menu.panel_salas.anchor_bottom = 0.95
+	menu.panel_salas.offset_left = 0
+	menu.panel_salas.offset_top = 0
+	menu.panel_salas.offset_right = 0
+	menu.panel_salas.offset_bottom = 0
+
 	var vbox_salas = VBoxContainer.new()
 	vbox_salas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox_salas.offset_left = 28
+	vbox_salas.offset_left = 24
 	vbox_salas.offset_top = 18
-	vbox_salas.offset_right = -28
+	vbox_salas.offset_right = -24
 	vbox_salas.offset_bottom = -18
-	vbox_salas.add_theme_constant_override("separation", 10)
-	vbox_salas.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox_salas.add_theme_constant_override("separation", 12)
+	vbox_salas.alignment = BoxContainer.ALIGNMENT_BEGIN
 	menu.panel_salas.add_child(vbox_salas)
-	
-	var title_salas = Label.new()
-	title_salas.text = "Salas Online (Internet)"
-	title_salas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_salas.add_theme_font_size_override("font_size", 28)
-	vbox_salas.add_child(title_salas)
 
-	var hbox_eos_status = HBoxContainer.new()
-	hbox_eos_status.add_theme_constant_override("separation", 8)
-	hbox_eos_status.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox_salas.add_child(hbox_eos_status)
+	# Cabecera Salas
+	var hbox_salas_head = HBoxContainer.new()
+	hbox_salas_head.add_theme_constant_override("separation", 14)
+	vbox_salas.add_child(hbox_salas_head)
+
+	var title_salas = Label.new()
+	title_salas.text = "🌐 Salas Online (Internet)"
+	title_salas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_salas.add_theme_font_size_override("font_size", 36)
+	hbox_salas_head.add_child(title_salas)
 
 	lbl_estado_eos_salas = Label.new()
 	lbl_estado_eos_salas.text = "⏳ Conectando a EOS..."
-	lbl_estado_eos_salas.add_theme_font_size_override("font_size", 13)
+	lbl_estado_eos_salas.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_estado_eos_salas.add_theme_font_size_override("font_size", 19)
 	lbl_estado_eos_salas.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
-	hbox_eos_status.add_child(lbl_estado_eos_salas)
+	hbox_salas_head.add_child(lbl_estado_eos_salas)
 
 	btn_reintentar_eos_salas = Button.new()
 	btn_reintentar_eos_salas.text = "🔄 Reintentar EOS"
 	btn_reintentar_eos_salas.visible = false
-	btn_reintentar_eos_salas.custom_minimum_size = Vector2(140, 34)
-	btn_reintentar_eos_salas.add_theme_font_size_override("font_size", 12)
+	btn_reintentar_eos_salas.custom_minimum_size = Vector2(190, 52)
+	btn_reintentar_eos_salas.add_theme_font_size_override("font_size", 19)
 	btn_reintentar_eos_salas.pressed.connect(_on_btn_reintentar_eos_pressed)
-	hbox_eos_status.add_child(btn_reintentar_eos_salas)
+	hbox_salas_head.add_child(btn_reintentar_eos_salas)
 
-	btn_partida_rapida_salas = Button.new()
-	btn_partida_rapida_salas.name = "BtnPartidaRapidaSalas"
-	btn_partida_rapida_salas.set_meta("estilo_personalizado", true)
-	btn_partida_rapida_salas.text = "⚡  Partida Rápida (Emparejamiento Automático)"
-	btn_partida_rapida_salas.custom_minimum_size = Vector2(0, 46)
-	btn_partida_rapida_salas.add_theme_font_size_override("font_size", 16)
-	EstiloMenuLimbo.aplicar_boton_primario_dorado(btn_partida_rapida_salas, 18)
-	btn_partida_rapida_salas.pressed.connect(iniciar_partida_rapida)
-	vbox_salas.add_child(btn_partida_rapida_salas)
+	vbox_salas.add_child(HSeparator.new())
+
+	# Cuerpo 2 columnas
+	var hbox_salas_cuerpo = HBoxContainer.new()
+	hbox_salas_cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_salas_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox_salas_cuerpo.add_theme_constant_override("separation", 18)
+	vbox_salas.add_child(hbox_salas_cuerpo)
+
+	# --- Columna Izquierda: Lista de Salas + Unirse/Refrescar ---
+	var col_salas_izq = VBoxContainer.new()
+	col_salas_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_salas_izq.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_salas_izq.size_flags_stretch_ratio = 1.25
+	col_salas_izq.add_theme_constant_override("separation", 10)
+	hbox_salas_cuerpo.add_child(col_salas_izq)
 
 	var lbl_salas_desc = Label.new()
-	lbl_salas_desc.text = "Selecciona una sala pública activa o únete con un código:"
-	lbl_salas_desc.add_theme_font_size_override("font_size", 14)
-	lbl_salas_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox_salas.add_child(lbl_salas_desc)
-	
+	lbl_salas_desc.text = "Salas públicas activas:"
+	lbl_salas_desc.add_theme_font_size_override("font_size", 20)
+	lbl_salas_desc.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	col_salas_izq.add_child(lbl_salas_desc)
+
 	menu.lista_salas = ItemList.new()
-	menu.lista_salas.custom_minimum_size = Vector2(0, 150)
+	menu.lista_salas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.lista_salas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	menu.lista_salas.custom_minimum_size = Vector2(0, 180)
 	menu.lista_salas.add_theme_stylebox_override("panel", style_input)
-	menu.lista_salas.add_theme_font_size_override("font_size", 15)
+	menu.lista_salas.add_theme_font_size_override("font_size", 24)
+	menu.lista_salas.add_theme_constant_override("v_separation", 14)
 	menu.lista_salas.fixed_icon_size = Vector2i(24, 24)
 	menu.lista_salas.item_selected.connect(func(_idx): _actualizar_estado_boton_unirse())
 	menu.lista_salas.item_activated.connect(func(_idx): _on_btn_unirse_sala_pressed())
-	vbox_salas.add_child(menu.lista_salas)
-	
-	var hbox_create = HBoxContainer.new()
-	hbox_create.add_theme_constant_override("separation", 8)
-	vbox_salas.add_child(hbox_create)
-	
-	menu.sala_nombre_input = LineEdit.new()
-	menu.sala_nombre_input.placeholder_text = "Nombre de la sala (opcional)..."
-	menu.sala_nombre_input.custom_minimum_size = Vector2(0, 48)
-	menu.sala_nombre_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	menu.sala_nombre_input.add_theme_stylebox_override("normal", style_input)
-	menu.sala_nombre_input.add_theme_font_size_override("font_size", 15)
-	hbox_create.add_child(menu.sala_nombre_input)
+	col_salas_izq.add_child(menu.lista_salas)
 
-	chk_sala_privada = CheckButton.new()
-	chk_sala_privada.text = "🔒 Privada"
-	chk_sala_privada.tooltip_text = "Solo accesible mediante código o desde Amigos"
-	chk_sala_privada.add_theme_font_size_override("font_size", 14)
-	hbox_create.add_child(chk_sala_privada)
-	
-	menu.btn_crear_sala = Button.new()
-	menu.btn_crear_sala.text = "➕ Crear"
-	menu.btn_crear_sala.custom_minimum_size = Vector2(120, 48)
-	menu.btn_crear_sala.add_theme_stylebox_override("normal", style_btn_normal)
-	menu.btn_crear_sala.add_theme_stylebox_override("hover", style_btn_hover)
-	menu.btn_crear_sala.add_theme_stylebox_override("pressed", style_btn_pressed)
-	menu.btn_crear_sala.add_theme_stylebox_override("disabled", style_btn_disabled)
-	menu.btn_crear_sala.add_theme_font_size_override("font_size", 15)
-	menu.btn_crear_sala.pressed.connect(_on_btn_crear_sala_pressed)
-	hbox_create.add_child(menu.btn_crear_sala)
-
-	var hbox_codigo = HBoxContainer.new()
-	hbox_codigo.add_theme_constant_override("separation", 8)
-	vbox_salas.add_child(hbox_codigo)
-
-	codigo_sala_input = LineEdit.new()
-	codigo_sala_input.placeholder_text = "🔑 Código de sala (ej. K7M2P)..."
-	codigo_sala_input.max_length = 8
-	codigo_sala_input.custom_minimum_size = Vector2(0, 44)
-	codigo_sala_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	codigo_sala_input.add_theme_stylebox_override("normal", style_input)
-	codigo_sala_input.add_theme_font_size_override("font_size", 15)
-	hbox_codigo.add_child(codigo_sala_input)
-
-	btn_unirse_codigo = Button.new()
-	btn_unirse_codigo.text = "Entrar por Código"
-	btn_unirse_codigo.custom_minimum_size = Vector2(170, 44)
-	btn_unirse_codigo.add_theme_stylebox_override("normal", style_btn_normal)
-	btn_unirse_codigo.add_theme_stylebox_override("hover", style_btn_hover)
-	btn_unirse_codigo.add_theme_stylebox_override("pressed", style_btn_pressed)
-	btn_unirse_codigo.add_theme_stylebox_override("disabled", style_btn_disabled)
-	btn_unirse_codigo.add_theme_font_size_override("font_size", 14)
-	btn_unirse_codigo.pressed.connect(_on_btn_unirse_codigo_pressed)
-	hbox_codigo.add_child(btn_unirse_codigo)
-	
 	var hbox_actions = HBoxContainer.new()
 	hbox_actions.add_theme_constant_override("separation", 12)
-	vbox_salas.add_child(hbox_actions)
-	
+	col_salas_izq.add_child(hbox_actions)
+
 	menu.btn_unirse_sala = Button.new()
 	menu.btn_unirse_sala.text = "Unirse a Sala"
-	menu.btn_unirse_sala.custom_minimum_size = Vector2(0, 54)
+	menu.btn_unirse_sala.custom_minimum_size = Vector2(0, 60)
 	menu.btn_unirse_sala.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	menu.btn_unirse_sala.add_theme_stylebox_override("normal", style_btn_normal)
 	menu.btn_unirse_sala.add_theme_stylebox_override("hover", style_btn_hover)
 	menu.btn_unirse_sala.add_theme_stylebox_override("pressed", style_btn_pressed)
 	menu.btn_unirse_sala.add_theme_stylebox_override("disabled", style_btn_disabled)
-	menu.btn_unirse_sala.add_theme_font_size_override("font_size", 17)
+	menu.btn_unirse_sala.add_theme_font_size_override("font_size", 22)
 	menu.btn_unirse_sala.pressed.connect(_on_btn_unirse_sala_pressed)
 	hbox_actions.add_child(menu.btn_unirse_sala)
-	
+
 	menu.btn_refrescar_salas = Button.new()
 	menu.btn_refrescar_salas.text = "🔄 Refrescar"
-	menu.btn_refrescar_salas.custom_minimum_size = Vector2(140, 54)
+	menu.btn_refrescar_salas.custom_minimum_size = Vector2(185, 58)
 	menu.btn_refrescar_salas.add_theme_stylebox_override("normal", style_btn_normal)
 	menu.btn_refrescar_salas.add_theme_stylebox_override("hover", style_btn_hover)
 	menu.btn_refrescar_salas.add_theme_stylebox_override("pressed", style_btn_pressed)
 	menu.btn_refrescar_salas.add_theme_stylebox_override("disabled", style_btn_disabled)
-	menu.btn_refrescar_salas.add_theme_font_size_override("font_size", 16)
+	menu.btn_refrescar_salas.add_theme_font_size_override("font_size", 20)
 	menu.btn_refrescar_salas.pressed.connect(_on_btn_refrescar_salas_pressed)
 	hbox_actions.add_child(menu.btn_refrescar_salas)
 
+	# --- Columna Derecha: Partida Rápida, Crear Sala, Código, LAN ---
+	var col_salas_der = VBoxContainer.new()
+	col_salas_der.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_salas_der.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_salas_der.size_flags_stretch_ratio = 1.0
+	col_salas_der.add_theme_constant_override("separation", 10)
+	hbox_salas_cuerpo.add_child(col_salas_der)
+
+	btn_partida_rapida_salas = Button.new()
+	btn_partida_rapida_salas.name = "BtnPartidaRapidaSalas"
+	btn_partida_rapida_salas.set_meta("estilo_personalizado", true)
+	btn_partida_rapida_salas.text = "⚡  Partida Rápida"
+	btn_partida_rapida_salas.custom_minimum_size = Vector2(0, 62)
+	btn_partida_rapida_salas.add_theme_font_size_override("font_size", 22)
+	EstiloMenuLimbo.aplicar_boton_primario_dorado(btn_partida_rapida_salas, 18)
+	btn_partida_rapida_salas.pressed.connect(iniciar_partida_rapida)
+	col_salas_der.add_child(btn_partida_rapida_salas)
+
+	col_salas_der.add_child(HSeparator.new())
+
+	var lbl_crear_sec = Label.new()
+	lbl_crear_sec.text = "➕ Crear Sala"
+	lbl_crear_sec.add_theme_font_size_override("font_size", 20)
+	lbl_crear_sec.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	col_salas_der.add_child(lbl_crear_sec)
+
+	menu.sala_nombre_input = LineEdit.new()
+	menu.sala_nombre_input.placeholder_text = "Nombre de la sala (opcional)..."
+	menu.sala_nombre_input.custom_minimum_size = Vector2(0, 54)
+	menu.sala_nombre_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.sala_nombre_input.add_theme_stylebox_override("normal", style_input)
+	menu.sala_nombre_input.add_theme_font_size_override("font_size", 20)
+	col_salas_der.add_child(menu.sala_nombre_input)
+
+	var hbox_create = HBoxContainer.new()
+	hbox_create.add_theme_constant_override("separation", 10)
+	col_salas_der.add_child(hbox_create)
+
+	chk_sala_privada = CheckButton.new()
+	chk_sala_privada.text = "🔒 Privada"
+	chk_sala_privada.tooltip_text = "Solo accesible mediante código o desde Amigos"
+	chk_sala_privada.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chk_sala_privada.custom_minimum_size = Vector2(0, 54)
+	chk_sala_privada.add_theme_font_size_override("font_size", 20)
+	hbox_create.add_child(chk_sala_privada)
+
+	menu.btn_crear_sala = Button.new()
+	menu.btn_crear_sala.text = "➕ Crear"
+	menu.btn_crear_sala.custom_minimum_size = Vector2(170, 54)
+	menu.btn_crear_sala.add_theme_stylebox_override("normal", style_btn_normal)
+	menu.btn_crear_sala.add_theme_stylebox_override("hover", style_btn_hover)
+	menu.btn_crear_sala.add_theme_stylebox_override("pressed", style_btn_pressed)
+	menu.btn_crear_sala.add_theme_stylebox_override("disabled", style_btn_disabled)
+	menu.btn_crear_sala.add_theme_font_size_override("font_size", 21)
+	menu.btn_crear_sala.pressed.connect(_on_btn_crear_sala_pressed)
+	hbox_create.add_child(menu.btn_crear_sala)
+
+	col_salas_der.add_child(HSeparator.new())
+
+	var lbl_cod_sec = Label.new()
+	lbl_cod_sec.text = "🔑 Unirse por Código"
+	lbl_cod_sec.add_theme_font_size_override("font_size", 20)
+	lbl_cod_sec.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	col_salas_der.add_child(lbl_cod_sec)
+
+	var hbox_codigo = HBoxContainer.new()
+	hbox_codigo.add_theme_constant_override("separation", 8)
+	col_salas_der.add_child(hbox_codigo)
+
+	codigo_sala_input = LineEdit.new()
+	codigo_sala_input.placeholder_text = "Ej. K7M2P"
+	codigo_sala_input.max_length = 8
+	codigo_sala_input.custom_minimum_size = Vector2(0, 54)
+	codigo_sala_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	codigo_sala_input.add_theme_stylebox_override("normal", style_input)
+	codigo_sala_input.add_theme_font_size_override("font_size", 20)
+	hbox_codigo.add_child(codigo_sala_input)
+
+	btn_unirse_codigo = Button.new()
+	btn_unirse_codigo.text = "Entrar"
+	btn_unirse_codigo.custom_minimum_size = Vector2(170, 54)
+	btn_unirse_codigo.add_theme_stylebox_override("normal", style_btn_normal)
+	btn_unirse_codigo.add_theme_stylebox_override("hover", style_btn_hover)
+	btn_unirse_codigo.add_theme_stylebox_override("pressed", style_btn_pressed)
+	btn_unirse_codigo.add_theme_stylebox_override("disabled", style_btn_disabled)
+	btn_unirse_codigo.add_theme_font_size_override("font_size", 20)
+	btn_unirse_codigo.pressed.connect(_on_btn_unirse_codigo_pressed)
+	hbox_codigo.add_child(btn_unirse_codigo)
+
+	col_salas_der.add_child(HSeparator.new())
+
 	var hbox_extra = HBoxContainer.new()
-	hbox_extra.add_theme_constant_override("separation", 12)
-	vbox_salas.add_child(hbox_extra)
-	
+	hbox_extra.add_theme_constant_override("separation", 10)
+	col_salas_der.add_child(hbox_extra)
+
 	var btn_lan_alt = Button.new()
 	btn_lan_alt.text = "📡 Conexión LAN"
-	btn_lan_alt.custom_minimum_size = Vector2(0, 48)
+	btn_lan_alt.custom_minimum_size = Vector2(0, 56)
 	btn_lan_alt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_lan_alt.add_theme_stylebox_override("normal", style_btn_normal)
 	btn_lan_alt.add_theme_stylebox_override("hover", style_btn_hover)
-	btn_lan_alt.add_theme_font_size_override("font_size", 15)
+	btn_lan_alt.add_theme_font_size_override("font_size", 20)
 	btn_lan_alt.pressed.connect(_on_btn_modo_local_pressed)
 	hbox_extra.add_child(btn_lan_alt)
-	
-	menu.btn_volver_salas = Button.new()
-	menu.btn_volver_salas.text = "← Volver al Menú"
-	menu.btn_volver_salas.custom_minimum_size = Vector2(0, 48)
-	menu.btn_volver_salas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	menu.btn_volver_salas.add_theme_stylebox_override("normal", style_btn_normal)
-	menu.btn_volver_salas.add_theme_stylebox_override("hover", style_btn_hover)
-	menu.btn_volver_salas.add_theme_stylebox_override("pressed", style_btn_pressed)
-	menu.btn_volver_salas.add_theme_stylebox_override("disabled", style_btn_disabled)
-	menu.btn_volver_salas.add_theme_font_size_override("font_size", 15)
-	menu.btn_volver_salas.pressed.connect(_on_btn_volver_salas_pressed)
-	hbox_extra.add_child(menu.btn_volver_salas)
-	
+
 	chk_relay_salas = CheckButton.new()
-	chk_relay_salas.text = "Forzar Epic Relay"
-	chk_relay_salas.add_theme_font_size_override("font_size", 14)
+	chk_relay_salas.text = "Relay EOS"
+	chk_relay_salas.custom_minimum_size = Vector2(0, 54)
+	chk_relay_salas.add_theme_font_size_override("font_size", 19)
 	var EosManager_init = menu.get_tree().root.get_node_or_null("EosManager")
 	var relay_activo := true
 	if is_instance_valid(EosManager_init) and EosManager_init.has_method("get_relay_mode"):
@@ -643,14 +686,81 @@ func _inicializar_nuevos_paneles():
 			RedManager.guardar_config_red()
 	)
 	hbox_extra.add_child(chk_relay_salas)
-	
-	# 3. LAN DISCOVERY EN PANEL JUGAR (LOCAL)
-	var vbox_jugar = menu.get_node("PanelJugar/VBoxContainer")
+
+	# Pie Salas
+	menu.btn_volver_salas = Button.new()
+	menu.btn_volver_salas.text = "← Volver al Menú"
+	menu.btn_volver_salas.custom_minimum_size = Vector2(0, 58)
+	menu.btn_volver_salas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.btn_volver_salas.add_theme_stylebox_override("normal", style_btn_normal)
+	menu.btn_volver_salas.add_theme_stylebox_override("hover", style_btn_hover)
+	menu.btn_volver_salas.add_theme_stylebox_override("pressed", style_btn_pressed)
+	menu.btn_volver_salas.add_theme_stylebox_override("disabled", style_btn_disabled)
+	menu.btn_volver_salas.add_theme_font_size_override("font_size", 22)
+	menu.btn_volver_salas.pressed.connect(_on_btn_volver_salas_pressed)
+	vbox_salas.add_child(menu.btn_volver_salas)
+
+	# 3. LAN DISCOVERY EN PANEL JUGAR (REDISEÑO MÓVIL 2 COLUMNAS)
+	var panel_jugar := menu.panel_jugar as Panel
+	var vbox_jugar = menu.get_node("PanelJugar/VBoxContainer") as VBoxContainer
+	panel_jugar.clip_contents = true
+	panel_jugar.anchor_left = 0.04
+	panel_jugar.anchor_top = 0.05
+	panel_jugar.anchor_right = 0.96
+	panel_jugar.anchor_bottom = 0.95
+	panel_jugar.offset_left = 0
+	panel_jugar.offset_top = 0
+	panel_jugar.offset_right = 0
+	panel_jugar.offset_bottom = 0
+
+	vbox_jugar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox_jugar.offset_left = 24
+	vbox_jugar.offset_top = 18
+	vbox_jugar.offset_right = -24
+	vbox_jugar.offset_bottom = -18
+	vbox_jugar.add_theme_constant_override("separation", 12)
+	vbox_jugar.alignment = BoxContainer.ALIGNMENT_BEGIN
+
+	var tit_lan = vbox_jugar.get_node_or_null("Title") as Label
+	var lbl_unirse_lan = vbox_jugar.get_node_or_null("LabelUnirse") as Label
+	var hbox_ip_orig = vbox_jugar.get_node_or_null("HBoxContainer") as HBoxContainer
+	var sep_orig_lan = vbox_jugar.get_node_or_null("HSeparator")
+	btn_host_lan = vbox_jugar.get_node_or_null("BtnHost") as Button
+	btn_conectar_lan = vbox_jugar.get_node_or_null("HBoxContainer/BtnConectar") as Button
+	btn_volver_jugar = vbox_jugar.get_node_or_null("BtnVolver") as Button
+
+	for n in [tit_lan, menu.local_ip_label, btn_host_lan, sep_orig_lan, lbl_unirse_lan, hbox_ip_orig, menu.quick_join_option, btn_volver_jugar]:
+		if is_instance_valid(n) and n.get_parent() == vbox_jugar:
+			vbox_jugar.remove_child(n)
+	if is_instance_valid(hbox_ip_orig):
+		for ch in [menu.ip_input, btn_conectar_lan]:
+			if is_instance_valid(ch) and ch.get_parent() == hbox_ip_orig:
+				hbox_ip_orig.remove_child(ch)
+		hbox_ip_orig.queue_free()
+	if is_instance_valid(sep_orig_lan):
+		sep_orig_lan.queue_free()
+
+	# Cabecera LAN
+	var hbox_lan_head := HBoxContainer.new()
+	hbox_lan_head.add_theme_constant_override("separation", 14)
+	vbox_jugar.add_child(hbox_lan_head)
+
+	if is_instance_valid(tit_lan):
+		tit_lan.text = "📡 Conexión Local (LAN / WiFi)"
+		tit_lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tit_lan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tit_lan.add_theme_font_size_override("font_size", 36)
+		hbox_lan_head.add_child(tit_lan)
+
+	if is_instance_valid(menu.local_ip_label):
+		menu.local_ip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		menu.local_ip_label.add_theme_font_size_override("font_size", 19)
+		hbox_lan_head.add_child(menu.local_ip_label)
 
 	var btn_copiar_ip_lan := Button.new()
-	btn_copiar_ip_lan.text = "📋 Copiar IP Local"
-	btn_copiar_ip_lan.custom_minimum_size = Vector2(0, 38)
-	btn_copiar_ip_lan.add_theme_font_size_override("font_size", 13)
+	btn_copiar_ip_lan.text = "📋 Copiar IP"
+	btn_copiar_ip_lan.custom_minimum_size = Vector2(180, 54)
+	btn_copiar_ip_lan.add_theme_font_size_override("font_size", 20)
 	btn_copiar_ip_lan.pressed.connect(func():
 		var RedManager = menu.get_tree().root.get_node_or_null("RedManager")
 		if is_instance_valid(RedManager):
@@ -659,37 +769,115 @@ func _inicializar_nuevos_paneles():
 			if is_instance_valid(lbl_estado_lan):
 				lbl_estado_lan.text = "✅ IP copiada: " + ip_loc
 	)
-	var idx_local_ip: int = menu.local_ip_label.get_index()
-	vbox_jugar.add_child(btn_copiar_ip_lan)
-	vbox_jugar.move_child(btn_copiar_ip_lan, idx_local_ip + 1)
+	hbox_lan_head.add_child(btn_copiar_ip_lan)
 
-	lbl_estado_lan = Label.new()
-	lbl_estado_lan.text = ""
-	lbl_estado_lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_estado_lan.add_theme_font_size_override("font_size", 13)
-	lbl_estado_lan.add_theme_color_override("font_color", Color(0.6, 0.95, 0.7))
-	vbox_jugar.add_child(lbl_estado_lan)
-	vbox_jugar.move_child(lbl_estado_lan, idx_local_ip + 2)
-	
+	vbox_jugar.add_child(HSeparator.new())
+
+	# Cuerpo 2 columnas LAN
+	var hbox_lan_cuerpo := HBoxContainer.new()
+	hbox_lan_cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_lan_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox_lan_cuerpo.add_theme_constant_override("separation", 18)
+	vbox_jugar.add_child(hbox_lan_cuerpo)
+
+	# --- Columna Izquierda: Servidores LAN + Hostear ---
+	var col_lan_izq := VBoxContainer.new()
+	col_lan_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_lan_izq.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_lan_izq.size_flags_stretch_ratio = 1.25
+	col_lan_izq.add_theme_constant_override("separation", 10)
+	hbox_lan_cuerpo.add_child(col_lan_izq)
+
 	menu.label_servidores_lan = Label.new()
 	menu.label_servidores_lan.text = "Partidas en Red Local (LAN):"
-	menu.label_servidores_lan.add_theme_font_size_override("font_size", 14)
-	
-	var idx_volver = vbox_jugar.get_child_count() - 1
-	vbox_jugar.add_child(menu.label_servidores_lan)
-	vbox_jugar.move_child(menu.label_servidores_lan, idx_volver)
-	
+	menu.label_servidores_lan.add_theme_font_size_override("font_size", 21)
+	menu.label_servidores_lan.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	col_lan_izq.add_child(menu.label_servidores_lan)
+
 	menu.lista_servidores_lan = ItemList.new()
-	menu.lista_servidores_lan.custom_minimum_size = Vector2(0, 100)
-	var style_input_jugar = menu.get_node("PanelAmigos/VBoxContainer/HBoxAdd/AmigoNombreInput").get_theme_stylebox("normal")
+	menu.lista_servidores_lan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.lista_servidores_lan.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	menu.lista_servidores_lan.custom_minimum_size = Vector2(0, 180)
+	menu.lista_servidores_lan.add_theme_font_size_override("font_size", 24)
+	menu.lista_servidores_lan.add_theme_constant_override("v_separation", 14)
+	var style_input_jugar = menu.amigo_nombre_input.get_theme_stylebox("normal") if is_instance_valid(menu.amigo_nombre_input) else style_input
 	menu.lista_servidores_lan.add_theme_stylebox_override("panel", style_input_jugar)
 	menu.lista_servidores_lan.item_selected.connect(_on_lan_server_selected)
 	menu.lista_servidores_lan.item_activated.connect(func(idx):
 		_on_lan_server_selected(idx)
 		_on_btn_conectar_pressed()
 	)
-	vbox_jugar.add_child(menu.lista_servidores_lan)
-	vbox_jugar.move_child(menu.lista_servidores_lan, idx_volver + 1)
+	col_lan_izq.add_child(menu.lista_servidores_lan)
+
+	lbl_estado_lan = Label.new()
+	lbl_estado_lan.text = ""
+	lbl_estado_lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl_estado_lan.add_theme_font_size_override("font_size", 19)
+	lbl_estado_lan.add_theme_color_override("font_color", Color(0.6, 0.95, 0.7))
+	col_lan_izq.add_child(lbl_estado_lan)
+
+	if is_instance_valid(btn_host_lan):
+		btn_host_lan.text = "🏠 Hostear Partida (Crear)"
+		btn_host_lan.custom_minimum_size = Vector2(0, 62)
+		btn_host_lan.add_theme_font_size_override("font_size", 22)
+		col_lan_izq.add_child(btn_host_lan)
+
+	# --- Columna Derecha: Conectar por IP + Amigo Rápido + Online ---
+	var col_lan_der := VBoxContainer.new()
+	col_lan_der.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_lan_der.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_lan_der.size_flags_stretch_ratio = 1.0
+	col_lan_der.add_theme_constant_override("separation", 12)
+	hbox_lan_cuerpo.add_child(col_lan_der)
+
+	if is_instance_valid(lbl_unirse_lan):
+		lbl_unirse_lan.text = "Unirse por dirección IP:"
+		lbl_unirse_lan.add_theme_font_size_override("font_size", 21)
+		lbl_unirse_lan.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+		col_lan_der.add_child(lbl_unirse_lan)
+
+	if is_instance_valid(menu.ip_input):
+		menu.ip_input.custom_minimum_size = Vector2(0, 56)
+		menu.ip_input.add_theme_font_size_override("font_size", 21)
+		col_lan_der.add_child(menu.ip_input)
+
+	if is_instance_valid(btn_conectar_lan):
+		btn_conectar_lan.text = "🔌 Conectar a IP"
+		btn_conectar_lan.custom_minimum_size = Vector2(0, 60)
+		btn_conectar_lan.add_theme_font_size_override("font_size", 22)
+		col_lan_der.add_child(btn_conectar_lan)
+
+	col_lan_der.add_child(HSeparator.new())
+
+	var lbl_amigo_lan := Label.new()
+	lbl_amigo_lan.text = "👥 Amigo Rápido (LAN):"
+	lbl_amigo_lan.add_theme_font_size_override("font_size", 20)
+	lbl_amigo_lan.add_theme_color_override("font_color", Color(0.68, 0.90, 1.0))
+	col_lan_der.add_child(lbl_amigo_lan)
+
+	if is_instance_valid(menu.quick_join_option):
+		menu.quick_join_option.custom_minimum_size = Vector2(0, 56)
+		menu.quick_join_option.add_theme_font_size_override("font_size", 20)
+		col_lan_der.add_child(menu.quick_join_option)
+
+	col_lan_der.add_child(HSeparator.new())
+
+	var btn_ir_online := Button.new()
+	btn_ir_online.text = "🌐 Ir a Salas Online"
+	btn_ir_online.custom_minimum_size = Vector2(0, 56)
+	btn_ir_online.add_theme_font_size_override("font_size", 20)
+	btn_ir_online.add_theme_stylebox_override("normal", style_btn_normal)
+	btn_ir_online.add_theme_stylebox_override("hover", style_btn_hover)
+	btn_ir_online.add_theme_stylebox_override("pressed", style_btn_pressed)
+	btn_ir_online.pressed.connect(_on_btn_modo_online_pressed)
+	col_lan_der.add_child(btn_ir_online)
+
+	# Pie LAN
+	if is_instance_valid(btn_volver_jugar):
+		btn_volver_jugar.text = "← Volver al Menú"
+		btn_volver_jugar.custom_minimum_size = Vector2(0, 58)
+		btn_volver_jugar.add_theme_font_size_override("font_size", 22)
+		vbox_jugar.add_child(btn_volver_jugar)
 
 func _on_btn_modo_local_pressed():
 	if not is_instance_valid(menu) or not menu.is_inside_tree(): return

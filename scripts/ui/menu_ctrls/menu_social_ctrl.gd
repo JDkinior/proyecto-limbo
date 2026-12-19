@@ -96,7 +96,7 @@ func _configurar_boton_buzon_top() -> void:
 	_badge_buzon.offset_top = -4
 	_badge_buzon.offset_right = 4
 	_badge_buzon.offset_bottom = 16
-	_badge_buzon.add_theme_font_size_override(&"font_size", 11)
+	_badge_buzon.add_theme_font_size_override(&"font_size", 14)
 	_badge_buzon.add_theme_color_override(&"font_color", Color(1.0, 0.96, 0.85))
 	var sb_badge := StyleBoxFlat.new()
 	sb_badge.bg_color = Color(0.92, 0.24, 0.22, 0.95)
@@ -109,16 +109,15 @@ func _inicializar_panel_buzon() -> void:
 	panel_buzon = Panel.new()
 	panel_buzon.name = "PanelBuzon"
 	panel_buzon.visible = false
-	panel_buzon.anchor_left = 0.5
-	panel_buzon.anchor_right = 0.5
-	panel_buzon.anchor_top = 0.5
-	panel_buzon.anchor_bottom = 0.5
-	panel_buzon.offset_left = -340
-	panel_buzon.offset_top = -280
-	panel_buzon.offset_right = 340
-	panel_buzon.offset_bottom = 280
-	panel_buzon.custom_minimum_size = Vector2(680, 560)
-	panel_buzon.size = Vector2(680, 560)
+	panel_buzon.clip_contents = true
+	panel_buzon.anchor_left = 0.04
+	panel_buzon.anchor_top = 0.05
+	panel_buzon.anchor_right = 0.96
+	panel_buzon.anchor_bottom = 0.95
+	panel_buzon.offset_left = 0
+	panel_buzon.offset_top = 0
+	panel_buzon.offset_right = 0
+	panel_buzon.offset_bottom = 0
 	menu.add_child(panel_buzon)
 	menu.panel_buzon = panel_buzon
 
@@ -128,139 +127,167 @@ func _inicializar_panel_buzon() -> void:
 	vbox.offset_top = 18
 	vbox.offset_right = -24
 	vbox.offset_bottom = -18
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 12)
+	vbox.alignment = BoxContainer.ALIGNMENT_BEGIN
 	panel_buzon.add_child(vbox)
 
+	# 1. Cabecera: Título + Buscador + Actualizar
 	var hbox_top := HBoxContainer.new()
-	hbox_top.add_theme_constant_override("separation", 10)
+	hbox_top.add_theme_constant_override("separation", 12)
 	vbox.add_child(hbox_top)
 
 	var title := Label.new()
 	title.text = "✉  Buzón y Jugadores"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", 36)
 	hbox_top.add_child(title)
+
+	_input_buscar_jugador = LineEdit.new()
+	_input_buscar_jugador.placeholder_text = "Buscar jugador..."
+	_input_buscar_jugador.custom_minimum_size = Vector2(260, 54)
+	_input_buscar_jugador.add_theme_font_size_override("font_size", 20)
+	_input_buscar_jugador.text_changed.connect(func(_t: String): _renderizar_busqueda())
+	_input_buscar_jugador.text_submitted.connect(func(_t: String): sincronizar_social(true))
+	hbox_top.add_child(_input_buscar_jugador)
+
+	var btn_buscar := Button.new()
+	btn_buscar.text = "🔍 Buscar"
+	btn_buscar.custom_minimum_size = Vector2(140, 54)
+	btn_buscar.add_theme_font_size_override("font_size", 20)
+	btn_buscar.pressed.connect(func(): sincronizar_social(true))
+	hbox_top.add_child(btn_buscar)
 
 	var btn_refrescar := Button.new()
 	btn_refrescar.text = "🔄 Actualizar"
-	btn_refrescar.custom_minimum_size = Vector2(125, 38)
-	btn_refrescar.add_theme_font_size_override("font_size", 13)
+	btn_refrescar.custom_minimum_size = Vector2(185, 54)
+	btn_refrescar.add_theme_font_size_override("font_size", 20)
 	btn_refrescar.pressed.connect(func(): sincronizar_social(true))
 	hbox_top.add_child(btn_refrescar)
 
 	_lbl_estado_buzon = Label.new()
 	_lbl_estado_buzon.text = "Busca jugadores activos, lee mensajes directos o revisa tus solicitudes."
-	_lbl_estado_buzon.add_theme_font_size_override("font_size", 12)
+	_lbl_estado_buzon.add_theme_font_size_override("font_size", 19)
 	_lbl_estado_buzon.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 0.92))
 	vbox.add_child(_lbl_estado_buzon)
 
 	# Fila rápida de envío de DM dentro del buzón
 	_hbox_dm_rapido = HBoxContainer.new()
 	_hbox_dm_rapido.visible = false
-	_hbox_dm_rapido.add_theme_constant_override("separation", 6)
+	_hbox_dm_rapido.add_theme_constant_override("separation", 8)
 	vbox.add_child(_hbox_dm_rapido)
 
 	_lbl_dm_destino = Label.new()
 	_lbl_dm_destino.text = "Para:"
-	_lbl_dm_destino.add_theme_font_size_override("font_size", 12)
+	_lbl_dm_destino.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_dm_destino.add_theme_font_size_override("font_size", 19)
 	_hbox_dm_rapido.add_child(_lbl_dm_destino)
 
 	_input_dm_texto = LineEdit.new()
 	_input_dm_texto.placeholder_text = "Escribe un mensaje directo..."
 	_input_dm_texto.max_length = 160
 	_input_dm_texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_input_dm_texto.custom_minimum_size = Vector2(0, 36)
+	_input_dm_texto.custom_minimum_size = Vector2(0, 56)
+	_input_dm_texto.add_theme_font_size_override("font_size", 20)
 	_input_dm_texto.text_submitted.connect(func(_t: String): _enviar_dm_desde_buzon())
 	_hbox_dm_rapido.add_child(_input_dm_texto)
 
 	var btn_dm_ok := Button.new()
 	btn_dm_ok.text = "Enviar"
-	btn_dm_ok.custom_minimum_size = Vector2(80, 36)
+	btn_dm_ok.custom_minimum_size = Vector2(135, 56)
+	btn_dm_ok.add_theme_font_size_override("font_size", 20)
 	btn_dm_ok.pressed.connect(_enviar_dm_desde_buzon)
 	_hbox_dm_rapido.add_child(btn_dm_ok)
 
 	var btn_dm_cancel := Button.new()
 	btn_dm_cancel.text = "✕"
-	btn_dm_cancel.custom_minimum_size = Vector2(36, 36)
+	btn_dm_cancel.custom_minimum_size = Vector2(56, 56)
+	btn_dm_cancel.add_theme_font_size_override("font_size", 22)
 	btn_dm_cancel.pressed.connect(func(): _hbox_dm_rapido.visible = false)
 	_hbox_dm_rapido.add_child(btn_dm_cancel)
 
-	# Buscador de jugadores por nombre
-	var hbox_search := HBoxContainer.new()
-	hbox_search.add_theme_constant_override("separation", 8)
-	vbox.add_child(hbox_search)
+	var sep_top := HSeparator.new()
+	vbox.add_child(sep_top)
 
-	_input_buscar_jugador = LineEdit.new()
-	_input_buscar_jugador.placeholder_text = "Buscar jugador por nombre..."
-	_input_buscar_jugador.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_input_buscar_jugador.custom_minimum_size = Vector2(0, 42)
-	_input_buscar_jugador.add_theme_font_size_override("font_size", 14)
-	_input_buscar_jugador.text_changed.connect(func(_t: String): _renderizar_busqueda())
-	_input_buscar_jugador.text_submitted.connect(func(_t: String): sincronizar_social(true))
-	hbox_search.add_child(_input_buscar_jugador)
+	# 2. Cuerpo en 2 columnas
+	var hbox_cuerpo := HBoxContainer.new()
+	hbox_cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox_cuerpo.add_theme_constant_override("separation", 18)
+	vbox.add_child(hbox_cuerpo)
 
-	var btn_buscar := Button.new()
-	btn_buscar.text = "🔍 Buscar"
-	btn_buscar.custom_minimum_size = Vector2(115, 42)
-	btn_buscar.add_theme_font_size_override("font_size", 14)
-	btn_buscar.pressed.connect(func(): sincronizar_social(true))
-	hbox_search.add_child(btn_buscar)
+	# --- Columna Izquierda: Invitaciones, Solicitudes, Mensajes Directos ---
+	var scroll_izq: ScrollContainer = ScrollTactilMobileScript.new()
+	scroll_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_izq.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_izq.size_flags_stretch_ratio = 1.15
+	scroll_izq.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hbox_cuerpo.add_child(scroll_izq)
 
-	# Scroll con secciones: Invitaciones, Solicitudes, Mensajes Directos, Jugadores encontrados
-	var scroll: ScrollContainer = ScrollTactilMobileScript.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
-
-	var vbox_scroll := VBoxContainer.new()
-	vbox_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox_scroll.add_theme_constant_override("separation", 10)
-	scroll.add_child(vbox_scroll)
+	var vbox_izq := VBoxContainer.new()
+	vbox_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox_izq.add_theme_constant_override("separation", 12)
+	scroll_izq.add_child(vbox_izq)
 
 	var lbl_sec_inv := Label.new()
 	lbl_sec_inv.text = "🎮 Invitaciones a Partida"
-	lbl_sec_inv.add_theme_font_size_override("font_size", 15)
+	lbl_sec_inv.add_theme_font_size_override("font_size", 21)
 	lbl_sec_inv.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40))
-	vbox_scroll.add_child(lbl_sec_inv)
+	vbox_izq.add_child(lbl_sec_inv)
 
 	_vbox_invitaciones = VBoxContainer.new()
-	_vbox_invitaciones.add_theme_constant_override("separation", 6)
-	vbox_scroll.add_child(_vbox_invitaciones)
+	_vbox_invitaciones.add_theme_constant_override("separation", 8)
+	vbox_izq.add_child(_vbox_invitaciones)
 
 	var lbl_sec_req := Label.new()
 	lbl_sec_req.text = "👋 Solicitudes de Amistad"
-	lbl_sec_req.add_theme_font_size_override("font_size", 15)
+	lbl_sec_req.add_theme_font_size_override("font_size", 21)
 	lbl_sec_req.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
-	vbox_scroll.add_child(lbl_sec_req)
+	vbox_izq.add_child(lbl_sec_req)
 
 	_vbox_solicitudes = VBoxContainer.new()
-	_vbox_solicitudes.add_theme_constant_override("separation", 6)
-	vbox_scroll.add_child(_vbox_solicitudes)
+	_vbox_solicitudes.add_theme_constant_override("separation", 8)
+	vbox_izq.add_child(_vbox_solicitudes)
 
 	var lbl_sec_dm := Label.new()
 	lbl_sec_dm.text = "💬 Mensajes Directos"
-	lbl_sec_dm.add_theme_font_size_override("font_size", 15)
+	lbl_sec_dm.add_theme_font_size_override("font_size", 21)
 	lbl_sec_dm.add_theme_color_override("font_color", Color(0.65, 0.95, 0.85))
-	vbox_scroll.add_child(lbl_sec_dm)
+	vbox_izq.add_child(lbl_sec_dm)
 
 	_vbox_mensajes_directos = VBoxContainer.new()
-	_vbox_mensajes_directos.add_theme_constant_override("separation", 6)
-	vbox_scroll.add_child(_vbox_mensajes_directos)
+	_vbox_mensajes_directos.add_theme_constant_override("separation", 8)
+	vbox_izq.add_child(_vbox_mensajes_directos)
+
+	# --- Columna Derecha: Jugadores Activos y Buscador ---
+	var col_der := VBoxContainer.new()
+	col_der.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_der.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_der.size_flags_stretch_ratio = 1.0
+	col_der.add_theme_constant_override("separation", 10)
+	hbox_cuerpo.add_child(col_der)
 
 	var lbl_sec_busq := Label.new()
 	lbl_sec_busq.text = "🌐 Jugadores Activos"
-	lbl_sec_busq.add_theme_font_size_override("font_size", 15)
+	lbl_sec_busq.add_theme_font_size_override("font_size", 21)
 	lbl_sec_busq.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
-	vbox_scroll.add_child(lbl_sec_busq)
+	col_der.add_child(lbl_sec_busq)
+
+	var scroll_der: ScrollContainer = ScrollTactilMobileScript.new()
+	scroll_der.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_der.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_der.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col_der.add_child(scroll_der)
 
 	_vbox_resultados_busqueda = VBoxContainer.new()
-	_vbox_resultados_busqueda.add_theme_constant_override("separation", 6)
-	vbox_scroll.add_child(_vbox_resultados_busqueda)
+	_vbox_resultados_busqueda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vbox_resultados_busqueda.add_theme_constant_override("separation", 8)
+	scroll_der.add_child(_vbox_resultados_busqueda)
 
+	# 3. Pie
 	var btn_volver := Button.new()
-	btn_volver.text = "← Volver"
-	btn_volver.custom_minimum_size = Vector2(0, 44)
-	btn_volver.add_theme_font_size_override("font_size", 14)
+	btn_volver.text = "← Volver al Menú"
+	btn_volver.custom_minimum_size = Vector2(0, 58)
+	btn_volver.add_theme_font_size_override("font_size", 22)
 	btn_volver.pressed.connect(func():
 		menu.mostrar_panel(menu.panel_principal)
 	)
@@ -321,7 +348,7 @@ func _renderizar_invitaciones() -> void:
 	if invs.is_empty():
 		var lbl := Label.new()
 		lbl.text = "Sin invitaciones pendientes."
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_font_size_override("font_size", 19)
 		lbl.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 0.8))
 		_vbox_invitaciones.add_child(lbl)
 		return
@@ -334,13 +361,14 @@ func _renderizar_invitaciones() -> void:
 		var lbl := Label.new()
 		lbl.text = "🎮 %s te invita a jugar" % str(inv.get("from_name", "Jugador"))
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_font_size_override("font_size", 20)
 		hbox.add_child(lbl)
 
 		var inv_copia: Dictionary = inv
 		var btn_ok := Button.new()
 		btn_ok.text = "✓ Aceptar"
-		btn_ok.custom_minimum_size = Vector2(105, 34)
+		btn_ok.custom_minimum_size = Vector2(145, 52)
+		btn_ok.add_theme_font_size_override("font_size", 19)
 		btn_ok.pressed.connect(func():
 			if is_instance_valid(sm):
 				sm.aceptar_invitacion(inv_copia)
@@ -349,7 +377,8 @@ func _renderizar_invitaciones() -> void:
 
 		var btn_no := Button.new()
 		btn_no.text = "✕ Rechazar"
-		btn_no.custom_minimum_size = Vector2(105, 34)
+		btn_no.custom_minimum_size = Vector2(145, 52)
+		btn_no.add_theme_font_size_override("font_size", 19)
 		btn_no.pressed.connect(func():
 			if is_instance_valid(sm):
 				sm.rechazar_invitacion(inv_copia)
@@ -364,7 +393,7 @@ func _renderizar_solicitudes() -> void:
 	if reqs.is_empty():
 		var lbl := Label.new()
 		lbl.text = "Sin solicitudes de amistad pendientes."
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_font_size_override("font_size", 19)
 		lbl.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 0.8))
 		_vbox_solicitudes.add_child(lbl)
 		return
@@ -377,13 +406,14 @@ func _renderizar_solicitudes() -> void:
 		var lbl := Label.new()
 		lbl.text = "👋 %s quiere ser tu amigo" % str(req.get("from_name", "Jugador"))
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_font_size_override("font_size", 20)
 		hbox.add_child(lbl)
 
 		var req_copia: Dictionary = req
 		var btn_ok := Button.new()
 		btn_ok.text = "✓ Aceptar"
-		btn_ok.custom_minimum_size = Vector2(105, 34)
+		btn_ok.custom_minimum_size = Vector2(145, 52)
+		btn_ok.add_theme_font_size_override("font_size", 19)
 		btn_ok.pressed.connect(func():
 			if is_instance_valid(sm):
 				sm.aceptar_solicitud_amistad(req_copia)
@@ -392,7 +422,8 @@ func _renderizar_solicitudes() -> void:
 
 		var btn_no := Button.new()
 		btn_no.text = "✕ Rechazar"
-		btn_no.custom_minimum_size = Vector2(105, 34)
+		btn_no.custom_minimum_size = Vector2(145, 52)
+		btn_no.add_theme_font_size_override("font_size", 19)
 		btn_no.pressed.connect(func():
 			if is_instance_valid(sm):
 				sm.rechazar_solicitud_amistad(req_copia)
@@ -407,7 +438,7 @@ func _renderizar_mensajes_directos() -> void:
 	if dms.is_empty():
 		var lbl := Label.new()
 		lbl.text = "Sin mensajes directos recientes."
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_font_size_override("font_size", 19)
 		lbl.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 0.8))
 		_vbox_mensajes_directos.add_child(lbl)
 		return
@@ -421,7 +452,7 @@ func _renderizar_mensajes_directos() -> void:
 		lbl.text = "💬 %s: %s" % [str(dm.get("from_name", "Jugador")), str(dm.get("texto", ""))]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_font_size_override("font_size", 19)
 		hbox.add_child(lbl)
 
 		var from_puid := str(dm.get("from_puid", ""))
@@ -430,13 +461,15 @@ func _renderizar_mensajes_directos() -> void:
 		var btn_resp := Button.new()
 		btn_resp.text = "↩"
 		btn_resp.tooltip_text = "Responder a " + from_name
-		btn_resp.custom_minimum_size = Vector2(44, 34)
+		btn_resp.custom_minimum_size = Vector2(56, 52)
+		btn_resp.add_theme_font_size_override("font_size", 21)
 		btn_resp.pressed.connect(func(): _abrir_compositor_dm(from_puid, from_name))
 		hbox.add_child(btn_resp)
 
 		var btn_del := Button.new()
 		btn_del.text = "✕"
-		btn_del.custom_minimum_size = Vector2(40, 34)
+		btn_del.custom_minimum_size = Vector2(56, 52)
+		btn_del.add_theme_font_size_override("font_size", 21)
 		btn_del.pressed.connect(func():
 			if is_instance_valid(sm):
 				sm.descartar_mensaje_directo(dm_id)
@@ -460,7 +493,8 @@ func _renderizar_busqueda() -> void:
 	if filtrados.is_empty():
 		var lbl := Label.new()
 		lbl.text = "No se encontraron jugadores activos con ese nombre." if not filtro.is_empty() else "No hay otros jugadores activos conectados en este momento."
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 19)
 		lbl.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 0.8))
 		_vbox_resultados_busqueda.add_child(lbl)
 		return
@@ -475,13 +509,14 @@ func _renderizar_busqueda() -> void:
 		var lbl := Label.new()
 		lbl.text = "👤 " + nombre
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_font_size_override("font_size", 20)
 		hbox.add_child(lbl)
 
 		var btn_msg := Button.new()
 		btn_msg.text = "💬"
 		btn_msg.tooltip_text = "Enviar mensaje directo a " + nombre
-		btn_msg.custom_minimum_size = Vector2(44, 34)
+		btn_msg.custom_minimum_size = Vector2(56, 52)
+		btn_msg.add_theme_font_size_override("font_size", 21)
 		btn_msg.pressed.connect(func(): _abrir_compositor_dm(puid, nombre))
 		hbox.add_child(btn_msg)
 
@@ -493,7 +528,8 @@ func _renderizar_busqueda() -> void:
 				break
 
 		var btn_add := Button.new()
-		btn_add.custom_minimum_size = Vector2(125, 34)
+		btn_add.custom_minimum_size = Vector2(160, 52)
+		btn_add.add_theme_font_size_override("font_size", 19)
 		if ya_amigo:
 			btn_add.text = "✓ Amigo"
 			btn_add.disabled = true

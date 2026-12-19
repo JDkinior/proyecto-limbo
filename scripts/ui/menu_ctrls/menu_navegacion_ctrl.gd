@@ -78,7 +78,7 @@ func _conectar_top_right_bar():
 	if is_instance_valid(btn_perfil):
 		btn_perfil.pressed.connect(func():
 			if is_instance_valid(menu.amigos_opciones_ctrl):
-				menu.amigos_opciones_ctrl._on_btn_ajustes_red_pressed()
+				menu.amigos_opciones_ctrl._on_btn_perfil_pressed()
 		)
 	var btn_opc_top := menu.get_node_or_null("TopRightBar/RowButtons/BtnOpcionesTop") as Button
 	if is_instance_valid(btn_opc_top):
@@ -207,6 +207,10 @@ func mostrar_panel(panel_activo: Panel):
 		menu.panel_grabacion_shorts.visible = (panel_activo == menu.panel_grabacion_shorts)
 	if is_instance_valid(menu.panel_ajustes_red):
 		menu.panel_ajustes_red.visible = (panel_activo == menu.panel_ajustes_red)
+	if is_instance_valid(menu.panel_ajustes_audio):
+		menu.panel_ajustes_audio.visible = (panel_activo == menu.panel_ajustes_audio)
+	if is_instance_valid(menu.panel_perfil):
+		menu.panel_perfil.visible = (panel_activo == menu.panel_perfil)
 	if is_instance_valid(menu.panel_desarrollador):
 		menu.panel_desarrollador.visible = (panel_activo == menu.panel_desarrollador)
 	if is_instance_valid(menu.panel_buzon):
@@ -264,7 +268,7 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 	elif is_instance_valid(menu.panel_salas) and panel_activo == menu.panel_salas:
 		control_a_enfocar = menu.btn_crear_sala if is_instance_valid(menu.btn_crear_sala) else menu.btn_refrescar_salas
 	elif panel_activo == menu.panel_jugar:
-		control_a_enfocar = menu.get_node_or_null("PanelJugar/VBoxContainer/BtnHost")
+		control_a_enfocar = menu.panel_jugar.find_child("BtnHost", true, false) as Control
 	elif panel_activo == menu.panel_lobby:
 		if is_instance_valid(menu.lobby_ctrl):
 			if is_instance_valid(menu.lobby_ctrl.btn_iniciar_lobby_live) and menu.lobby_ctrl.btn_iniciar_lobby_live.visible and not menu.lobby_ctrl.btn_iniciar_lobby_live.disabled:
@@ -274,9 +278,12 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 			elif is_instance_valid(menu.lobby_ctrl.btn_zona_vivo_lobby):
 				control_a_enfocar = menu.lobby_ctrl.btn_zona_vivo_lobby
 	elif panel_activo == menu.panel_amigos:
-		control_a_enfocar = menu.get_node_or_null("PanelAmigos/VBoxContainer/BtnVolver")
+		var btn_vol_am := menu.panel_amigos.find_child("BtnVolver", true, false) as Control
+		control_a_enfocar = btn_vol_am
 	elif panel_activo == menu.panel_opciones:
 		control_a_enfocar = menu.btn_ajustes_controles if is_instance_valid(menu.btn_ajustes_controles) else menu.btn_vibracion
+	elif is_instance_valid(menu.panel_perfil) and panel_activo == menu.panel_perfil:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_perfil)
 	elif is_instance_valid(menu.panel_ajustes_controles) and panel_activo == menu.panel_ajustes_controles:
 		control_a_enfocar = menu.btn_mapear_control if is_instance_valid(menu.btn_mapear_control) else menu.btn_volver_controles
 	elif is_instance_valid(menu.panel_ajustes_video) and panel_activo == menu.panel_ajustes_video:
@@ -285,6 +292,8 @@ func enfocar_primer_control_en_panel(panel_activo: Panel) -> void:
 		control_a_enfocar = menu.btn_guia_shorts if is_instance_valid(menu.btn_guia_shorts) else menu.btn_volver_grabacion
 	elif is_instance_valid(menu.panel_ajustes_red) and panel_activo == menu.panel_ajustes_red:
 		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_ajustes_red)
+	elif is_instance_valid(menu.panel_ajustes_audio) and panel_activo == menu.panel_ajustes_audio:
+		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_ajustes_audio)
 	elif is_instance_valid(menu.panel_desarrollador) and panel_activo == menu.panel_desarrollador:
 		control_a_enfocar = _buscar_primer_boton_enfocable(menu.panel_desarrollador)
 	elif is_instance_valid(menu.panel_buzon) and panel_activo == menu.panel_buzon:

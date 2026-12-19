@@ -45,6 +45,8 @@ var _num_puntos: int = 1
 var retener_transicion: bool = false
 
 func liberar_transicion() -> void:
+	if not retener_transicion:
+		return
 	retener_transicion = false
 	if estado == Estado.VISIBLE:
 		ocultar_transicion()
@@ -188,8 +190,10 @@ func cambiar_escena_async(path: String) -> void:
 	var mi_token: int = _token_carga_async
 	_ruta_cargando_async = path
 
-	# Mostrar pantalla de carga si se inicia un nivel desde oculto
-	if estado == Estado.OCULTO and not "menu_inicio" in path:
+	# Mostrar pantalla de carga si se inicia un nivel desde oculto o interrumpir fade-out previo
+	if not "menu_inicio" in path and (estado == Estado.OCULTO or estado == Estado.FADE_OUT):
+		if is_instance_valid(_tween) and _tween.is_running():
+			_tween.kill()
 		var pj := "jugador"
 		var red_mgr := tree.root.get_node_or_null("RedManager")
 		if is_instance_valid(red_mgr) and red_mgr.has_method("_es_fantasma_controlado_local"):
