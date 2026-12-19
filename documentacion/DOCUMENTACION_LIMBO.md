@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.32` (Build Code `33`)  
+**Versión Actual:** `1.0.33` (Build Code `34`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 14 de Diciembre de 2026  
+**Última Actualización:** 18 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,16 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.33 (18 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Sistema Centralizado de Audio (`audio_manager.gd`, `assets/audio/`, `tools/audio/`, `test_audio_manager.gd`)**:
+    *   Nuevo gestor global `AudioManager` con catálogo de efectos de sonido en `assets/audio/`, herramientas de generación/procesamiento en `tools/audio/` y suite de pruebas `test_audio_manager.gd`.
+    *   Integración de audio reactivo en personajes (`character_base.gd`, `jugador.gd`, `fantasma.gd`, `habilidad_aura.gd`, `habilidad_posesion.gd`), mecanismos (`boton_presion.gd`, `caja_empujable.gd`, `interruptor_aura.gd`, `manivela_continua.gd`, `muro_agrietado.gd`, `palanca_interactiva.gd`, `puerta_interactiva.gd`, `ancla_estasis.gd`), posesión (`canon_espiritual.gd`, `engranaje_espiritual.gd`, `farol_espiritual.gd`), coleccionables/metas (`coleccionable_base.gd`, `gema_espiritual.gd`, `checkpoint.gd`, `goal.gd`), peligros (`boss_espectral.gd`, `enemigo_espectral.gd`, `torbellino.gd`), entorno (`arbol_interactivo.gd`, `arbol_caida_proximidad.gd`, `cristal_interactivo.gd`, `isla_flotante.gd`) y UI (`menu_inicio.gd`, `modo_foto.gd`, `pantalla_resultados.gd`, `transition_manager.gd`).
+*   **Modelos 3D, Fuentes Blender y Escenas (`assets/modelos/`, `assets/fuentes_blender/`)**:
+    *   Actualización de modelos `.glb` de caminos de rocas, rocas de entorno, pilares, columnas, ruina, coliseo y puerta de roca junto con sus archivos fuente `.blend` y material `m_camino_rocas.tres`.
+    *   Actualización de `Nivel 1 _ El Despertar Separado.tscn` y `menu_escena_vivo_3d.tscn`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.32 (14 de Diciembre de 2026)
 
