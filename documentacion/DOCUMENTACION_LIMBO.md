@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.33` (Build Code `34`)  
+**Versión Actual:** `1.0.34` (Build Code `35`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 18 de Diciembre de 2026  
+**Última Actualización:** 19 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,16 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.34 (19 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Pulido de Audio SFX y `AudioManager` (`audio_manager.gd`, `assets/audio/sfx/`)**:
+    *   Regeneración y ajuste de niveles/timbres en todo el catálogo de efectos de sonido (`ambiente`, `coleccionables`, `entorno`, `habilidades`, `mecanismos`, `metas`, `peligros`, `personajes`, `posesion`, `ui`).
+    *   Ajustes en `audio_manager.gd` y su integración en `character_base.gd`, `jugador.gd`, `habilidad_aura.gd`, `elemento_interactivo_base.gd`, `arbol_caida_proximidad.gd` e `isla_flotante.gd`.
+*   **Mejoras en UI, Menús, Red y Compilado (`menu_inicio.gd`, `controles_tactiles.gd`, `red_manager.gd`)**:
+    *   Ajustes en `menu_inicio.tscn`, `menu_inicio.gd`, `fondo_menu_3d.gd`, `controles_tactiles.gd`, `pantalla_resultados.gd`, `transition_manager.gd` y controladores de menú (`menu_amigos_opciones_ctrl.gd`, `menu_matchmaking_ctrl.gd`, `menu_navegacion_ctrl.gd`, `menu_social_ctrl.gd`).
+    *   Actualización de `red_manager.gd`, `score_manager.gd`, `rocas.blend` y compilado `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.33 (18 de Diciembre de 2026)
 
