@@ -8,9 +8,11 @@ extends Node
 ## Persiste configuración en user://opciones.cfg (sección "audio").
 
 signal audio_config_cambiada(sfx_habilitado: bool)
+signal volumenes_cambiados()
 
 const CONFIG_PATH := "user://opciones.cfg"
 const SECTION_AUDIO := "audio"
+const KEY_VOLUMEN_MASTER := "master_volume"
 const KEY_SFX_HABILITADO := "sfx_habilitado"
 const KEY_VOLUMEN_SFX := "volumen_sfx"
 const KEY_VOLUMEN_AMBIENTE := "volumen_ambiente"
@@ -138,6 +140,7 @@ const CATALOGO_SFX: Dictionary = {
 }
 
 var sfx_habilitado: bool = true
+var volumen_master: float = 0.85
 var volumen_sfx: float = 0.72
 var volumen_ambiente: float = 0.42
 
@@ -203,7 +206,25 @@ func _asegurar_buses_audio() -> void:
 		rev.wet = 0.14
 		AudioServer.add_bus_effect(idx_sfx, rev)
 
+	var idx_master := AudioServer.get_bus_index(&"Master")
+	if idx_master != -1:
+		var tiene_limiter := false
+		for i in range(AudioServer.get_bus_effect_count(idx_master)):
+			if AudioServer.get_bus_effect(idx_master, i) is AudioEffectLimiter:
+				tiene_limiter = true
+				break
+		if not tiene_limiter:
+			var lim := AudioEffectLimiter.new()
+			lim.ceiling_db = -1.0
+			lim.threshold_db = -3.0
+			AudioServer.add_bus_effect(idx_master, lim)
+
 func _aplicar_volumenes_buses() -> void:
+	var idx_master := AudioServer.get_bus_index(&"Master")
+	if idx_master != -1:
+		AudioServer.set_bus_mute(idx_master, not sfx_habilitado or volumen_master <= 0.001)
+		AudioServer.set_bus_volume_db(idx_master, linear_to_db(maxf(volumen_master, 0.001)))
+
 	var idx_sfx := AudioServer.get_bus_index(BUS_SFX)
 	if idx_sfx != -1:
 		AudioServer.set_bus_mute(idx_sfx, not sfx_habilitado or volumen_sfx <= 0.001)
@@ -223,6 +244,7 @@ func cargar_config() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK and cfg.has_section(SECTION_AUDIO):
 		sfx_habilitado = bool(cfg.get_value(SECTION_AUDIO, KEY_SFX_HABILITADO, true))
+		volumen_master = clampf(float(cfg.get_value(SECTION_AUDIO, KEY_VOLUMEN_MASTER, 0.85)), 0.0, 1.0)
 		volumen_sfx = clampf(float(cfg.get_value(SECTION_AUDIO, KEY_VOLUMEN_SFX, 0.72)), 0.0, 1.0)
 		volumen_ambiente = clampf(float(cfg.get_value(SECTION_AUDIO, KEY_VOLUMEN_AMBIENTE, 0.42)), 0.0, 1.0)
 
@@ -230,6 +252,7 @@ func guardar_config() -> void:
 	var cfg := ConfigFile.new()
 	var _err := cfg.load(CONFIG_PATH)
 	cfg.set_value(SECTION_AUDIO, KEY_SFX_HABILITADO, sfx_habilitado)
+	cfg.set_value(SECTION_AUDIO, KEY_VOLUMEN_MASTER, volumen_master)
 	cfg.set_value(SECTION_AUDIO, KEY_VOLUMEN_SFX, volumen_sfx)
 	cfg.set_value(SECTION_AUDIO, KEY_VOLUMEN_AMBIENTE, volumen_ambiente)
 	cfg.save(CONFIG_PATH)
@@ -241,16 +264,25 @@ func establecer_sfx_habilitado(habilitado: bool) -> void:
 		detener_todos_los_loops()
 	guardar_config()
 	audio_config_cambiada.emit(sfx_habilitado)
+	volumenes_cambiados.emit()
+
+func establecer_volumen_master(valor_lineal: float) -> void:
+	volumen_master = clampf(valor_lineal, 0.0, 1.0)
+	_aplicar_volumenes_buses()
+	guardar_config()
+	volumenes_cambiados.emit()
 
 func establecer_volumen_sfx(valor_lineal: float) -> void:
 	volumen_sfx = clampf(valor_lineal, 0.0, 1.0)
 	_aplicar_volumenes_buses()
 	guardar_config()
+	volumenes_cambiados.emit()
 
 func establecer_volumen_ambiente(valor_lineal: float) -> void:
 	volumen_ambiente = clampf(valor_lineal, 0.0, 1.0)
 	_aplicar_volumenes_buses()
 	guardar_config()
+	volumenes_cambiados.emit()
 
 func _crear_pools() -> void:
 	for i in range(POOL_2D_SIZE):
@@ -264,7 +296,7 @@ func _crear_pools() -> void:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.name = "SFX3D_%d" % i
 		p3.bus = BUS_SFX
-		p3.unit_size = 2.6
+		p3.unit_size = 5.5
 		p3.max_distance = 32.0
 		p3.max_db = 0.0
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -517,7 +549,7 @@ func iniciar_loop(
 		p3.name = "Loop3D_" + id.validate_node_name()
 		p3.stream = stream
 		p3.bus = BUS_SFX
-		p3.unit_size = 2.8
+		p3.unit_size = 5.5
 		p3.max_distance = 28.0
 		p3.max_db = 0.0
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -691,7 +723,7 @@ func _on_nodo_agregado_ui(nodo: Node) -> void:
 		btn.mouse_entered.connect(func():
 			if is_instance_valid(btn) and not btn.disabled:
 				if Time.get_ticks_msec() - _ultimo_click_ui_ms >= 120:
-					reproducir_ui("ui_hover", -15.0)
+					reproducir_ui("ui_hover", -12.0)
 		)
 		if btn is CheckButton or btn is CheckBox:
 			btn.toggled.connect(func(on: bool):
@@ -702,7 +734,7 @@ func _on_nodo_agregado_ui(nodo: Node) -> void:
 			btn.pressed.connect(func():
 				if is_instance_valid(btn):
 					_ultimo_click_ui_ms = Time.get_ticks_msec()
-					reproducir_ui(_clasificar_sonido_boton(btn), -6.5)
+					reproducir_ui(_clasificar_sonido_boton(btn), -7.5)
 			)
 	elif nodo is Slider:
 		var sl := nodo as Slider
@@ -715,7 +747,7 @@ func _on_nodo_agregado_ui(nodo: Node) -> void:
 			var ahora := Time.get_ticks_msec()
 			if ahora - _ultimo_tick_slider_ms >= 85:
 				_ultimo_tick_slider_ms = ahora
-				reproducir_ui("ui_slider", -14.0)
+				reproducir_ui("ui_slider", -11.0)
 		)
 
 func _clasificar_sonido_boton(btn: BaseButton) -> String:
