@@ -4452,6 +4452,8 @@ func actualizar_comportamiento(activo: bool) -> void:
 		collision_layer = (1 << 1) | (1 << 2)
 		collision_mask = (1 << 1) | (1 << 2)
 		_transicionar_opacidad_espiritual(opacidad_activa)
+		if not era_tangible_vivo and is_inside_tree() and not Engine.is_editor_hint():
+			ElementoInteractivoBase.notificar_camara_mecanismo_activado(self)
 		estado_espiritual_cambiado.emit(true)
 	else:
 		if _fase_aviso_activa:

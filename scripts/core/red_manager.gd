@@ -84,6 +84,7 @@ var _camara_transicion: Camera3D = null
 var _tween_transicion: Tween = null
 
 var _nivel_objetivo_red: String = ""
+var _forzar_recarga_nivel_red: bool = false
 var _carga_nivel_en_curso_path: String = ""
 var _peers_confirmaron_carga: Dictionary = {}
 var _timer_resync_carga: float = 0.0
@@ -421,15 +422,18 @@ func _es_sesion_online_activa() -> bool:
 	return not es_un_jugador and multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not multiplayer.get_peers().is_empty()
 
 func _liberar_barrera_nivel() -> void:
+	var habia_barrera := _barrera_activa
 	_barrera_activa = false
 	_barrera_path = ""
 	_yo_listo_barrera = false
 	_peers_escena_lista.clear()
 	var tree := get_tree()
 	if tree:
-		tree.paused = false
 		var tm := tree.root.get_node_or_null("TransitionManager")
-		if is_instance_valid(tm) and tm.has_method("liberar_transicion"):
+		var tenia_retencion := is_instance_valid(tm) and bool(tm.get("retener_transicion"))
+		if habia_barrera:
+			tree.paused = false
+		if (habia_barrera or tenia_retencion) and is_instance_valid(tm) and tm.has_method("liberar_transicion"):
 			tm.liberar_transicion()
 
 @rpc("authority", "call_remote", "reliable")
@@ -496,7 +500,7 @@ func _process(delta: float) -> void:
 		_timer_resync_carga = 2.5
 		for pid in faltantes:
 			print("[RedManager] Reenviando carga de nivel a peer ", pid, " (intento ", _intentos_resync_carga, "): ", _nivel_objetivo_red)
-			rpc_cargar_nivel.rpc_id(pid, _nivel_objetivo_red)
+			rpc_cargar_nivel.rpc_id(pid, _nivel_objetivo_red, _forzar_recarga_nivel_red)
 		_tick_eos_inmediato()
 
 
@@ -1165,7 +1169,7 @@ func _completar_transicion_camara(nuevo_personaje: String, destino: CharacterBas
 	var am_sw = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
 	if is_instance_valid(am_sw):
 		var es_fant_sw := (nuevo_personaje == "fantasma")
-		am_sw.reproducir_sfx("cambio_a_fantasma" if es_fant_sw else "cambio_a_vivo", -9.5, 1.0, 0.02)
+		am_sw.reproducir_sfx("cambio_a_fantasma" if es_fant_sw else "cambio_a_vivo", -4.5, 1.0, 0.02)
 		am_sw.establecer_ambiente_reino(es_fant_sw)
 
 	transicion_camara_completada.emit(nuevo_personaje)
@@ -1232,7 +1236,11 @@ func reintentar_nivel_actual():
 	else:
 		ruta_recargar = NIVELES[0]
 		
-	_cargar_nivel_todos(ruta_recargar)
+	_avanzando_nivel = false
+	transicion_en_progreso = false
+	if is_inside_tree() and get_tree():
+		get_tree().paused = false
+	_cargar_nivel_todos(ruta_recargar, true)
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_solicitar_reintentar_nivel():
@@ -1265,17 +1273,18 @@ func rpc_mostrar_pantalla_resultados():
 	root_escena.add_child(canvas)
 	print("[RedManager] Pantalla de resultados añadida en CanvasLayer (Capa 100).")
 
-func _cargar_nivel_todos(path: String) -> void:
+func _cargar_nivel_todos(path: String, forzar_recarga: bool = false) -> void:
 	if path.ends_with(".tscn") and not "menu_inicio" in path:
 		ultimo_nivel_path = path
 		puede_reconectarse = not es_un_jugador
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_nivel_objetivo_red = path
+		_forzar_recarga_nivel_red = forzar_recarga
 		_peers_confirmaron_carga.clear()
 		_peers_escena_lista.clear()
 		_intentos_resync_carga = 0
 		_timer_resync_carga = 2.5
-		rpc_cargar_nivel.rpc(path)
+		rpc_cargar_nivel.rpc(path, forzar_recarga)
 		_tick_eos_inmediato()
 		# Ceder 2 frames para que EOS P2P / ENet despache el paquete antes de instanciar la escena localmente
 		if is_inside_tree():
@@ -1283,10 +1292,10 @@ func _cargar_nivel_todos(path: String) -> void:
 			_tick_eos_inmediato()
 			await get_tree().process_frame
 			_tick_eos_inmediato()
-	await rpc_cargar_nivel(path)
+	await rpc_cargar_nivel(path, forzar_recarga)
 
 @rpc("reliable")
-func rpc_cargar_nivel(path: String):
+func rpc_cargar_nivel(path: String, forzar_recarga: bool = false):
 	var tree := get_tree()
 	if not tree or path.is_empty():
 		return
@@ -1295,7 +1304,7 @@ func rpc_cargar_nivel(path: String):
 		rpc_confirmar_carga_nivel.rpc_id(1, path)
 
 	var escena_actual := tree.current_scene
-	if is_instance_valid(escena_actual) and escena_actual.scene_file_path == path:
+	if not forzar_recarga and is_instance_valid(escena_actual) and escena_actual.scene_file_path == path:
 		return
 	if _carga_nivel_en_curso_path == path:
 		return

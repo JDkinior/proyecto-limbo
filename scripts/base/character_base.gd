@@ -91,6 +91,10 @@ var _rids_propios_silueta: Array[RID] = []
 var gravity = ProjectSettings.get_setting("physics/3d/default_gravity")
 var objetivo_rotacion_y : float = 0.0
 var objetivo_rotacion_x : float = 0.0
+var _enfoque_mecanismo_activo: bool = false
+var _enfoque_mecanismo_tiempo: float = 0.0
+var _enfoque_mecanismo_yaw: float = 0.0
+var _enfoque_mecanismo_pitch: float = 0.0
 var posicion_inicial : Vector3
 var rotacion_inicial : Vector3
 var punto_control : Vector3 = Vector3.ZERO
@@ -453,6 +457,7 @@ func calcular_encuadre_camara_jefe(jefe: Node3D) -> Dictionary:
 	}
 
 func centrar_camara_inmediatamente():
+	_enfoque_mecanismo_activo = false
 	var jefe := obtener_jefe_camara_activo()
 	if is_instance_valid(jefe):
 		_jefe_camara_activo = jefe
@@ -464,6 +469,29 @@ func centrar_camara_inmediatamente():
 		return
 	objetivo_rotacion_y = rotation.y
 	objetivo_rotacion_x = PITCH_DEFECTO_CAMARA
+
+func girar_camara_hacia_objetivo(posicion_objetivo: Vector3, duracion_enfoque: float = 1.15) -> void:
+	if not es_activo():
+		return
+	if _camara_fijada_en_vortice or _camara_fijada_en_caida:
+		return
+	var red_mgr = _get_red_manager()
+	if is_instance_valid(red_mgr) and red_mgr.transicion_en_progreso:
+		return
+	var cam_mgr = _get_camara_config_manager()
+	if is_instance_valid(cam_mgr):
+		if cam_mgr.has_method("esta_camara_estatica") and cam_mgr.esta_camara_estatica():
+			return
+		if cam_mgr.has_method("esta_camara_libre_activa") and cam_mgr.esta_camara_libre_activa():
+			return
+	var dir := posicion_objetivo - global_position
+	if dir.length_squared() < 1.0:
+		return
+	var dist_xz := Vector2(dir.x, dir.z).length()
+	_enfoque_mecanismo_yaw = atan2(-dir.x, -dir.z)
+	_enfoque_mecanismo_pitch = clampf(atan2(dir.y, maxf(dist_xz, 0.5)) - 0.12, -0.55, 0.20)
+	_enfoque_mecanismo_tiempo = duracion_enfoque
+	_enfoque_mecanismo_activo = true
 
 func preparar_pose_camara_transicion(pitch_defecto: float) -> void:
 	if not is_instance_valid(pivote_camara):
@@ -1094,10 +1122,19 @@ func procesar_camara_base(delta: float):
 			objetivo_rotacion_y += delta_bumpers_y
 			hubo_input_manual_camara = true
 
-		if hubo_input_manual_camara and is_instance_valid(_jefe_camara_activo):
-			_tiempo_pausa_camara_jefe = PAUSA_MANUAL_CAMARA_JEFE
+		if hubo_input_manual_camara or solicito_centrado:
+			_enfoque_mecanismo_activo = false
+			if hubo_input_manual_camara and is_instance_valid(_jefe_camara_activo):
+				_tiempo_pausa_camara_jefe = PAUSA_MANUAL_CAMARA_JEFE
 
-		if is_instance_valid(_jefe_camara_activo) and _tiempo_pausa_camara_jefe <= 0.0 and not solicito_centrado:
+		if _enfoque_mecanismo_activo:
+			_enfoque_mecanismo_tiempo -= delta
+			var k_mec := 1.0 - exp(-5.5 * delta)
+			objetivo_rotacion_y = lerp_angle(objetivo_rotacion_y, _enfoque_mecanismo_yaw, k_mec)
+			objetivo_rotacion_x = clampf(lerpf(objetivo_rotacion_x, _enfoque_mecanismo_pitch, k_mec), LIMITE_PITCH_MIN, LIMITE_PITCH_MAX)
+			if _enfoque_mecanismo_tiempo <= 0.0:
+				_enfoque_mecanismo_activo = false
+		elif is_instance_valid(_jefe_camara_activo) and _tiempo_pausa_camara_jefe <= 0.0 and not solicito_centrado:
 			var enc_auto := calcular_encuadre_camara_jefe(_jefe_camara_activo)
 			var intensidad_cam: float = float(enc_auto["intensidad"])
 			var k_auto: float = 1.0 - exp(-SUAVIDAD_AUTO_CAMARA_JEFE * intensidad_cam * delta)

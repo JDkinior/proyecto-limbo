@@ -18,6 +18,7 @@ enum CondicionCombinacion {
 @export_group("Configuración de Activación")
 @export var condicion_combinacion: CondicionCombinacion = CondicionCombinacion.CONDICION_O
 @export var disparadores_objetivo: Array[Node3D] = []
+@export var enfocar_camara_al_activar: bool = true
 
 # Retenido por compatibilidad hacia atrás en el Inspector
 @export var disparador_objetivo: Node3D
@@ -109,10 +110,25 @@ func _on_disparador_estado_cambiado(disp: Node3D, activo: bool) -> void:
 		else:
 			rpc_sincronizar_estado(condicion_cumplida)
 
+static func notificar_camara_mecanismo_activado(origen: Node3D, dist_max: float = 65.0) -> void:
+	if not is_instance_valid(origen) or not origen.is_inside_tree() or Engine.is_editor_hint():
+		return
+	var tree := origen.get_tree()
+	if tree == null:
+		return
+	for pj in tree.get_nodes_in_group("jugadores"):
+		if is_instance_valid(pj) and pj is Node3D and pj.has_method("es_activo") and pj.es_activo() and pj.has_method("girar_camara_hacia_objetivo"):
+			if origen.global_position.distance_to((pj as Node3D).global_position) <= dist_max:
+				pj.girar_camara_hacia_objetivo(origen.global_position)
+			break
+
 @rpc("any_peer", "call_local", "reliable")
 func rpc_sincronizar_estado(activo: bool) -> void:
+	var era_activo := esta_activo
 	esta_activo = activo
 	actualizar_comportamiento(activo)
+	if activo and not era_activo and enfocar_camara_al_activar:
+		notificar_camara_mecanismo_activado(self)
 	print("[%s] Sincronización P2P: Estado general actualizado a -> %s" % [name, "ACTIVO" if activo else "INACTIVO"])
 
 ## Activa o desactiva el elemento desde un haz de luz (FarolEspiritual) u otro mecanismo.

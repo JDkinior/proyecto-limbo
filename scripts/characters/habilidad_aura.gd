@@ -134,7 +134,7 @@ func _process(delta: float):
 			if not is_instance_valid(p_ready) or not p_ready.has_method("es_activo") or p_ready.es_activo():
 				var am_r = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
 				if is_instance_valid(am_r):
-					am_r.reproducir_sfx("aura_lista", -8.0, 1.0, 0.02)
+					am_r.reproducir_sfx("aura_lista", -4.0, 1.0, 0.02)
 
 	if not activa:
 		return

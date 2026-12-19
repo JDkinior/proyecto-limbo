@@ -1124,7 +1124,7 @@ func _procesar_inclinacion_visual(delta: float):
 			_indice_paso_previo = idx_paso_actual
 			var am_paso = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
 			if is_instance_valid(am_paso):
-				am_paso.reproducir_3d("vivo_paso", global_position, lerpf(-19.0, -13.5, factor_vel), lerpf(0.92, 1.08, factor_vel), 0.07, 16.0, 120)
+				am_paso.reproducir_3d("vivo_paso", global_position, lerpf(-14.0, -9.5, factor_vel), lerpf(0.92, 1.08, factor_vel), 0.07, 16.0, 120)
 		var fase_paso = fmod(fase_paso_continua, 1.0)
 		var curva_suave = (1.0 - cos(fase_paso * TAU)) * 0.5
 		var rebote_y = curva_suave * 0.045 * factor_vel # Rebote de paso más notorio
