@@ -85,7 +85,7 @@ shader_parameter/habilitar_caida_borde = true
 shader_parameter/caida_borde_vertical = 0.34
 shader_parameter/empuje_borde_exterior = 0.16
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_vdlxj"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_qptac"]
 _surfaces = [{
 "aabb": AABB(-0.011147827, 0, -0.14958517, 0.11585764, 0.26250046, 0.29917035),
 "attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAJqZWT8pXI8+mpkZPilcjz4AAAAAKVyPPgAAgD8pXI8+mplZPylcDz+amRk+KVwPPwAAAAApXA8/AACAPylcDz+amVk/zcxMP5qZGT7NzEw/AAAAPwAAgD8="),
@@ -98,13 +98,13 @@ _surfaces = [{
 "vertex_data": PackedByteArray("YKU2vAAAAADbLBm+YKU2PAAAAADbLBk+8KDNPDyHlj35iwI+XjbCOzyHlj0l6gS+XjbCOzyHlj0l6gS+8KDNPDyHlj35iwI+/vRQPTyHFj7xXb09ooIWPTyHFj75wsq9ooIWPTyHFj75wsq9/vRQPTyHFj7xXb09EjWhPVYKVz6Gcjk9sq6RPVYKVz5yMGe9GXLWPXZmhj5xtP+75bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tPlsH3SCTz60+WwfdIJPPrT5bB90gk8+tM=")
 }]
 
-[sub_resource type="MultiMesh" id="MultiMesh_qptac"]
+[sub_resource type="MultiMesh" id="MultiMesh_8jjyt"]
 transform_format = 1
 use_custom_data = true
 custom_aabb = AABB(-12.519059, -0.5190695, -9.955412, 19.538826, 4.783003, 29.74328)
-mesh = SubResource("ArrayMesh_vdlxj")
+mesh = SubResource("ArrayMesh_qptac")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_8jjyt"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8xwko"]
 render_priority = 2
 shader = ExtResource("12_51bfl")
 shader_parameter/color_base = Color(0.02, 0.16, 0.36, 1)
@@ -379,7 +379,7 @@ transform = Transform3D(0.519081, 0, 0.148844, 0, 0.54, 0, -0.148844, 0, 0.51908
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8756604, -0.105665565, -7.8131227)
 material_override = SubResource("ShaderMaterial_u81vx")
 custom_aabb = AABB(-12.519059, -0.5190695, -9.955412, 19.538826, 4.783003, 29.74328)
-multimesh = SubResource("MultiMesh_qptac")
+multimesh = SubResource("MultiMesh_8jjyt")
 activar_pincel = true
 densidad_pincel = 77
 bajar_altura_cerca_camino = true
@@ -387,7 +387,7 @@ margen_altura_camino = 0.2
 altura_minima_camino = 0.45
 archivo_datos_pasto = "res://scenes/levels/pasto_menu_escena_vivo_3d_datos.res"
 material_fisico = SubResource("ShaderMaterial_u81vx")
-material_espiritual = SubResource("ShaderMaterial_8jjyt")
+material_espiritual = SubResource("ShaderMaterial_8xwko")
 
 [node name="CaminoRocasCurva" parent="." unique_id=1122800213 instance=ExtResource("4_camino")]
 transform = Transform3D(-0.5924252, 0, 0.32271266, 0, 1, 0, -0.25129142, 0, -0.76080245, 0.46343526, -0.11755782, 3.1203709)
