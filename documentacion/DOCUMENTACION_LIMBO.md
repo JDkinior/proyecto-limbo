@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.34` (Build Code `35`)  
+**Versión Actual:** `1.0.35` (Build Code `36`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 19 de Diciembre de 2026  
+**Última Actualización:** 20 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,17 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.35 (20 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Ambientación Atmosférica, Shaders Estilo Óleo y Flores (`ambientacion_nivel.gd`, `roca_entorno_oleo.gdshader`, `flores_estilizadas.gdshader`)**:
+    *   Nuevo sistema modular de ambientación (`ambientacion_nivel.tscn`, `ambientacion_nivel.gd`, `test_ambientacion_nivel1.gd`) con partículas ambientales (`particula_ambiente_magica.gdshader`), luciérnagas (`luciernaga_magica.gdshader`), musgo (`musgo_estilizado.gdshader`), hojas en suelo (`hojas_suelo_oleo.gdshader`) y roca al óleo (`roca_entorno_oleo.gdshader`).
+    *   Nuevos shaders y materiales para flores (`flores_estilizadas.gdshader`, `flores_fisico_mat.tres`, `flores_espiritual_mat.tres`), mejoras en `generador_pasto.gd`, `controlador_entorno_visual.gd`, `optimizador_culling.gd`, `cielo_estilizado_nubes.gdshader` y rocas `.glb`.
+*   **Actualización del Plugin Godot AI MCP (`addons/godot_ai/`)**:
+    *   Incorporación de `dock_palette.gd`, `status_dot.gd`, `profiler_handler.gd` y mejoras en handlers, clientes y utilidades del servidor MCP.
+*   **Nivel 1 y Compilado (`Nivel 1 _ El Despertar Separado.tscn`, `Proyecto Limbo.apk`)**:
+    *   Integración de ambientación en Nivel 1 y actualización de `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.34 (19 de Diciembre de 2026)
 
