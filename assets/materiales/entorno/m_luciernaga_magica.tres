@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/luciernaga_magica.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "m_luciernaga_magica"
+render_priority = 5
+shader = ExtResource("1_shader")
+shader_parameter/color_nucleo_vivo = Color(1, 0.97, 0.78, 1)
+shader_parameter/color_halo_vivo = Color(1, 0.78, 0.28, 1)
+shader_parameter/color_nucleo_fantasma = Color(0.84, 1, 1, 1)
+shader_parameter/color_halo_fantasma = Color(0.18, 0.82, 1, 1)
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/intensidad_emision = 2.35
+shader_parameter/velocidad_parpadeo = 1.85

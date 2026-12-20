@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/particula_ambiente_magica.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "m_particula_ambiente"
+render_priority = 4
+shader = ExtResource("1_shader")
+shader_parameter/color_vivo = Color(1, 0.94, 0.7, 1)
+shader_parameter/color_fantasma = Color(0.36, 0.9, 1, 1)
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/intensidad = 1.35
+shader_parameter/velocidad_pulso = 1.4

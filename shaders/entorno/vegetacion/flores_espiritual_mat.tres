@@ -1,0 +1,28 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/vegetacion/flores_estilizadas.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "flores_espiritual_mat"
+render_priority = 2
+shader = ExtResource("1_shader")
+shader_parameter/color_tallo_base = Color(0.04, 0.2, 0.44, 1)
+shader_parameter/color_tallo_punta = Color(0.08, 0.48, 0.72, 1)
+shader_parameter/color_petalo_1 = Color(0.42, 0.94, 1, 1)
+shader_parameter/color_petalo_2 = Color(0.9, 0.97, 1, 1)
+shader_parameter/color_petalo_3 = Color(0.48, 0.76, 1, 1)
+shader_parameter/color_petalo_4 = Color(0.76, 0.58, 1, 1)
+shader_parameter/color_centro = Color(0.95, 1, 0.75, 1)
+shader_parameter/brillo_emision = 0.45
+shader_parameter/direccion_viento = Vector2(1, 0.4)
+shader_parameter/velocidad_viento = 2.2
+shader_parameter/fuerza_viento = 0.25
+shader_parameter/escala_onda = 2.5
+shader_parameter/turbulencia = 0.35
+shader_parameter/posicion_jugador = Vector3(0, 9999, 0)
+shader_parameter/posicion_fantasma = Vector3(0, 9999, 0)
+shader_parameter/radio_interaccion = 0.75
+shader_parameter/fuerza_interaccion = 0.45
+shader_parameter/desvanecimiento_distancia = true
+shader_parameter/distancia_fade_inicio = 38.0
+shader_parameter/distancia_fade_fin = 58.0

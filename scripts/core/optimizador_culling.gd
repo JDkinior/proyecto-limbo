@@ -105,6 +105,15 @@ static func _optimizar_multimesh(mm: MultiMeshInstance3D) -> void:
 		mm.visibility_range_begin = 0.0
 		mm.visibility_range_end = 0.0
 		return
+
+	# MultiMeshes globales de ambientación (flores, hojas en el suelo, musgo) que cubren todo el nivel:
+	# no deben ocultarse por distancia al origen del contenedor.
+	if mm.is_in_group("sin_culling_distancia") or mm.name in ["FloresMultiMesh", "HojasSueloMultiMesh", "MusgoMultiMesh"]:
+		mm.ignore_occlusion_culling = true
+		mm.visibility_range_begin = 0.0
+		mm.visibility_range_end = 0.0
+		mm.extra_cull_margin = maxf(mm.extra_cull_margin, 24.0)
+		return
 	
 	# Si es un GeneradorPasto en modo chunks (modo_distribucion == 0), no restringir el contenedor raíz
 	# porque sus chunks hijos ya gestionan individualmente su propia distancia de dibujado.
@@ -119,6 +128,12 @@ static func _optimizar_multimesh(mm: MultiMeshInstance3D) -> void:
 
 static func _optimizar_particulas(part: GeometryInstance3D) -> void:
 	var nombre_low = part.name.to_lower()
+	if part.is_in_group("sin_culling_distancia") or nombre_low.contains("motes") or nombre_low.contains("luciernaga") or nombre_low.contains("ambiente"):
+		part.ignore_occlusion_culling = true
+		part.extra_cull_margin = maxf(part.extra_cull_margin, 32.0)
+		part.visibility_range_end = 0.0
+		return
+
 	if nombre_low.contains("hoja") or nombre_low.contains("atraccion") or nombre_low.contains("vortice") or nombre_low.contains("torbellino") or nombre_low.contains("roca"):
 		part.ignore_occlusion_culling = true
 		part.extra_cull_margin = maxf(part.extra_cull_margin, 4.0)

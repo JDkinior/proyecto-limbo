@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/musgo_estilizado.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://d314dykpum2xm" path="res://assets/materiales/entorno/ruido_terreno.tres" id="2_ruido"]
+
+[resource]
+resource_name = "m_musgo_estilizado"
+render_priority = 1
+shader = ExtResource("1_shader")
+shader_parameter/textura_ruido_oleo = ExtResource("2_ruido")
+shader_parameter/color_musgo_sombra = Color(0.32, 0.36, 0.14, 1)
+shader_parameter/color_musgo_medio = Color(0.46, 0.5, 0.2, 1)
+shader_parameter/color_musgo_punta = Color(0.68, 0.66, 0.28, 1)
+shader_parameter/escala_ruido = 2.6
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/color_fant_sombra = Color(0.03, 0.2, 0.3, 1)
+shader_parameter/color_fant_medio = Color(0.07, 0.44, 0.54, 1)
+shader_parameter/color_fant_punta = Color(0.26, 0.86, 0.84, 1)
+shader_parameter/brillo_fantasma = 0.18

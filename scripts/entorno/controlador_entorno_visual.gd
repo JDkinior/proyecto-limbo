@@ -126,6 +126,8 @@ func _conmutar_pasto(es_espiritual: bool) -> void:
 				gen.material_override = gen.material_espiritual
 			elif not es_espiritual and gen.material_fisico != null:
 				gen.material_override = gen.material_fisico
+			if gen.has_method("_actualizar_material_flores"):
+				gen._actualizar_material_flores(es_espiritual)
 
 func _conmutar_islas(es_espiritual: bool) -> void:
 	var escena_raiz := _obtener_raiz_escena()
@@ -176,6 +178,15 @@ func _conmutar_arboles(es_espiritual: bool) -> void:
 					if sm.get_shader_parameter("factor_fantasma") != null:
 						visitados[sm] = true
 						sm.set_shader_parameter("factor_fantasma", factor)
+
+	var multimeshes_f := escena_raiz.find_children("*", "MultiMeshInstance3D", true, false)
+	for nodo in multimeshes_f:
+		var mm := nodo as MultiMeshInstance3D
+		if mm.material_override is ShaderMaterial and not visitados.has(mm.material_override):
+			var mat_mm := mm.material_override as ShaderMaterial
+			if mat_mm.get_shader_parameter("factor_fantasma") != null:
+				visitados[mat_mm] = true
+				mat_mm.set_shader_parameter("factor_fantasma", factor)
 
 	var particulas := escena_raiz.find_children("*", "CPUParticles3D", true, false)
 	for nodo in particulas:

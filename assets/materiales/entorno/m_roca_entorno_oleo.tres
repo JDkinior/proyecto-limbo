@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/roca_entorno_oleo.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://d314dykpum2xm" path="res://assets/materiales/entorno/ruido_terreno.tres" id="2_ruido"]
+
+[resource]
+resource_name = "m_roca_entorno_oleo"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/textura_ruido_oleo = ExtResource("2_ruido")
+shader_parameter/color_roca_sombra = Color(0.38, 0.34, 0.32, 1)
+shader_parameter/color_roca_base = Color(0.56, 0.5, 0.45, 1)
+shader_parameter/color_roca_clara = Color(0.7, 0.63, 0.55, 1)
+shader_parameter/color_patina_superior = Color(0.62, 0.56, 0.38, 1)
+shader_parameter/escala_ruido = 1.15
+shader_parameter/rugosidad = 0.96
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/color_fant_sombra = Color(0.1, 0.16, 0.3, 1)
+shader_parameter/color_fant_base = Color(0.22, 0.32, 0.48, 1)
+shader_parameter/color_fant_clara = Color(0.36, 0.52, 0.72, 1)
+shader_parameter/color_rim_fantasma = Color(0.28, 0.8, 1, 1)
+shader_parameter/rim_fantasma_intensidad = 0.18

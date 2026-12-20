@@ -1,19 +1,37 @@
-[gd_resource type="ShaderMaterial" format=3 uid="uid://btroncootono01"]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://djecnxqkc1b53"]
 
-[ext_resource type="Shader" path="res://shaders/entorno/arboles/tronco_estilizado.gdshader" id="1_shader"]
+[ext_resource type="Shader" uid="uid://xrbmyslrdvfy" path="res://shaders/entorno/arboles/tronco_estilizado.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://d314dykpum2xm" path="res://assets/materiales/entorno/ruido_terreno.tres" id="2_ruido"]
+[ext_resource type="Texture2D" uid="uid://jxg1uico8mcg" path="res://assets/materiales/entorno/ruido_terreno_normal.tres" id="3_normal"]
 
 [resource]
 resource_name = "M_Arbol_Tronco"
 render_priority = 0
 shader = ExtResource("1_shader")
-shader_parameter/color_base = Color(0.54, 0.45, 0.36, 1)
-shader_parameter/color_sombra = Color(0.38, 0.31, 0.24, 1)
-shader_parameter/color_cielo = Color(0.64, 0.55, 0.45, 1)
+shader_parameter/color_base = Color(0.56, 0.37, 0.23, 1)
+shader_parameter/color_sombra = Color(0.36, 0.22, 0.14, 1)
+shader_parameter/color_cielo = Color(0.74, 0.54, 0.34, 1)
 shader_parameter/direccion_relleno = Vector3(-0.65, 0.35, -0.65)
 shader_parameter/fuerza_relleno = 0.28
 shader_parameter/fuerza_hemisferio = 0.42
-shader_parameter/intensidad_vetas = 0.06
-shader_parameter/rugosidad = 0.98
+shader_parameter/intensidad_vetas = 0.04
+shader_parameter/rugosidad = 0.94
+shader_parameter/textura_ruido_oleo = ExtResource("2_ruido")
+shader_parameter/textura_normal_oleo = ExtResource("3_normal")
+shader_parameter/color_grieta = Color(0.28, 0.17, 0.11, 1)
+shader_parameter/color_pincelada_clara = Color(0.68, 0.48, 0.3, 1)
+shader_parameter/color_grieta_fantasma = Color(0.04, 0.08, 0.19, 1)
+shader_parameter/color_pincelada_fantasma = Color(0.32, 0.62, 0.88, 1)
+shader_parameter/escala_corteza_x = 1.6
+shader_parameter/escala_corteza_y = 0.32
+shader_parameter/deformacion_pincelada = 0.06
+shader_parameter/intensidad_pincelada = 0.36
+shader_parameter/fuerza_relieve_oleo = 0.12
+shader_parameter/habilitar_musgo_base = false
+shader_parameter/altura_musgo_base = 0.5
+shader_parameter/intensidad_musgo_base = 0.0
+shader_parameter/color_musgo_vivo = Color(0.48, 0.44, 0.18, 1)
+shader_parameter/color_musgo_fantasma = Color(0.07, 0.42, 0.52, 1)
 shader_parameter/factor_fantasma = 0.0
 shader_parameter/color_base_fantasma = Color(0.16, 0.27, 0.46, 1)
 shader_parameter/color_sombra_fantasma = Color(0.07, 0.12, 0.26, 1)

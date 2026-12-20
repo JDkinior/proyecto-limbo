@@ -1,11 +1,11 @@
 [gd_scene format=3 uid="uid://bsprnrvdshlv1"]
 
 [ext_resource type="PackedScene" uid="uid://ddknc1i6uccel" path="res://assets/modelos/entorno/arboles/arbol_otono_03.glb" id="1_dt4sq"]
-[ext_resource type="Material" uid="uid://btroncootono01" path="res://assets/materiales/entorno/m_arbol_tronco.tres" id="2_tronco"]
 [ext_resource type="Material" uid="uid://db45ounoaoutg" path="res://assets/materiales/entorno/m_follaje_base.tres" id="2_base"]
+[ext_resource type="Material" uid="uid://djecnxqkc1b53" path="res://assets/materiales/entorno/m_arbol_tronco.tres" id="2_tronco"]
 [ext_resource type="Material" uid="uid://dtxsfbmu1kqp5" path="res://assets/materiales/entorno/m_follaje_hojas.tres" id="3_hojas"]
-[ext_resource type="PackedScene" uid="uid://bcaidahojas001" path="res://scenes/entorno/arboles/caida_hojas.tscn" id="4_leaves"]
-[ext_resource type="Script" path="res://scripts/entorno/arboles/arbol_interactivo.gd" id="5_arbol_int"]
+[ext_resource type="PackedScene" uid="uid://bhtixye86y465" path="res://scenes/entorno/arboles/caida_hojas.tscn" id="4_leaves"]
+[ext_resource type="Script" uid="uid://chfdxaxcaqg0n" path="res://scripts/entorno/arboles/arbol_interactivo.gd" id="5_arbol_int"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wgd1k"]
 size = Vector3(1.5592651, 5.462433, 1)
@@ -13,19 +13,20 @@ size = Vector3(1.5592651, 5.462433, 1)
 [node name="Arbol_Otono_032" unique_id=2081343474 instance=ExtResource("1_dt4sq")]
 script = ExtResource("5_arbol_int")
 
-[node name="Arbol_Otono_03" parent="." index="0"]
+[node name="Arbol_Otono_03" parent="." index="0" unique_id=472357213]
 surface_material_override/0 = ExtResource("2_tronco")
 surface_material_override/1 = ExtResource("2_base")
 surface_material_override/2 = ExtResource("3_hojas")
 
-[node name="Area3D" type="StaticBody3D" parent="Arbol_Otono_03" parent_id_path=PackedInt32Array(1120177172) index="0" unique_id=20692200]
+[node name="Area3D" type="StaticBody3D" parent="Arbol_Otono_03" index="0" unique_id=20692200]
 collision_layer = 7
 collision_mask = 7
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Arbol_Otono_03/Area3D" index="0" unique_id=1714710656]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.10626221, 2.7607718, 0)
+visible = false
 shape = SubResource("BoxShape3D_wgd1k")
 
-[node name="HojasCayendo" parent="." instance=ExtResource("4_leaves")]
+[node name="HojasCayendo" parent="." index="1" unique_id=1203709874 instance=ExtResource("4_leaves")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
-emission_box_extents = Vector3(1.9, 0.6, 1.8)
+emission_sphere_radius = 1.0

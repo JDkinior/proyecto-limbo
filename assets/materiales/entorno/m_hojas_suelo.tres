@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/entorno/hojas_suelo_oleo.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/texturas/entorno/Hoja.png" id="2_hoja"]
+
+[resource]
+resource_name = "m_hojas_suelo"
+render_priority = 1
+shader = ExtResource("1_shader")
+shader_parameter/textura_hoja = ExtResource("2_hoja")
+shader_parameter/color_vivo_1 = Color(0.92, 0.72, 0.24, 1)
+shader_parameter/color_vivo_2 = Color(0.84, 0.45, 0.16, 1)
+shader_parameter/color_vivo_3 = Color(0.68, 0.24, 0.16, 1)
+shader_parameter/factor_fantasma = 0.0
+shader_parameter/color_fant_1 = Color(0.28, 0.82, 0.98, 1)
+shader_parameter/color_fant_2 = Color(0.14, 0.52, 0.86, 1)
+shader_parameter/color_fant_3 = Color(0.1, 0.28, 0.62, 1)
+shader_parameter/brillo_fantasma = 0.1

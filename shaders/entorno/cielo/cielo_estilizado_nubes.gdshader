@@ -73,8 +73,11 @@ uniform vec3 direccion_sol_personalizada = vec3(0.50, 0.20, -0.84);
 uniform vec4 color_disco_solar : source_color = vec4(0.992, 0.988, 0.910, 1.0);
 uniform vec4 color_halo_solar : source_color = vec4(0.988, 0.965, 0.620, 1.0);
 uniform float tamano_sol : hint_range(0.005, 0.2) = 0.052;
-uniform float halo_sol : hint_range(0.01, 0.5) = 0.16;
-uniform float halo_atmosferico : hint_range(0.01, 1.0) = 0.42;
+uniform float halo_sol : hint_range(0.01, 0.5) = 0.12;
+uniform float halo_atmosferico : hint_range(0.01, 1.0) = 0.24;
+uniform float intensidad_halo_anillo : hint_range(0.0, 1.5) = 0.48;
+uniform float radio_halo_anillo : hint_range(0.03, 0.35) = 0.078;
+uniform float grosor_halo_anillo : hint_range(0.005, 0.08) = 0.016;
 
 group_uniforms Estrellas_Nocturnas;
 uniform bool mostrar_estrellas = false;
@@ -253,18 +256,20 @@ void sky() {
 			color_fondo += color_disco_solar.rgb * (creciente * 1.6);
 		}
 	} else {
-		// --- SOL RADIANTE DEFINIDO Y CÁLIDO (Estilo Mario Odyssey / Astrobot) ---
+		// --- SOL RADIANTE CON BRILLO CONTINUO EN CAPAS (igual estilo que la luna) ---
 		if (dir.y > -0.05) {
-			// Halo atmosférico dorado (mezcla suave para NO blanquear ni desaturar los tonos atardecer)
-			float halo_amplio = pow(max(clamp(1.0 - dist_astro / max(0.001, halo_atmosferico), 0.0, 1.0), 0.0001), 1.8);
-			color_fondo = mix(color_fondo, color_halo_solar.rgb, halo_amplio * 0.45);
+			float r_halo = max(dist_astro - tamano_sol * 0.65, 0.0);
+			float glow_ancho = exp(-r_halo / max(halo_sol * 0.62, 0.001)) * 0.16;
+			float glow_medio = exp(-r_halo / max(halo_sol * 0.28, 0.001)) * 0.28;
+			float glow_nucleo = exp(-r_halo / max(tamano_sol * 0.95, 0.001)) * 0.48;
+			float fade_borde = 1.0 - smoothstep(halo_sol * 1.45, halo_sol * 2.4, dist_astro);
+			float mult_brillo = max(intensidad_halo_anillo, 0.0);
 
-			// Corona dorada cercana al sol
-			float corona = pow(max(clamp(1.0 - dist_astro / max(0.001, halo_sol), 0.0, 1.0), 0.0001), 2.4);
-			color_fondo = mix(color_fondo, color_halo_solar.rgb, corona * 0.75);
+			color_fondo += color_halo_solar.rgb * (glow_ancho + glow_medio) * fade_borde * mult_brillo;
+			color_fondo += mix(color_halo_solar.rgb, color_disco_solar.rgb, 0.6) * glow_nucleo * fade_borde * mult_brillo;
 
-			// Disco solar nítido, circular y brillante (núcleo marfil cálido solicitado)
-			float disco = 1.0 - smoothstep(tamano_sol * 0.94, tamano_sol, dist_astro);
+			// Disco solar con borde ligeramente suave para que el brillo nazca del propio sol
+			float disco = 1.0 - smoothstep(tamano_sol * 0.85, tamano_sol * 1.04, dist_astro);
 			color_fondo = mix(color_fondo, color_disco_solar.rgb, disco);
 		}
 	}
@@ -330,15 +335,16 @@ void sky() {
 			color_fondo += color_estrellas.rgb * destello_estrellas;
 		}
 
-		// 5. Resplandor del astro visible A TRAVES de las nubes (sol y luna), aditivo y suave
+		// 5. Resplandor del astro visible A TRAVES de las nubes (sol y luna), pegado a sus bordes
 		if (dir.y > -0.05) {
-			float r_g = max(dist_astro - tamano_sol * 0.6, 0.0);
-			float g_ancho = exp(-r_g / max(halo_sol * 0.45, 0.001));
-			float g_medio = exp(-r_g / max(halo_sol * 0.16, 0.001));
-			float fade_g = 1.0 - smoothstep(halo_sol * 1.6, halo_sol * 2.6, dist_astro);
-			float fuerza_g = modo_luna ? 0.12 : 0.16;
-			vec3 tinte_g = mix(color_halo_solar.rgb, color_disco_solar.rgb, 0.35);
-			color_fondo += tinte_g * (g_ancho * 0.5 + g_medio * 0.5) * fuerza_g * fade_g;
+			float r_g = max(dist_astro - tamano_sol * 0.65, 0.0);
+			float g_ancho = exp(-r_g / max(halo_sol * 0.50, 0.001));
+			float g_medio = exp(-r_g / max(halo_sol * 0.20, 0.001));
+			float g_nucleo = exp(-r_g / max(tamano_sol * 0.90, 0.001));
+			float fade_g = 1.0 - smoothstep(halo_sol * 1.45, halo_sol * 2.4, dist_astro);
+			float fuerza_g = modo_luna ? 0.12 : (0.22 * max(intensidad_halo_anillo, 0.0));
+			vec3 tinte_g = mix(color_halo_solar.rgb, color_disco_solar.rgb, 0.45);
+			color_fondo += tinte_g * (g_ancho * 0.35 + g_medio * 0.45 + g_nucleo * 0.55) * fuerza_g * fade_g;
 		}
 
 		if (any(isnan(color_fondo)) || any(isinf(color_fondo))) {

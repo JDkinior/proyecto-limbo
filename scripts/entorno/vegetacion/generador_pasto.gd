@@ -289,6 +289,38 @@ func _sincronizar_tamano_plataforma_ids() -> void:
 @export var material_fisico: Material = preload("res://shaders/entorno/vegetacion/pasto_fisico_mat.tres")
 @export var material_espiritual: Material = preload("res://shaders/entorno/vegetacion/pasto_espiritual_mat.tres")
 
+@export_group("Flores Silvestres")
+## Genera flores silvestres orgánicas mezcladas entre el pasto (sin inflar el archivo .tscn).
+@export var habilitar_flores: bool = true:
+	set(valor):
+		habilitar_flores = valor
+		_solicitar_regeneracion()
+## Proporción aproximada de briznas elegibles que acompañan una flor silvestre.
+@export_range(0.0, 0.25, 0.005) var proporcion_flores: float = 0.018:
+	set(valor):
+		proporcion_flores = valor
+		_solicitar_regeneracion()
+## Rango aleatorio de escala (Mínimo, Máximo) para las flores.
+@export var escala_flores: Vector2 = Vector2(0.85, 1.35):
+	set(valor):
+		escala_flores = valor
+		_solicitar_regeneracion()
+## Altura base de los tallos florales en metros.
+@export_range(0.12, 0.8, 0.02) var altura_flor: float = 0.34:
+	set(valor):
+		altura_flor = valor
+		_solicitar_regeneracion()
+@export var material_flores_fisico: Material = preload("res://shaders/entorno/vegetacion/flores_fisico_mat.tres")
+@export var material_flores_espiritual: Material = preload("res://shaders/entorno/vegetacion/flores_espiritual_mat.tres")
+## Tema cromático simbólico del nivel para las flores (evita colores chillones fuera de contexto).
+@export_enum("Otoño Dorado (Nivel 1)", "Pradera Suave", "Caverna / Cristal", "Tormenta / Ceniza") var tema_colores_flores: int = 0:
+	set(valor):
+		tema_colores_flores = valor
+		_flores_mats_fisico.clear()
+		_flores_mats_espiritual.clear()
+		if is_inside_tree() and is_node_ready():
+			_actualizar_material_flores(material_override == material_espiritual)
+
 @export_group("Control de Viento")
 ## Fuerza con la que se mecen las briznas (0.0 = quieto, 0.25 = brisa suave, 0.6 = viento fuerte).
 @export_range(0.0, 2.0, 0.05) var fuerza_viento: float = 0.25:
@@ -374,6 +406,10 @@ var _pos_fantasma_ant: Vector3 = Vector3(0, 9999, 0)
 var _tiempo_reintento_busqueda: float = 0.0
 var _shader_mat: ShaderMaterial = null
 var _chunks: Array[MultiMeshInstance3D] = []
+var _flores_multimeshes: Dictionary = {}
+var _flores_mats_fisico: Dictionary = {}
+var _flores_mats_espiritual: Dictionary = {}
+var _flores_shaders_activos: Array[ShaderMaterial] = []
 var _curvatura_borde_editor_sincronizada: bool = false
 var _curvatura_borde_editor_v2: bool = false
 var _curvatura_borde_editor_v3: bool = true
@@ -382,6 +418,14 @@ var _ultima_firma_bordes: int = 0
 static var _cache_bordes_runtime: Dictionary = {}
 static var _cache_chunks_runtime: Dictionary = {}
 static var _mesh_pasto_cache: Dictionary = {}
+static var _mesh_flor_cache: Dictionary = {}
+
+const ESPECIES_FLORES := [
+	{"id": "margarita", "nodo": "FloresMargarita"},
+	{"id": "tulipan", "nodo": "FloresTulipan"},
+	{"id": "lavanda", "nodo": "FloresLavanda"},
+	{"id": "ramillete", "nodo": "FloresRamillete"},
+]
 
 func _es_entorno_movil() -> bool:
 	if simular_modo_movil_en_editor:
@@ -426,6 +470,17 @@ func _actualizar_parametro_shader(param: String, valor: Variant) -> void:
 		(material_fisico as ShaderMaterial).set_shader_parameter(param, valor)
 	if material_espiritual is ShaderMaterial:
 		(material_espiritual as ShaderMaterial).set_shader_parameter(param, valor)
+	if param in ["direccion_viento", "velocidad_viento", "fuerza_viento", "escala_onda", "turbulencia", "desvanecimiento_distancia", "distancia_fade_inicio", "distancia_fade_fin"]:
+		if material_flores_fisico is ShaderMaterial:
+			(material_flores_fisico as ShaderMaterial).set_shader_parameter(param, valor)
+		if material_flores_espiritual is ShaderMaterial:
+			(material_flores_espiritual as ShaderMaterial).set_shader_parameter(param, valor)
+		for sm_f in _flores_mats_fisico.values():
+			if sm_f is ShaderMaterial:
+				(sm_f as ShaderMaterial).set_shader_parameter(param, valor)
+		for sm_e in _flores_mats_espiritual.values():
+			if sm_e is ShaderMaterial:
+				(sm_e as ShaderMaterial).set_shader_parameter(param, valor)
 
 func _aplicar_configuracion_visibilidad() -> void:
 	if not is_inside_tree():
@@ -490,8 +545,20 @@ func _ready() -> void:
 	else:
 		material_espiritual = load("res://shaders/entorno/vegetacion/pasto_espiritual_mat.tres").duplicate()
 
+	if material_flores_fisico != null:
+		material_flores_fisico = material_flores_fisico.duplicate()
+	else:
+		material_flores_fisico = load("res://shaders/entorno/vegetacion/flores_fisico_mat.tres").duplicate()
+
+	if material_flores_espiritual != null:
+		material_flores_espiritual = material_flores_espiritual.duplicate()
+	else:
+		material_flores_espiritual = load("res://shaders/entorno/vegetacion/flores_espiritual_mat.tres").duplicate()
+
 	material_fisico.render_priority = 2
 	material_espiritual.render_priority = 2
+	material_flores_fisico.render_priority = 2
+	material_flores_espiritual.render_priority = 2
 
 	# El material físico conserva los parámetros definidos por la escena, para
 	# que la vista de juego coincida exactamente con la previsualización del editor.
@@ -560,6 +627,29 @@ func aplicar_calidad_grafica() -> void:
 			var total_c: int = chunk.multimesh.instance_count
 			chunk.multimesh.visible_instance_count = clampi(int(round(float(total_c) * factor_dens)), 1, total_c)
 
+	var lista_mats_f: Array = [material_flores_fisico, material_flores_espiritual]
+	lista_mats_f.append_array(_flores_mats_fisico.values())
+	lista_mats_f.append_array(_flores_mats_espiritual.values())
+	for mat_fv in lista_mats_f:
+		if mat_fv is ShaderMaterial:
+			var smf := mat_fv as ShaderMaterial
+			if not smf.has_meta("fade_inicio_base"):
+				var inif = smf.get_shader_parameter("distancia_fade_inicio")
+				smf.set_meta("fade_inicio_base", float(inif) if (inif is float or inif is int) else 38.0)
+			if not smf.has_meta("fade_fin_base"):
+				var finf = smf.get_shader_parameter("distancia_fade_fin")
+				smf.set_meta("fade_fin_base", float(finf) if (finf is float or finf is int) else 58.0)
+			smf.set_shader_parameter("distancia_fade_inicio", float(smf.get_meta("fade_inicio_base")) * factor_dist)
+			smf.set_shader_parameter("distancia_fade_fin", float(smf.get_meta("fade_fin_base")) * factor_dist)
+
+	for mm_f in obtener_multimeshes_flores():
+		mm_f.visibility_range_end = 0.0
+		mm_f.ignore_occlusion_culling = true
+		mm_f.extra_cull_margin = 24.0
+		if mm_f.multimesh != null and mm_f.multimesh.instance_count > 0:
+			var total_f: int = mm_f.multimesh.instance_count
+			mm_f.multimesh.visible_instance_count = clampi(int(round(float(total_f) * factor_dens)), 1, total_f)
+
 func _get_red_manager() -> Node:
 	if Engine.is_editor_hint():
 		return null
@@ -608,11 +698,149 @@ func _on_reino_cambiado(es_fantasma: bool) -> void:
 			_shader_mat = material_override as ShaderMaterial if material_override is ShaderMaterial else null
 			_actualizar_material_chunks()
 			print("[GeneradorPasto] Reino cambiado (es_fantasma=%s) -> Material: %s" % [es_fantasma, "ESPIRITUAL (Azul)" if es_fantasma else "FISICO (Dorado/Otoño)"])
+		_actualizar_material_flores(es_fantasma)
+
+func obtener_multimeshes_flores() -> Array[MultiMeshInstance3D]:
+	var res: Array[MultiMeshInstance3D] = []
+	for esp in ESPECIES_FLORES:
+		var id_e: String = str(esp["id"])
+		var mm_n: MultiMeshInstance3D = _flores_multimeshes.get(id_e, null)
+		if not is_instance_valid(mm_n):
+			var existente := get_node_or_null(str(esp["nodo"]))
+			if existente is MultiMeshInstance3D:
+				mm_n = existente as MultiMeshInstance3D
+				_flores_multimeshes[id_e] = mm_n
+		if is_instance_valid(mm_n):
+			res.append(mm_n)
+	return res
+
+func _asegurar_materiales_especies_flores() -> void:
+	if material_flores_fisico == null:
+		material_flores_fisico = load("res://shaders/entorno/vegetacion/flores_fisico_mat.tres")
+	if material_flores_espiritual == null:
+		material_flores_espiritual = load("res://shaders/entorno/vegetacion/flores_espiritual_mat.tres")
+	if _flores_mats_fisico.size() == ESPECIES_FLORES.size() and _flores_mats_espiritual.size() == ESPECIES_FLORES.size():
+		return
+
+	var paletas_vivo := {}
+	var tallo_base_v := Color(0.56, 0.36, 0.14)
+	var tallo_punta_v := Color(0.82, 0.66, 0.26)
+	var hoja_base_v := Color(0.54, 0.38, 0.15)
+	var hoja_punta_v := Color(0.80, 0.64, 0.25)
+
+	match tema_colores_flores:
+		1:
+			# Pradera Suave
+			tallo_base_v = Color(0.36, 0.44, 0.18)
+			tallo_punta_v = Color(0.60, 0.68, 0.28)
+			hoja_base_v = Color(0.34, 0.42, 0.17)
+			hoja_punta_v = Color(0.56, 0.64, 0.26)
+			paletas_vivo = {
+				"margarita": [Color(0.96, 0.95, 0.88), Color(0.92, 0.90, 0.78), Color(0.88, 0.92, 0.82), Color(0.95, 0.90, 0.72), Color(0.88, 0.68, 0.22)],
+				"tulipan": [Color(0.88, 0.72, 0.44), Color(0.84, 0.62, 0.38), Color(0.92, 0.82, 0.56), Color(0.82, 0.58, 0.42), Color(0.90, 0.74, 0.28)],
+				"lavanda": [Color(0.76, 0.74, 0.82), Color(0.82, 0.80, 0.86), Color(0.70, 0.72, 0.80), Color(0.86, 0.84, 0.80), Color(0.88, 0.82, 0.62)],
+				"ramillete": [Color(0.94, 0.86, 0.56), Color(0.96, 0.92, 0.76), Color(0.88, 0.78, 0.48), Color(0.92, 0.88, 0.68), Color(0.84, 0.60, 0.22)],
+			}
+		2:
+			# Caverna / Cristal
+			tallo_base_v = Color(0.24, 0.34, 0.42)
+			tallo_punta_v = Color(0.42, 0.56, 0.68)
+			hoja_base_v = Color(0.22, 0.32, 0.40)
+			hoja_punta_v = Color(0.38, 0.52, 0.64)
+			paletas_vivo = {
+				"margarita": [Color(0.82, 0.92, 0.96), Color(0.68, 0.84, 0.94), Color(0.88, 0.95, 0.98), Color(0.58, 0.78, 0.90), Color(0.72, 0.90, 0.96)],
+				"tulipan": [Color(0.52, 0.74, 0.88), Color(0.64, 0.82, 0.94), Color(0.46, 0.66, 0.82), Color(0.74, 0.88, 0.96), Color(0.82, 0.94, 0.98)],
+				"lavanda": [Color(0.60, 0.70, 0.86), Color(0.70, 0.78, 0.92), Color(0.52, 0.62, 0.80), Color(0.78, 0.84, 0.94), Color(0.86, 0.92, 0.98)],
+				"ramillete": [Color(0.76, 0.88, 0.95), Color(0.62, 0.80, 0.92), Color(0.86, 0.94, 0.98), Color(0.54, 0.74, 0.86), Color(0.78, 0.92, 0.98)],
+			}
+		3:
+			# Tormenta / Ceniza
+			tallo_base_v = Color(0.38, 0.36, 0.34)
+			tallo_punta_v = Color(0.56, 0.53, 0.48)
+			hoja_base_v = Color(0.36, 0.34, 0.32)
+			hoja_punta_v = Color(0.52, 0.50, 0.46)
+			paletas_vivo = {
+				"margarita": [Color(0.82, 0.80, 0.76), Color(0.74, 0.72, 0.68), Color(0.86, 0.84, 0.80), Color(0.68, 0.66, 0.62), Color(0.76, 0.68, 0.48)],
+				"tulipan": [Color(0.68, 0.60, 0.54), Color(0.62, 0.54, 0.48), Color(0.74, 0.66, 0.58), Color(0.56, 0.50, 0.46), Color(0.72, 0.64, 0.46)],
+				"lavanda": [Color(0.66, 0.68, 0.72), Color(0.74, 0.74, 0.76), Color(0.60, 0.62, 0.66), Color(0.78, 0.78, 0.76), Color(0.80, 0.76, 0.68)],
+				"ramillete": [Color(0.78, 0.74, 0.64), Color(0.70, 0.66, 0.58), Color(0.82, 0.78, 0.70), Color(0.64, 0.60, 0.52), Color(0.74, 0.62, 0.38)],
+			}
+		_:
+			# 0: Otoño Dorado (Nivel 1) - solo tonos cálidos sobrios del nivel, tallos amarillos/dorados
+			paletas_vivo = {
+				"margarita": [Color(0.96, 0.92, 0.80), Color(0.94, 0.88, 0.70), Color(0.91, 0.81, 0.56), Color(0.95, 0.86, 0.60), Color(0.84, 0.54, 0.14)],
+				"tulipan": [Color(0.82, 0.52, 0.22), Color(0.86, 0.60, 0.24), Color(0.78, 0.44, 0.22), Color(0.88, 0.66, 0.36), Color(0.90, 0.72, 0.26)],
+				"lavanda": [Color(0.90, 0.82, 0.58), Color(0.94, 0.88, 0.72), Color(0.86, 0.74, 0.48), Color(0.82, 0.66, 0.36), Color(0.95, 0.90, 0.76)],
+				"ramillete": [Color(0.92, 0.72, 0.24), Color(0.94, 0.82, 0.44), Color(0.95, 0.90, 0.74), Color(0.86, 0.64, 0.26), Color(0.82, 0.50, 0.14)],
+			}
+
+	var paletas_esp := {
+		"margarita": [Color(0.84, 0.97, 1.0), Color(0.54, 0.88, 1.0), Color(0.70, 0.90, 1.0), Color(0.92, 0.98, 1.0), Color(0.90, 0.99, 0.82)],
+		"tulipan": [Color(0.42, 0.82, 1.0), Color(0.56, 0.88, 1.0), Color(0.34, 0.72, 0.96), Color(0.68, 0.92, 1.0), Color(0.88, 0.99, 0.96)],
+		"lavanda": [Color(0.66, 0.86, 1.0), Color(0.52, 0.78, 0.98), Color(0.80, 0.94, 1.0), Color(0.44, 0.72, 0.94), Color(0.88, 0.97, 1.0)],
+		"ramillete": [Color(0.58, 0.92, 1.0), Color(0.84, 0.97, 1.0), Color(0.46, 0.82, 0.98), Color(0.74, 0.94, 1.0), Color(0.92, 0.99, 0.86)],
+	}
+
+	for esp in ESPECIES_FLORES:
+		var id_e: String = str(esp["id"])
+		if material_flores_fisico is ShaderMaterial:
+			var mf := (material_flores_fisico as ShaderMaterial).duplicate() as ShaderMaterial
+			var pv: Array = paletas_vivo[id_e]
+			mf.set_shader_parameter("color_tallo_base", tallo_base_v)
+			mf.set_shader_parameter("color_tallo_punta", tallo_punta_v)
+			mf.set_shader_parameter("color_hoja_base", hoja_base_v)
+			mf.set_shader_parameter("color_hoja_punta", hoja_punta_v)
+			mf.set_shader_parameter("color_petalo_1", pv[0])
+			mf.set_shader_parameter("color_petalo_2", pv[1])
+			mf.set_shader_parameter("color_petalo_3", pv[2])
+			mf.set_shader_parameter("color_petalo_4", pv[3])
+			mf.set_shader_parameter("color_centro", pv[4])
+			mf.set_shader_parameter("brillo_emision", 0.04)
+			mf.render_priority = 2
+			_flores_mats_fisico[id_e] = mf
+		if material_flores_espiritual is ShaderMaterial:
+			var me := (material_flores_espiritual as ShaderMaterial).duplicate() as ShaderMaterial
+			var pe: Array = paletas_esp[id_e]
+			me.set_shader_parameter("color_tallo_base", Color(0.05, 0.22, 0.44))
+			me.set_shader_parameter("color_tallo_punta", Color(0.10, 0.50, 0.74))
+			me.set_shader_parameter("color_hoja_base", Color(0.04, 0.20, 0.40))
+			me.set_shader_parameter("color_hoja_punta", Color(0.08, 0.46, 0.70))
+			me.set_shader_parameter("color_petalo_1", pe[0])
+			me.set_shader_parameter("color_petalo_2", pe[1])
+			me.set_shader_parameter("color_petalo_3", pe[2])
+			me.set_shader_parameter("color_petalo_4", pe[3])
+			me.set_shader_parameter("color_centro", pe[4])
+			me.set_shader_parameter("brillo_emision", 0.45)
+			me.render_priority = 2
+			_flores_mats_espiritual[id_e] = me
+
+func _actualizar_material_flores(es_espiritual: bool) -> void:
+	_asegurar_materiales_especies_flores()
+	_flores_shaders_activos.clear()
+	for esp in ESPECIES_FLORES:
+		var id_e: String = str(esp["id"])
+		var mm_n: MultiMeshInstance3D = _flores_multimeshes.get(id_e, null)
+		if not is_instance_valid(mm_n):
+			var existente := get_node_or_null(str(esp["nodo"]))
+			if existente is MultiMeshInstance3D:
+				mm_n = existente as MultiMeshInstance3D
+				_flores_multimeshes[id_e] = mm_n
+		if not is_instance_valid(mm_n):
+			continue
+		var mat_f: Material = _flores_mats_espiritual.get(id_e, material_flores_espiritual) if es_espiritual else _flores_mats_fisico.get(id_e, material_flores_fisico)
+		if mat_f != null:
+			mm_n.material_override = mat_f
+			if mat_f is ShaderMaterial:
+				var sm_f := mat_f as ShaderMaterial
+				sm_f.set_shader_parameter("posicion_jugador", _pos_jugador_ant)
+				sm_f.set_shader_parameter("posicion_fantasma", _pos_fantasma_ant)
+				_flores_shaders_activos.append(sm_f)
 
 func _actualizar_material_chunks() -> void:
 	for chunk in _chunks:
 		if is_instance_valid(chunk) and chunk.material_override != material_override:
 			chunk.material_override = material_override
+	_actualizar_material_flores(material_override == material_espiritual)
 
 func _actualizar_material_por_reino() -> void:
 	if material_fisico == null:
@@ -712,10 +940,12 @@ func generar() -> void:
 
 	# --- MODO 0: PINTADO MANUAL ---
 	if modo_distribucion == 0:
+		var datos_m0: Array[Transform3D] = obtener_datos_pintados()
 		if Engine.is_editor_hint():
 			_actualizar_multimesh_pintado()
 		else:
-			_construir_chunks_runtime(obtener_datos_pintados(), mesh_a_usar)
+			_construir_chunks_runtime(datos_m0, mesh_a_usar)
+		_construir_flores(datos_m0)
 		return
 
 	# --- MODO 1: ÁREA RECTANGULAR AUTOMÁTICA ---
@@ -790,6 +1020,7 @@ func generar() -> void:
 		custom_aabb = aabb_calc
 	else:
 		_construir_chunks_runtime(transforms_generados, mesh_a_usar)
+	_construir_flores(transforms_generados)
 
 # ==============================================================================
 # MÉTODOS DEL PINCEL 3D (Pintar, Borrar, Limpiar)
@@ -2983,6 +3214,358 @@ func _construir_chunks_runtime(transforms: Array[Transform3D], mesh_a_usar: Mesh
 		multimesh.custom_aabb = AABB()
 	custom_aabb = AABB()
 
+## Helpers de geometría floral procedural
+## COLOR.r = pétalos, COLOR.g = centro/polen, COLOR.b = hojas basales
+func _agregar_tallo(st: SurfaceTool, base: Vector3, top: Vector3, hw_base: float, hw_top: float, lean: Vector3) -> void:
+	var col_tallo := Color(0.0, 0.0, 0.0, 1.0)
+	for p_idx in range(2):
+		var ang_p: float = float(p_idx) * (PI * 0.5)
+		var dir_w := Vector3(cos(ang_p), 0.0, sin(ang_p))
+		for s in range(2):
+			var t0: float = float(s) * 0.5
+			var t1: float = float(s + 1) * 0.5
+			var c0: Vector3 = base.lerp(top, t0) + lean * (t0 * t0)
+			var c1: Vector3 = base.lerp(top, t1) + lean * (t1 * t1)
+			var hw0: float = lerpf(hw_base, hw_top, t0)
+			var hw1: float = lerpf(hw_base, hw_top, t1)
+			st.set_color(col_tallo); st.set_uv(Vector2(0.0, t0)); st.add_vertex(c0 - dir_w * hw0)
+			st.set_color(col_tallo); st.set_uv(Vector2(1.0, t0)); st.add_vertex(c0 + dir_w * hw0)
+			st.set_color(col_tallo); st.set_uv(Vector2(1.0, t1)); st.add_vertex(c1 + dir_w * hw1)
+			st.set_color(col_tallo); st.set_uv(Vector2(0.0, t0)); st.add_vertex(c0 - dir_w * hw0)
+			st.set_color(col_tallo); st.set_uv(Vector2(1.0, t1)); st.add_vertex(c1 + dir_w * hw1)
+			st.set_color(col_tallo); st.set_uv(Vector2(0.0, t1)); st.add_vertex(c1 - dir_w * hw1)
+
+func _agregar_hoja_basal(st: SurfaceTool, origen: Vector3, ang: float, largo: float, ancho: float, elevacion: float) -> void:
+	var col_hoja := Color(0.0, 0.0, 1.0, 1.0)
+	var dir_r := Vector3(cos(ang), elevacion, sin(ang)).normalized()
+	var dir_t := Vector3(-sin(ang), 0.0, cos(ang))
+	var p_base := origen
+	var p_mid_l := origen + dir_r * (largo * 0.48) - dir_t * (ancho * 0.5) + Vector3(0.0, 0.015, 0.0)
+	var p_mid_r := origen + dir_r * (largo * 0.48) + dir_t * (ancho * 0.5) + Vector3(0.0, 0.015, 0.0)
+	var p_tip := origen + dir_r * largo - Vector3(0.0, largo * 0.14, 0.0)
+	st.set_color(col_hoja); st.set_uv(Vector2(0.0, 0.12)); st.add_vertex(p_base)
+	st.set_color(col_hoja); st.set_uv(Vector2(0.55, 0.25)); st.add_vertex(p_mid_l)
+	st.set_color(col_hoja); st.set_uv(Vector2(0.55, 0.25)); st.add_vertex(p_mid_r)
+	st.set_color(col_hoja); st.set_uv(Vector2(0.55, 0.25)); st.add_vertex(p_mid_l)
+	st.set_color(col_hoja); st.set_uv(Vector2(1.0, 0.22)); st.add_vertex(p_tip)
+	st.set_color(col_hoja); st.set_uv(Vector2(0.55, 0.25)); st.add_vertex(p_mid_r)
+
+func _agregar_corola_abierta(st: SurfaceTool, centro: Vector3, num_petalos: int, radio: float, ancho: float, inclinacion: float, r_btn: float, h_btn: float) -> void:
+	var col_pet := Color(1.0, 0.0, 0.0, 1.0)
+	for i in range(num_petalos):
+		var ang: float = float(i) * (TAU / float(num_petalos))
+		var dir_r := Vector3(cos(ang), inclinacion, sin(ang)).normalized()
+		var dir_t := Vector3(-sin(ang), 0.0, cos(ang))
+		var p_base := centro + dir_r * (radio * 0.14)
+		var p_mid_l := centro + dir_r * (radio * 0.58) - dir_t * (ancho * 0.52) + Vector3(0.0, 0.01, 0.0)
+		var p_mid_r := centro + dir_r * (radio * 0.58) + dir_t * (ancho * 0.52) + Vector3(0.0, 0.01, 0.0)
+		var p_tip := centro + dir_r * radio + Vector3(0.0, 0.016, 0.0)
+		st.set_color(col_pet); st.set_uv(Vector2(0.10, 0.94)); st.add_vertex(p_base)
+		st.set_color(col_pet); st.set_uv(Vector2(0.62, 0.98)); st.add_vertex(p_mid_l)
+		st.set_color(col_pet); st.set_uv(Vector2(0.62, 0.98)); st.add_vertex(p_mid_r)
+		st.set_color(col_pet); st.set_uv(Vector2(0.62, 0.98)); st.add_vertex(p_mid_l)
+		st.set_color(col_pet); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(p_tip)
+		st.set_color(col_pet); st.set_uv(Vector2(0.62, 0.98)); st.add_vertex(p_mid_r)
+
+	var col_btn := Color(0.0, 1.0, 0.0, 1.0)
+	var apex := centro + Vector3(0.0, h_btn + 0.012, 0.0)
+	for i in range(6):
+		var a0: float = float(i) * (TAU / 6.0)
+		var a1: float = float(i + 1) * (TAU / 6.0)
+		var b0 := centro + Vector3(cos(a0) * r_btn, 0.012, sin(a0) * r_btn)
+		var b1 := centro + Vector3(cos(a1) * r_btn, 0.012, sin(a1) * r_btn)
+		st.set_color(col_btn); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(apex)
+		st.set_color(col_btn); st.set_uv(Vector2(0.7, 0.97)); st.add_vertex(b0)
+		st.set_color(col_btn); st.set_uv(Vector2(0.7, 0.97)); st.add_vertex(b1)
+
+func _crear_malla_flor_especie(especie: String) -> ArrayMesh:
+	var h_cfg: float = clampf(altura_flor, 0.14, 0.9)
+	var key_cache: String = "%s_%.3f" % [especie, h_cfg]
+	if _mesh_flor_cache.has(key_cache):
+		return _mesh_flor_cache[key_cache] as ArrayMesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	match especie:
+		"margarita":
+			var top := Vector3(0.0, h_cfg, 0.0)
+			var lean := Vector3(0.022, 0.0, 0.0)
+			_agregar_tallo(st, Vector3.ZERO, top, 0.015, 0.010, lean)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.04, 0.0), 0.3, h_cfg * 0.42, 0.065, 0.55)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.06, 0.0), 3.4, h_cfg * 0.38, 0.060, 0.50)
+			_agregar_corola_abierta(st, top + lean, 7, h_cfg * 0.36, h_cfg * 0.14, 0.16, h_cfg * 0.10, h_cfg * 0.06)
+
+		"tulipan":
+			var h_t: float = h_cfg * 1.12
+			var top := Vector3(0.0, h_t, 0.0)
+			var lean := Vector3(0.018, 0.0, 0.012)
+			_agregar_tallo(st, Vector3.ZERO, top, 0.018, 0.012, lean)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.02, 0.0), 0.8, h_t * 0.58, 0.095, 1.35)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.03, 0.0), 3.9, h_t * 0.52, 0.088, 1.28)
+			# Cáliz acopado vertical de 4 pétalos en forma de copa/campana
+			var centro := top + lean
+			var col_pet := Color(1.0, 0.0, 0.0, 1.0)
+			var r_cup: float = h_cfg * 0.24
+			var h_cup: float = h_cfg * 0.38
+			for i in range(4):
+				var ang: float = float(i) * (TAU / 4.0) + 0.35
+				var dir_r := Vector3(cos(ang), 0.0, sin(ang))
+				var dir_t := Vector3(-sin(ang), 0.0, cos(ang))
+				var p_base := centro + dir_r * (r_cup * 0.18)
+				var p_mid_l := centro + dir_r * (r_cup * 0.92) - dir_t * (r_cup * 0.68) + Vector3(0.0, h_cup * 0.52, 0.0)
+				var p_mid_r := centro + dir_r * (r_cup * 0.92) + dir_t * (r_cup * 0.68) + Vector3(0.0, h_cup * 0.52, 0.0)
+				var p_tip := centro + dir_r * (r_cup * 0.72) + Vector3(0.0, h_cup, 0.0)
+				st.set_color(col_pet); st.set_uv(Vector2(0.05, 0.88)); st.add_vertex(p_base)
+				st.set_color(col_pet); st.set_uv(Vector2(0.55, 0.95)); st.add_vertex(p_mid_l)
+				st.set_color(col_pet); st.set_uv(Vector2(0.55, 0.95)); st.add_vertex(p_mid_r)
+				st.set_color(col_pet); st.set_uv(Vector2(0.55, 0.95)); st.add_vertex(p_mid_l)
+				st.set_color(col_pet); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(p_tip)
+				st.set_color(col_pet); st.set_uv(Vector2(0.55, 0.95)); st.add_vertex(p_mid_r)
+
+		"lavanda":
+			var h_l: float = h_cfg * 1.38
+			var lean := Vector3(0.032, 0.0, 0.0)
+			_agregar_tallo(st, Vector3.ZERO, Vector3(0.0, h_l * 0.96, 0.0), 0.014, 0.008, lean)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.02, 0.0), 0.5, h_l * 0.30, 0.048, 0.95)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.03, 0.0), 3.6, h_l * 0.28, 0.045, 0.85)
+			# 4 pisos escalonados de florecitas en espiga
+			var col_pet := Color(1.0, 0.0, 0.0, 1.0)
+			for nivel in range(4):
+				var tn: float = 0.56 + float(nivel) * 0.125
+				var pos_n := Vector3(lean.x * tn * tn, h_l * tn, 0.0)
+				var esc_n: float = lerpf(1.0, 0.62, float(nivel) / 3.0)
+				for k in range(3):
+					var ang: float = float(k) * (TAU / 3.0) + float(nivel) * 1.15
+					var dir_r := Vector3(cos(ang), 0.45, sin(ang)).normalized()
+					var dir_t := Vector3(-sin(ang), 0.0, cos(ang))
+					var r_b: float = h_cfg * 0.14 * esc_n
+					var w_b: float = h_cfg * 0.085 * esc_n
+					var p0 := pos_n + dir_r * 0.008
+					var pl := pos_n + dir_r * (r_b * 0.65) - dir_t * w_b + Vector3(0.0, 0.014, 0.0)
+					var pr := pos_n + dir_r * (r_b * 0.65) + dir_t * w_b + Vector3(0.0, 0.014, 0.0)
+					var pt := pos_n + dir_r * r_b + Vector3(0.0, 0.036 * esc_n, 0.0)
+					st.set_color(col_pet); st.set_uv(Vector2(0.15, tn)); st.add_vertex(p0)
+					st.set_color(col_pet); st.set_uv(Vector2(0.65, tn + 0.03)); st.add_vertex(pl)
+					st.set_color(col_pet); st.set_uv(Vector2(0.65, tn + 0.03)); st.add_vertex(pr)
+					st.set_color(col_pet); st.set_uv(Vector2(0.65, tn + 0.03)); st.add_vertex(pl)
+					st.set_color(col_pet); st.set_uv(Vector2(1.0, tn + 0.06)); st.add_vertex(pt)
+					st.set_color(col_pet); st.set_uv(Vector2(0.65, tn + 0.03)); st.add_vertex(pr)
+
+		_:
+			# "ramillete": 3 pequeños brotes ramificados a distintas alturas
+			var brotes := [
+				{"off": Vector3(0.0, h_cfg * 0.90, 0.0), "lean": Vector3(0.02, 0.0, 0.0), "rad": h_cfg * 0.22},
+				{"off": Vector3(0.085, h_cfg * 0.68, 0.045), "lean": Vector3(0.025, 0.0, 0.018), "rad": h_cfg * 0.18},
+				{"off": Vector3(-0.075, h_cfg * 0.74, -0.055), "lean": Vector3(-0.02, 0.0, -0.022), "rad": h_cfg * 0.19},
+			]
+			_agregar_hoja_basal(st, Vector3(0.0, 0.02, 0.0), 1.4, h_cfg * 0.36, 0.062, 0.45)
+			_agregar_hoja_basal(st, Vector3(0.0, 0.02, 0.0), 4.5, h_cfg * 0.34, 0.058, 0.42)
+			for br in brotes:
+				var top_b: Vector3 = br["off"]
+				var lean_b: Vector3 = br["lean"]
+				var rad_b: float = float(br["rad"])
+				_agregar_tallo(st, Vector3.ZERO, top_b, 0.012, 0.008, lean_b)
+				_agregar_corola_abierta(st, top_b + lean_b, 5, rad_b, rad_b * 0.56, 0.24, rad_b * 0.28, rad_b * 0.15)
+
+	st.generate_normals()
+	var mesh_flor: ArrayMesh = st.commit()
+	if mesh_flor != null:
+		_mesh_flor_cache[key_cache] = mesh_flor
+	return mesh_flor
+
+func _obtener_indices_plataformas_excluidas_flores() -> Dictionary:
+	var excluidas: Dictionary = {}
+	if not is_inside_tree() or tabla_plataformas.is_empty():
+		return excluidas
+	for pid in range(tabla_plataformas.size()):
+		var ruta_p: String = tabla_plataformas[pid]
+		if ruta_p.is_empty():
+			continue
+		if ruta_p.to_lower().contains("espiritual"):
+			excluidas[pid] = true
+			continue
+		var nodo := get_node_or_null(ruta_p)
+		if is_instance_valid(nodo):
+			if "tipo_comportamiento" in nodo and int(nodo.tipo_comportamiento) != 0:
+				excluidas[pid] = true
+			elif "disparador_objetivo" in nodo and nodo.disparador_objetivo != null:
+				excluidas[pid] = true
+	return excluidas
+
+func _construir_flores(transforms: Array[Transform3D]) -> void:
+	if not is_inside_tree():
+		return
+	# Limpiar antiguo nodo único FloresMultiMesh si existiera de versiones previas
+	var antiguo := get_node_or_null("FloresMultiMesh")
+	if is_instance_valid(antiguo):
+		antiguo.queue_free()
+
+	_asegurar_materiales_especies_flores()
+
+	for esp in ESPECIES_FLORES:
+		var id_e: String = str(esp["id"])
+		var nombre_e: String = str(esp["nodo"])
+		var mm_n: MultiMeshInstance3D = _flores_multimeshes.get(id_e, null)
+		if not is_instance_valid(mm_n):
+			var existente := get_node_or_null(nombre_e)
+			if existente is MultiMeshInstance3D:
+				mm_n = existente as MultiMeshInstance3D
+			else:
+				mm_n = MultiMeshInstance3D.new()
+				mm_n.name = nombre_e
+				add_child(mm_n)
+			_flores_multimeshes[id_e] = mm_n
+		# Nunca asignar owner para no inflar la escena .tscn con instancias procedurales
+		mm_n.owner = null
+		mm_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mm_n.ignore_occlusion_culling = true
+		mm_n.visibility_range_end = 0.0
+		mm_n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mm_n.extra_cull_margin = 24.0
+		if not mm_n.is_in_group("sin_culling_distancia"):
+			mm_n.add_to_group("sin_culling_distancia")
+
+	if not habilitar_flores or proporcion_flores <= 0.0001 or transforms.is_empty():
+		for mm_n in obtener_multimeshes_flores():
+			if mm_n.multimesh != null:
+				mm_n.multimesh.instance_count = 0
+			mm_n.visible = false
+		return
+
+	var plat_excluidas: Dictionary = _obtener_indices_plataformas_excluidas_flores()
+	var pids_arr: PackedInt32Array = PackedInt32Array()
+	if not _datos_modificados and recurso_datos != null and "plataforma_ids" in recurso_datos:
+		pids_arr = recurso_datos.plataforma_ids
+	elif plataformas_pasto_pintado.size() == transforms.size():
+		pids_arr = plataformas_pasto_pintado
+
+	# Fallback espacial: excluir también por elipse de islas espirituales/dinámicas si algún id no vino etiquetado
+	var islas_excl_nodos: Array[Node3D] = []
+	for isla in _obtener_islas_escena():
+		if not (isla is Node3D):
+			continue
+		var es_dinamica: bool = isla.name.to_lower().contains("espiritual")
+		if not es_dinamica and "tipo_comportamiento" in isla and int(isla.tipo_comportamiento) != 0:
+			es_dinamica = true
+		if not es_dinamica and "disparador_objetivo" in isla and isla.disparador_objetivo != null:
+			es_dinamica = true
+		if es_dinamica:
+			islas_excl_nodos.append(isla as Node3D)
+
+	var tf_por_esp := {"margarita": [] as Array[Transform3D], "tulipan": [] as Array[Transform3D], "lavanda": [] as Array[Transform3D], "ramillete": [] as Array[Transform3D]}
+	var c_por_esp := {"margarita": [] as Array[Color], "tulipan": [] as Array[Color], "lavanda": [] as Array[Color], "ramillete": [] as Array[Color]}
+
+	var esc_min: float = minf(escala_flores.x, escala_flores.y)
+	var esc_max: float = maxf(escala_flores.x, escala_flores.y)
+	var prob_base: float = clampf(proporcion_flores, 0.0, 0.35)
+
+	for i in range(transforms.size()):
+		if i < pids_arr.size() and plat_excluidas.has(pids_arr[i]):
+			continue
+
+		var t_orig: Transform3D = transforms[i]
+		var p: Vector3 = t_orig.origin
+
+		if not islas_excl_nodos.is_empty():
+			var p_w: Vector3 = to_global(p)
+			var en_espiritual := false
+			for isla_e in islas_excl_nodos:
+				if "ancho" in isla_e and "largo" in isla_e:
+					var pl: Vector3 = isla_e.to_local(p_w)
+					if absf(pl.y) < 3.5:
+						var rx: float = maxf(float(isla_e.ancho) * 0.55, 0.5)
+						var rz: float = maxf(float(isla_e.largo) * 0.55, 0.5)
+						if Vector2(pl.x / rx, pl.z / rz).length() <= 1.05:
+							en_espiritual = true
+							break
+			if en_espiritual:
+				continue
+
+		# Clustering orgánico en parches para que las flores crezcan en grupitos naturales
+		var cluster: float = sin(p.x * 0.42 + cos(p.z * 0.37) * 1.3) * cos(p.z * 0.48 - sin(p.x * 0.31) * 1.1)
+		var peso_cluster: float = clampf((cluster + 0.55) / 1.45, 0.0, 1.0)
+		var h1: float = fposmod(sin(p.x * 127.1 + p.z * 311.7 + float(i) * 0.13) * 43758.5453123, 1.0)
+		var umbral: float = prob_base * lerpf(0.28, 2.35, peso_cluster * peso_cluster)
+		if h1 > umbral:
+			continue
+
+		var h2: float = fposmod(sin(p.x * 269.5 + p.z * 183.3) * 23421.631, 1.0)
+		var h3: float = fposmod(sin(p.x * 419.2 + p.z * 371.9) * 15973.311, 1.0)
+
+		# Selector espacial de especie en micro-grupos mezclados (evita concentrar una especie en un solo lado)
+		var onda_esp: float = 0.5 + 0.5 * sin(p.x * 1.15 - p.z * 1.25 + cos(p.z * 0.95 + p.x * 0.72) * 1.6)
+		var hash_esp: float = fposmod(sin(p.x * 73.1 + p.z * 197.3 + float(i) * 1.37) * 28411.73, 1.0)
+		var selector_esp: float = fposmod(lerpf(onda_esp, hash_esp, 0.65), 1.0)
+		var id_esp: String = "margarita"
+		if selector_esp < 0.28:
+			id_esp = "margarita"
+		elif selector_esp < 0.53:
+			id_esp = "tulipan"
+		elif selector_esp < 0.77:
+			id_esp = "lavanda"
+		else:
+			id_esp = "ramillete"
+
+		var s_val: float = lerpf(esc_min, esc_max, h2)
+		var up_dir: Vector3 = t_orig.basis.y.normalized()
+		if up_dir.length_squared() < 0.001:
+			up_dir = Vector3.UP
+		var ref_vec: Vector3 = Vector3.FORWARD if absf(up_dir.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+		var right_dir: Vector3 = ref_vec.cross(up_dir).normalized()
+		var fwd_dir: Vector3 = up_dir.cross(right_dir).normalized()
+		var rot_y: float = h3 * TAU
+		var basis_base := Basis(right_dir, up_dir, fwd_dir)
+		var basis_flor := (basis_base * Basis(Vector3.UP, rot_y)).scaled(Vector3(s_val, s_val * lerpf(0.86, 1.18, h2), s_val))
+
+		(tf_por_esp[id_esp] as Array[Transform3D]).append(Transform3D(basis_flor, p))
+		var tono_parche: float = fposmod(sin(floor(p.x * 0.32) * 19.7 + floor(p.z * 0.32) * 47.3) * 913.17, 1.0)
+		var selector_color: float = fposmod(lerpf(tono_parche, h2, 0.42), 0.999)
+		(c_por_esp[id_esp] as Array[Color]).append(Color(selector_color, h3, peso_cluster, 1.0))
+
+	var factor_dens: float = _obtener_factor_densidad_efectivo() if not Engine.is_editor_hint() else 1.0
+	for esp in ESPECIES_FLORES:
+		var id_e: String = str(esp["id"])
+		var mm_n: MultiMeshInstance3D = _flores_multimeshes[id_e]
+		var arr_t: Array[Transform3D] = tf_por_esp[id_e]
+		var arr_c: Array[Color] = c_por_esp[id_e]
+		if arr_t.is_empty():
+			if mm_n.multimesh != null:
+				mm_n.multimesh.instance_count = 0
+			mm_n.visible = false
+			continue
+
+		var mesh_e := _crear_malla_flor_especie(id_e)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh_e
+		var count_f: int = arr_t.size()
+		mm.instance_count = count_f
+		var min_p := Vector3(INF, INF, INF)
+		var max_p := Vector3(-INF, -INF, -INF)
+		for i in range(count_f):
+			var tf: Transform3D = arr_t[i]
+			mm.set_instance_transform(i, tf)
+			mm.set_instance_custom_data(i, arr_c[i])
+			var orig: Vector3 = tf.origin
+			min_p.x = minf(min_p.x, orig.x)
+			min_p.y = minf(min_p.y, orig.y)
+			min_p.z = minf(min_p.z, orig.z)
+			max_p.x = maxf(max_p.x, orig.x)
+			max_p.y = maxf(max_p.y, orig.y)
+			max_p.z = maxf(max_p.z, orig.z)
+
+		var aabb_f := AABB(min_p - Vector3(0.5, 0.2, 0.5), (max_p - min_p) + Vector3(1.0, altura_flor + 1.2, 1.0))
+		mm.custom_aabb = aabb_f
+		mm_n.custom_aabb = aabb_f
+		mm_n.multimesh = mm
+		if not Engine.is_editor_hint():
+			mm.visible_instance_count = clampi(int(round(float(count_f) * factor_dens)), 1, count_f)
+		mm_n.visible = true
+
+	_actualizar_material_flores(material_override == material_espiritual)
+
 ## Crea una malla de briznas afiladas en punta indexada con LOD adaptativo (PC vs Móvil)
 func _crear_malla_pasto_procedural() -> ArrayMesh:
 	var num_briznas: int = max(1, briznas_por_manojo if briznas_por_manojo != null else 1)
@@ -3142,12 +3725,18 @@ func _process(_delta: float) -> void:
 	if pos_j.distance_squared_to(_pos_jugador_ant) > 0.0004:
 		_pos_jugador_ant = pos_j
 		_shader_mat.set_shader_parameter("posicion_jugador", pos_j)
+		for sm_fj in _flores_shaders_activos:
+			if is_instance_valid(sm_fj):
+				sm_fj.set_shader_parameter("posicion_jugador", pos_j)
 
 	# Actualizar posición Fantasma solo si se movió
 	var pos_f = _fantasma_ref.global_position if is_instance_valid(_fantasma_ref) else Vector3(0, 9999, 0)
 	if pos_f.distance_squared_to(_pos_fantasma_ant) > 0.0004:
 		_pos_fantasma_ant = pos_f
 		_shader_mat.set_shader_parameter("posicion_fantasma", pos_f)
+		for sm_ff in _flores_shaders_activos:
+			if is_instance_valid(sm_ff):
+				sm_ff.set_shader_parameter("posicion_fantasma", pos_f)
 
 # ==============================================================================
 # GESTIÓN DE PLATAFORMAS, RELLENO AUTOMÁTICO, RECONSTRUCCIÓN Y RALEO
