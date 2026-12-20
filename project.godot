@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Proyecto Limbo"
-config/version="1.0.34"
+config/version="1.0.35"
 run/main_scene="res://scenes/ui/menu_inicio.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0, 0, 0, 1)
@@ -46,9 +46,9 @@ GraphicsConfigManager="*res://scripts/core/graphics_config_manager.gd"
 CamaraConfigManager="*res://scripts/core/camara_config_manager.gd"
 EnvLoader="*uid://b6te5n15puqys"
 EOSCreds="*uid://d3xu1oxee48aa"
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 SocialNotificacionesManager="*res://scripts/core/social_notificaciones_manager.gd"
 AudioManager="*res://scripts/core/audio_manager.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
