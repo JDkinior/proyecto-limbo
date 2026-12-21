@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.35` (Build Code `36`)  
+**Versión Actual:** `1.0.36` (Build Code `37`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 20 de Diciembre de 2026  
+**Última Actualización:** 21 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,18 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.36 (21 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Animaciones Expresivas de Personajes (`animacion_personaje_helper.gd`, `jugador.gd`, `fantasma.gd`, `character_base.gd`, `burbuja_sueno.gdshader`)**:
+    *   Ampliación sustancial del helper de animaciones y comportamientos idle/expresivos de Vivo y Fantasma, nuevo shader `burbuja_sueno.gdshader` y suite ampliada en `test_animaciones_personajes.gd`.
+*   **Audio Limpio y Mezcla (`generar_sfx_cozy.py`, `audio_manager.gd`, `assets/audio/sfx/`)**:
+    *   Regeneración de todo el catálogo SFX sin saturación armónica (filtro high-pass, eliminación de DC, fades de entrada/salida, Karplus-Strong más limpio).
+    *   Ajustes de reverb del bus SFX, limiter maestro y volúmenes de ambiente en `AudioManager`.
+*   **Cámara en Mecanismos y Sincronización (`manivela_continua.gd`, `torbellino.gd`)**:
+    *   Notificación de cámara al activar mecanismos (`notificar_camara_mecanismo_activado`) y sincronización RPC del estado del torbellino corregida.
+*   **Entorno**: ajuste en `flores_estilizadas.gdshader`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.35 (20 de Diciembre de 2026)
 
