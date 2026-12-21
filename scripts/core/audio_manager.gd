@@ -203,7 +203,7 @@ func _asegurar_buses_audio() -> void:
 		rev.damping = 0.68
 		rev.spread = 0.75
 		rev.dry = 0.92
-		rev.wet = 0.14
+		rev.wet = 0.10
 		AudioServer.add_bus_effect(idx_sfx, rev)
 
 	var idx_master := AudioServer.get_bus_index(&"Master")
@@ -215,8 +215,9 @@ func _asegurar_buses_audio() -> void:
 				break
 		if not tiene_limiter:
 			var lim := AudioEffectLimiter.new()
-			lim.ceiling_db = -1.0
-			lim.threshold_db = -3.0
+			lim.ceiling_db = -0.3
+			lim.threshold_db = -0.8
+			lim.soft_clip_db = 0.2
 			AudioServer.add_bus_effect(idx_master, lim)
 
 func _aplicar_volumenes_buses() -> void:
@@ -635,10 +636,10 @@ func detener_todos_los_loops() -> void:
 
 func establecer_ambiente_reino(es_fantasma: bool) -> void:
 	var clave := "amb_fantasma_etereo" if es_fantasma else "amb_vivo_brisa"
-	_transicionar_ambiente(clave, -12.0 if es_fantasma else -13.0, 1.1)
+	_transicionar_ambiente(clave, -16.0, 1.1)
 
 func establecer_ambiente_menu() -> void:
-	_transicionar_ambiente("amb_menu_cozy", -11.0, 1.2)
+	_transicionar_ambiente("amb_menu_cozy", -15.0, 1.2)
 
 func detener_ambiente(fade_out: float = 0.5) -> void:
 	if not _audio_disponible:

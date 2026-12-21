@@ -111,6 +111,13 @@ def lowpass(sig: np.ndarray, cutoff: float, order: int = 2) -> np.ndarray:
     return sosfilt(sos, sig, axis=0)
 
 
+def highpass(sig: np.ndarray, cutoff: float, order: int = 1) -> np.ndarray:
+    nyq = 0.5 * SR
+    c = float(np.clip(cutoff / nyq, 0.0005, 0.99))
+    sos = butter(order, c, btype="high", output="sos")
+    return sosfilt(sos, sig, axis=0)
+
+
 def bandpass(sig: np.ndarray, low: float, high: float, order: int = 2) -> np.ndarray:
     nyq = 0.5 * SR
     lo = float(np.clip(low / nyq, 0.001, 0.97))
@@ -317,12 +324,22 @@ def lush_reverb(sig: np.ndarray, mix: float = 0.30, rt_scale: float = 1.0, stere
         wet = _schroeder_ch(dry, 0)
 
     wet = lowpass(wet, 1850.0)
-    return dry * (1.0 - mix * 0.30) + wet * mix
+    out = dry * (1.0 - mix * 0.30) + wet * mix
+    out = out - np.mean(out, axis=0, keepdims=True)
+    n_in = min(out.shape[0], int(round(0.006 * SR)))
+    n_out = min(out.shape[0], int(round(0.045 * SR)))
+    if n_in > 1:
+        w_in = np.sin(np.linspace(0.0, np.pi * 0.5, n_in))
+        out[:n_in] *= w_in[:, None] if out.ndim == 2 else w_in
+    if n_out > 1:
+        w_out = np.cos(np.linspace(0.0, np.pi * 0.5, n_out))
+        out[-n_out:] *= w_out[:, None] if out.ndim == 2 else w_out
+    return out
 
 
-def warm_saturate(sig: np.ndarray, drive: float = 1.35) -> np.ndarray:
-    """Saturación analógica suave para dar cuerpo y cohesión."""
-    return np.tanh(sig * drive) / drive
+def warm_saturate(sig: np.ndarray, _drive: float = 1.0) -> np.ndarray:
+    """Bypass limpio sin distorsión armónica."""
+    return sig
 
 
 def body_resonator(sig: np.ndarray, f1: float = 195.0, f2: float = 460.0) -> np.ndarray:
@@ -333,26 +350,26 @@ def body_resonator(sig: np.ndarray, f1: float = 195.0, f2: float = 460.0) -> np.
 
 
 def ks_harp(freq: float, dur: float = 1.1, damping: float = 0.996, brightness: float = 0.55) -> np.ndarray:
-    """Arpa acústica real mediante modelado físico Karplus-Strong."""
+    """Arpa acústica real mediante modelado físico Karplus-Strong limpio."""
     n = max(1, int(round(dur * SR)))
     delay = max(2, int(round(SR / max(freq, 40.0))))
     exc = np.zeros(n, dtype=np.float64)
     pluck_len = min(delay, n)
-    raw = RNG.uniform(-1.0, 1.0, pluck_len)
-    raw = lowpass(raw, min(4200.0, 1200.0 + brightness * 3400.0))
+    raw = pink_noise(pluck_len)
+    raw = lowpass(raw, min(3200.0, 950.0 + brightness * 2400.0), order=1)
     raw -= np.mean(raw)
-    exc[:pluck_len] = raw * np.hanning(pluck_len)
-    # Filtro lazo: y[n] = x[n] + d * 0.5 * (y[n-delay] + y[n-delay-1])
-    d = float(np.clip(damping, 0.975, 0.9965))
+    win = np.sin(np.linspace(0.0, np.pi, pluck_len)) ** 2
+    exc[:pluck_len] = raw * win
+    d = float(np.clip(damping, 0.975, 0.9960))
     a = np.zeros(delay + 2, dtype=np.float64)
     a[0] = 1.0
     a[delay] = -0.5 * d
     a[delay + 1] = -0.5 * d
     y = lfilter([1.0], a, exc)
     y = body_resonator(y, 200.0, 480.0)
-    y = warm_saturate(y, 1.28)
-    env = env_soft(dur, 0.004, dur * 0.85, 0.045)
-    return lowpass(y * env, min(3200.0, 1400.0 + brightness * 1800.0))
+    y -= np.mean(y)
+    env = env_soft(dur, 0.009, dur * 0.85, 0.050)
+    return lowpass(y * env, min(2800.0, 1300.0 + brightness * 1500.0), order=2)
 
 
 def ks_guitar(freq: float, dur: float = 1.05) -> np.ndarray:
@@ -420,13 +437,15 @@ def to_stereo(sig: np.ndarray, pan: float = 0.0) -> np.ndarray:
     )
 
 
-def normalize(sig: np.ndarray, peak: float = 0.78) -> np.ndarray:
+def normalize(sig: np.ndarray, peak: float = 0.72) -> np.ndarray:
     if not np.all(np.isfinite(sig)):
         raise ValueError("La señal contiene NaN o Inf")
+    sig = sig - np.mean(sig, axis=0, keepdims=True)
     m = np.max(np.abs(sig))
     if m < 1e-9:
         return sig
-    return np.clip(sig * (peak / m), -0.96, 0.96)
+    target = min(float(peak), 0.78)
+    return np.clip(sig * (target / m), -0.92, 0.92)
 
 
 def seamless_loop(sig: np.ndarray, fade_s: float = 0.55) -> np.ndarray:
@@ -460,7 +479,7 @@ def save_wav(rel_path: str, sig: np.ndarray, peak: float = 0.76, stereo: bool = 
         wf.writeframes(pcm.tobytes())
 
 
-def save_ogg(rel_path: str, sig: np.ndarray, peak: float = 0.68, stereo: bool = False, quality: str = "5") -> None:
+def save_ogg(rel_path: str, sig: np.ndarray, peak: float = 0.68, stereo: bool = False, quality: str = "7") -> None:
     path = OUT_DIR / rel_path
     path.parent.mkdir(parents=True, exist_ok=True)
     if stereo and sig.ndim == 1:
@@ -1052,13 +1071,13 @@ def gen_entorno() -> None:
     buf = overlay(buf, leaves, 0.03, 0.9)
     save_wav("entorno/arbol_sacudida.wav", lowpass(buf, 1250.0), peak=0.66)
 
-    # Loop hojas de árbol ambiental (susurro delicado y muy continuo, seamless 6.4 s)
+    # Loop hojas de árbol ambiental (susurro delicado sin resonancia áspera, seamless 6.4 s)
     dur_h = 6.4
     th = time_axis(dur_h)
-    gust = 0.88 + 0.12 * np.sin(2.0 * np.pi * 1.0 * th / dur_h) + 0.06 * np.sin(2.0 * np.pi * 2.0 * th / dur_h + 0.8)
-    leaves_loop = bandpass(pink_noise(len(th)), 900.0, 2400.0) * gust
-    loop_h = seamless_loop(lowpass(leaves_loop, 2450.0), 0.90)
-    save_ogg("entorno/loop_hojas_arbol.ogg", loop_h, peak=0.30)
+    gust = 0.90 + 0.10 * np.sin(2.0 * np.pi * 1.0 * th / dur_h)
+    leaves_loop = lowpass(highpass(pink_noise(len(th)), 650.0, order=1), 2200.0, order=1) * gust
+    loop_h = seamless_loop(leaves_loop, 1.0)
+    save_ogg("entorno/loop_hojas_arbol.ogg", loop_h, peak=0.22, quality="7")
 
     # Árbol caer (crujido claro y orgánico de tronco + ráfaga creciente de hojas)
     dur = 0.85
@@ -1164,23 +1183,23 @@ def gen_ambiente() -> None:
     dur = 12.6
     t = time_axis(dur)
 
-    # Brisa natural muy continua y orgánica (sin drone artificial ni pulsos rítmicos)
-    b_l = bandpass(brown_noise(len(t)), 180.0, 760.0) * (0.90 + 0.10 * np.sin(2.0 * np.pi * t / dur))
-    b_r = bandpass(brown_noise(len(t)), 200.0, 800.0) * (0.90 + 0.10 * np.sin(2.0 * np.pi * t / dur + 1.3))
-    amb_vivo = seamless_loop(np.stack([b_l, b_r], axis=-1), 1.6)
-    save_ogg("ambiente/amb_vivo_brisa.ogg", lowpass(amb_vivo, 850.0), peak=0.30, stereo=True, quality="4")
+    # Brisa natural ultra limpia y sedosa (filtros de 1er orden, sin resonancia nasal ni artefactos)
+    b_l = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 420.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur))
+    b_r = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 440.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 1.3))
+    amb_vivo = seamless_loop(np.stack([b_l, b_r], axis=-1), 1.8)
+    save_ogg("ambiente/amb_vivo_brisa.ogg", amb_vivo, peak=0.22, stereo=True, quality="7")
 
     # Ambiente Fantasma: aire nocturno aún más suave y sereno
-    a_l = bandpass(brown_noise(len(t)), 170.0, 680.0) * (0.91 + 0.09 * np.sin(2.0 * np.pi * t / dur + 0.6))
-    a_r = bandpass(brown_noise(len(t)), 185.0, 720.0) * (0.91 + 0.09 * np.sin(2.0 * np.pi * t / dur + 2.1))
-    amb_fant = seamless_loop(np.stack([a_l, a_r], axis=-1), 1.6)
-    save_ogg("ambiente/amb_fantasma_etereo.ogg", lowpass(amb_fant, 780.0), peak=0.28, stereo=True, quality="4")
+    a_l = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 360.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 0.6))
+    a_r = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 380.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 2.1))
+    amb_fant = seamless_loop(np.stack([a_l, a_r], axis=-1), 1.8)
+    save_ogg("ambiente/amb_fantasma_etereo.ogg", amb_fant, peak=0.20, stereo=True, quality="7")
 
     # Ambiente Menú Cozy: brisa tibia muy tenue y calmada
-    m_l = bandpass(brown_noise(len(t)), 175.0, 700.0) * (0.90 + 0.10 * np.sin(2.0 * np.pi * t / dur + 0.3))
-    m_r = bandpass(brown_noise(len(t)), 190.0, 740.0) * (0.90 + 0.10 * np.sin(2.0 * np.pi * t / dur + 1.9))
-    amb_menu = seamless_loop(np.stack([m_l, m_r], axis=-1), 1.6)
-    save_ogg("ambiente/amb_menu_cozy.ogg", lowpass(amb_menu, 800.0), peak=0.28, stereo=True, quality="4")
+    m_l = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 390.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 0.3))
+    m_r = lowpass(highpass(pink_noise(len(t)), 45.0, order=1), 410.0, order=1) * (0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 1.9))
+    amb_menu = seamless_loop(np.stack([m_l, m_r], axis=-1), 1.8)
+    save_ogg("ambiente/amb_menu_cozy.ogg", amb_menu, peak=0.20, stereo=True, quality="7")
 
 
 def main() -> int:
