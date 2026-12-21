@@ -131,6 +131,8 @@ func _physics_process(delta: float) -> void:
 			var am_mi = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
 			if is_instance_valid(am_mi):
 				am_mi.iniciar_loop("manivela_" + str(get_instance_id()), "loop_manivela", global_position, -6.5, 1.0)
+			if is_instance_valid(nodo_controlado):
+				ElementoInteractivoBase.notificar_camara_mecanismo_activado(nodo_controlado)
 		_esta_operando = true
 		progreso_actual = minf(progreso_actual + velocidad_giro * delta, 1.0)
 		if is_instance_valid(rueda_giratoria):

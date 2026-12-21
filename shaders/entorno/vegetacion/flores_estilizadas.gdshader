@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled, skip_vertex_transform;
+stencil_mode write, compare_always, 1;
 
 // ==========================================
 // SHADER DE FLORES SILVESTRES ESTILIZADAS 3D

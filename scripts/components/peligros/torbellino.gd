@@ -580,17 +580,19 @@ func _evaluar_estado_mecanismo() -> void:
 				break
 
 	if resultado != _mecanismo_activo:
-		_mecanismo_activo = resultado
 		if is_inside_tree() and multiplayer and multiplayer.has_multiplayer_peer() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and multiplayer.get_peers().size() > 0:
-			rpc_sincronizar_estado.rpc(_mecanismo_activo)
+			rpc_sincronizar_estado.rpc(resultado)
 		else:
-			rpc_sincronizar_estado(_mecanismo_activo)
+			rpc_sincronizar_estado(resultado)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func rpc_sincronizar_estado(activo: bool) -> void:
+	var era_activo: bool = _mecanismo_activo
 	_mecanismo_activo = activo
 	actualizar_comportamiento(activo)
+	if activo and not era_activo:
+		ElementoInteractivoBase.notificar_camara_mecanismo_activado(self)
 
 
 func _calcular_factor_proximidad_jugador() -> float:
