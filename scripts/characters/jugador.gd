@@ -58,6 +58,32 @@ const DURACION_SACUDIDA_LEVANTARSE: float = 0.58
 const FUERZA_REBOTE_HORIZONTAL_CHOQUE: float = 3.6
 const FUERZA_REBOTE_VERTICAL_CHOQUE: float = 3.4
 
+# ─────────────────────────────────────────────────────────────────────────────
+# EQUILIBRIO EN BORDE Y REPOSO PROLONGADO (SENTARSE / DORMIR / ÁRBOL)
+# ─────────────────────────────────────────────────────────────────────────────
+var _en_borde_plataforma: bool = false
+var _tiempo_quieto_continuo: float = 0.0
+var _estado_reposo_largo: String = ""
+var _arbol_reposo_cercano: Node3D = null
+var _pos_z_inicial_vivo: float = 0.0
+var _offset_reposo_vivo: Vector3 = Vector3.ZERO
+var _rot_x_reposo_vivo: float = 0.0
+var _rot_z_reposo_vivo: float = 0.0
+var _tiempo_equilibrio_borde: float = 0.0
+var _tiempo_transicion_reposo: float = 0.0
+var _paso_parpadeo_sueno: int = 0
+var _offset_z_arbol_vivo: float = 0.28
+var _pos_y_inicial_luz_vivo: float = 0.45
+var _pos_z_inicial_luz_vivo: float = 0.0
+var _modo_arbol_compartido: String = ""
+var _signo_lado_arbol: float = 0.0
+var _silueta_desactivada_por_arbol: bool = false
+var _silueta_original_arbol: bool = true
+const TIEMPO_PARA_SENTARSE: float = 30.0
+const TIEMPO_PARA_DORMIR_SUELO: float = 60.0
+const TIEMPO_PARA_DORMIR_ARBOL: float = 30.0
+const DISTANCIA_ARBOL_DORMIR: float = 2.4
+
 var _estaba_en_suelo: bool = true
 var _inclinacion_actual: float = 0.0
 var _anim_actual: String = ""
@@ -169,6 +195,8 @@ func _ready():
 	if is_instance_valid(luz_vivo):
 		_luz_energia_base = luz_vivo.light_energy
 		_luz_rango_base = luz_vivo.omni_range
+		_pos_y_inicial_luz_vivo = luz_vivo.position.y
+		_pos_z_inicial_luz_vivo = luz_vivo.position.z
 
 	# Silueta cálida ámbar/naranja para el personaje terrenal (Vivo)
 	color_silueta = Color(1.0, 0.55, 0.12, 0.85)
@@ -194,6 +222,7 @@ func _ready():
 
 	if is_instance_valid(modelo_vivo):
 		_pos_y_inicial_vivo = modelo_vivo.position.y
+		_pos_z_inicial_vivo = modelo_vivo.position.z
 		_rotacion_inicial_modelo_vivo = modelo_vivo.rotation
 		_escala_base_vivo = modelo_vivo.scale.abs()
 		_signo_escala_vivo = Vector3(
@@ -885,7 +914,7 @@ func _configurar_animaciones():
 			if _helper_anim == null:
 				_helper_anim = AnimacionPersonajeHelper.new()
 			_helper_anim.registrar_animaciones_vivo(anim_player, skel)
-			_helper_anim.configurar_fidgets(["idle_mirar", "idle_pie", "idle_estirar"])
+			_helper_anim.configurar_fidgets(["idle_mirar", "idle_pie", "idle_estirar", "idle_mirar_particulas"])
 	
 	if anim_player.has_animation("Idle"):
 		anim_player.play("Idle")
@@ -920,6 +949,218 @@ func _process(delta: float):
 			_actualizar_animaciones(delta)
 			_procesar_inclinacion_visual(delta)
 
+func _comprobar_borde_plataforma() -> bool:
+	if not is_inside_tree() or not is_on_floor():
+		return false
+	var espacio := get_world_3d().direct_space_state
+	if not espacio:
+		return false
+	var dir_frente: Vector3 = -global_transform.basis.z
+	dir_frente.y = 0.0
+	if dir_frente.length_squared() < 0.001:
+		return false
+	dir_frente = dir_frente.normalized()
+
+	var excl: Array[RID] = [get_rid()]
+	var mask: int = collision_mask
+	var origen_frente: Vector3 = global_position + dir_frente * 0.48 + Vector3.UP * 0.10
+	var q_frente := PhysicsRayQueryParameters3D.create(origen_frente, origen_frente + Vector3.DOWN * 0.95, mask, excl)
+	if not espacio.intersect_ray(q_frente).is_empty():
+		return false
+
+	var origen_atras: Vector3 = global_position - dir_frente * 0.22 + Vector3.UP * 0.10
+	var q_atras := PhysicsRayQueryParameters3D.create(origen_atras, origen_atras + Vector3.DOWN * 0.95, mask, excl)
+	return not espacio.intersect_ray(q_atras).is_empty()
+
+func _buscar_arbol_cercano_reposo() -> Node3D:
+	if not is_inside_tree():
+		return null
+	var arboles := get_tree().get_nodes_in_group("arboles_interactivos")
+	var mejor: Node3D = null
+	var mejor_dist: float = DISTANCIA_ARBOL_DORMIR
+	for nodo in arboles:
+		if not is_instance_valid(nodo) or not (nodo is Node3D) or not nodo.is_inside_tree():
+			continue
+		var a := nodo as Node3D
+		if absf(a.global_position.y - global_position.y) > 1.8:
+			continue
+		var d_xz: float = Vector2(a.global_position.x - global_position.x, a.global_position.z - global_position.z).length()
+		if d_xz <= mejor_dist:
+			mejor_dist = d_xz
+			mejor = a
+	return mejor
+
+func esta_durmiendo_en_arbol() -> bool:
+	return _estado_reposo_largo == "preparar_dormir_arbol" or _estado_reposo_largo == "dormir_arbol"
+
+func _resolver_compartir_arbol(arbol: Node3D) -> Dictionary:
+	var dir_propia: Vector3 = global_position - arbol.global_position
+	dir_propia.y = 0.0
+	if dir_propia.length_squared() < 0.001:
+		dir_propia = Vector3.BACK
+	else:
+		dir_propia = dir_propia.normalized()
+	var res := {"modo": "", "dir_objetivo": dir_propia, "signo": 0.0, "companero_en_arbol": false}
+	var otro: Node3D = _buscar_otro_jugador()
+	if not is_instance_valid(otro) or not otro.is_inside_tree():
+		return res
+	if absf(otro.global_position.y - arbol.global_position.y) > 2.2:
+		return res
+	var d_otro_xz: float = Vector2(otro.global_position.x - arbol.global_position.x, otro.global_position.z - arbol.global_position.z).length()
+	if d_otro_xz > DISTANCIA_ARBOL_DORMIR + 0.4:
+		return res
+	var otro_en_arbol: bool = otro.has_method("esta_durmiendo_en_arbol") and otro.esta_durmiendo_en_arbol()
+	var otro_quieto: bool = otro_en_arbol or (otro.has_method("esta_quieto_para_interaccion") and otro.esta_quieto_para_interaccion())
+	if not otro_quieto:
+		return res
+	res["companero_en_arbol"] = otro_en_arbol
+	var dir_otro: Vector3 = otro.global_position - arbol.global_position
+	dir_otro.y = 0.0
+	if dir_otro.length_squared() < 0.001:
+		dir_otro = dir_propia
+	else:
+		dir_otro = dir_otro.normalized()
+	if dir_propia.dot(dir_otro) >= 0.0:
+		var dir_media: Vector3 = dir_propia + dir_otro
+		dir_media.y = 0.0
+		dir_media = dir_media.normalized() if dir_media.length_squared() > 0.001 else dir_propia
+		var tangente := Vector3(-dir_media.z, 0.0, dir_media.x)
+		var signo: float = 1.0 if dir_propia.dot(tangente) > dir_otro.dot(tangente) else -1.0
+		res["modo"] = "juntos"
+		res["signo"] = signo
+		res["dir_objetivo"] = dir_media.rotated(Vector3.UP, -signo * 0.42).normalized()
+	else:
+		res["modo"] = "espaldas"
+		res["signo"] = 0.0
+		res["dir_objetivo"] = dir_propia
+	return res
+
+func _establecer_silueta_arbol(desactivar: bool) -> void:
+	if desactivar and not _silueta_desactivada_por_arbol:
+		_silueta_original_arbol = silueta_activa
+		_silueta_desactivada_por_arbol = true
+		silueta_activa = false
+	elif not desactivar and _silueta_desactivada_por_arbol:
+		_silueta_desactivada_por_arbol = false
+		if not en_canon:
+			silueta_activa = _silueta_original_arbol
+
+func _actualizar_reposo_contextual(delta: float, puede_reposar: bool) -> void:
+	if not puede_reposar:
+		_establecer_silueta_arbol(false)
+		_tiempo_quieto_continuo = 0.0
+		_tiempo_transicion_reposo = 0.0
+		_paso_parpadeo_sueno = 0
+		_estado_reposo_largo = ""
+		_arbol_reposo_cercano = null
+		_modo_arbol_compartido = ""
+		_signo_lado_arbol = 0.0
+		if _helper_anim != null:
+			_helper_anim.establecer_ojos_cerrados(false)
+		return
+
+	_tiempo_quieto_continuo += delta
+	_arbol_reposo_cercano = _buscar_arbol_cercano_reposo()
+
+	if is_instance_valid(_arbol_reposo_cercano):
+		var info_comp := _resolver_compartir_arbol(_arbol_reposo_cercano)
+		var umbral_arbol: float = 3.0 if bool(info_comp["companero_en_arbol"]) else TIEMPO_PARA_DORMIR_ARBOL
+		if _tiempo_quieto_continuo >= umbral_arbol:
+			if en_modo_corazones:
+				detener_interaccion_pareja()
+			_modo_arbol_compartido = str(info_comp["modo"])
+			_signo_lado_arbol = float(info_comp["signo"])
+			if _estado_reposo_largo != "preparar_dormir_arbol" and _estado_reposo_largo != "dormir_arbol":
+				_estado_reposo_largo = "preparar_dormir_arbol"
+				_tiempo_transicion_reposo = 0.0
+				_paso_parpadeo_sueno = 0
+			_establecer_silueta_arbol(true)
+			var dir_obj: Vector3 = info_comp["dir_objetivo"]
+			if dir_obj.length_squared() > 0.001:
+				var ang_obj: float = atan2(-dir_obj.x, -dir_obj.z)
+				rotation.y = lerp_angle(rotation.y, ang_obj, 5.0 * delta)
+				var dist_tronco: float = Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length() - 0.50
+				if is_inside_tree():
+					var espacio := get_world_3d().direct_space_state
+					if espacio:
+						var origen_ray: Vector3 = global_position + Vector3(0.0, -0.1, 0.0)
+						var destino_ray: Vector3 = Vector3(_arbol_reposo_cercano.global_position.x, origen_ray.y, _arbol_reposo_cercano.global_position.z)
+						var q_tronco := PhysicsRayQueryParameters3D.create(origen_ray, destino_ray, collision_mask | 1, [get_rid()])
+						var hit := espacio.intersect_ray(q_tronco)
+						if not hit.is_empty():
+							dist_tronco = origen_ray.distance_to(hit["position"])
+				var pos_obj_xz: Vector3 = _arbol_reposo_cercano.global_position + dir_obj * maxf(0.95, Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length() - maxf(dist_tronco - 0.48, 0.0))
+				var delta_mov := Vector3(pos_obj_xz.x - global_position.x, 0.0, pos_obj_xz.z - global_position.z)
+				if delta_mov.length() > 0.04:
+					move_and_collide(delta_mov.normalized() * minf(delta_mov.length(), 2.4 * delta))
+				var d_centro: float = Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length()
+				_offset_z_arbol_vivo = clampf(d_centro - 0.72, 0.22, 0.44)
+			if _estado_reposo_largo == "preparar_dormir_arbol":
+				_tiempo_transicion_reposo += delta
+				if _helper_anim != null:
+					if _paso_parpadeo_sueno == 0 and _tiempo_transicion_reposo >= 0.45:
+						_paso_parpadeo_sueno = 1
+						_helper_anim.forzar_parpadeo(false)
+					elif _paso_parpadeo_sueno == 1 and _tiempo_transicion_reposo >= 1.45:
+						_paso_parpadeo_sueno = 2
+						_helper_anim.forzar_parpadeo(false)
+					elif _paso_parpadeo_sueno == 2 and _tiempo_transicion_reposo >= 2.15:
+						_paso_parpadeo_sueno = 3
+						_helper_anim.forzar_parpadeo(false)
+					_helper_anim.establecer_ojos_cerrados(_tiempo_transicion_reposo >= 2.55)
+				if _tiempo_transicion_reposo >= 3.20 or (is_instance_valid(anim_player) and anim_player.assigned_animation == "idle_preparar_dormir_arbol" and not anim_player.is_playing() and _tiempo_transicion_reposo >= 1.50):
+					_estado_reposo_largo = "dormir_arbol"
+			elif _helper_anim != null:
+				_helper_anim.establecer_ojos_cerrados(true)
+			return
+		elif _estado_reposo_largo == "dormir_arbol" or _estado_reposo_largo == "preparar_dormir_arbol":
+			_establecer_silueta_arbol(false)
+			_estado_reposo_largo = ""
+			_tiempo_transicion_reposo = 0.0
+			_paso_parpadeo_sueno = 0
+			_modo_arbol_compartido = ""
+			_signo_lado_arbol = 0.0
+
+	if _estado_reposo_largo == "dormir_arbol" or _estado_reposo_largo == "preparar_dormir_arbol":
+		_establecer_silueta_arbol(false)
+		_estado_reposo_largo = ""
+		_tiempo_transicion_reposo = 0.0
+		_paso_parpadeo_sueno = 0
+		_modo_arbol_compartido = ""
+		_signo_lado_arbol = 0.0
+
+	if en_modo_corazones or not interaccion_pareja_actual.is_empty():
+		return
+
+	if _tiempo_quieto_continuo >= TIEMPO_PARA_DORMIR_SUELO:
+		if _estado_reposo_largo != "acostarse" and _estado_reposo_largo != "dormir":
+			_estado_reposo_largo = "acostarse"
+			_tiempo_transicion_reposo = 0.0
+		_establecer_silueta_arbol(true)
+		if _estado_reposo_largo == "acostarse":
+			_tiempo_transicion_reposo += delta
+			if _tiempo_transicion_reposo >= 1.20 or (is_instance_valid(anim_player) and anim_player.assigned_animation == "idle_acostarse" and not anim_player.is_playing() and _tiempo_transicion_reposo >= 0.5):
+				_estado_reposo_largo = "dormir"
+		if _helper_anim != null:
+			_helper_anim.establecer_ojos_cerrados(_estado_reposo_largo == "dormir" or (_estado_reposo_largo == "acostarse" and _tiempo_transicion_reposo >= 0.65))
+	elif _tiempo_quieto_continuo >= TIEMPO_PARA_SENTARSE:
+		if _estado_reposo_largo != "sentarse" and _estado_reposo_largo != "sentado":
+			_estado_reposo_largo = "sentarse"
+			_tiempo_transicion_reposo = 0.0
+		_establecer_silueta_arbol(true)
+		if _estado_reposo_largo == "sentarse":
+			_tiempo_transicion_reposo += delta
+			if _tiempo_transicion_reposo >= 0.95 or (is_instance_valid(anim_player) and anim_player.assigned_animation == "idle_sentarse" and not anim_player.is_playing() and _tiempo_transicion_reposo >= 0.4):
+				_estado_reposo_largo = "sentado"
+		if _helper_anim != null:
+			_helper_anim.establecer_ojos_cerrados(false)
+	else:
+		_establecer_silueta_arbol(false)
+		_estado_reposo_largo = ""
+		_tiempo_transicion_reposo = 0.0
+		if _helper_anim != null:
+			_helper_anim.establecer_ojos_cerrados(false)
+
 func _actualizar_animaciones(delta: float):
 	if not is_instance_valid(anim_player):
 		return
@@ -950,6 +1191,10 @@ func _actualizar_animaciones(delta: float):
 	var blend_time = 0.22
 	var speed = 1.0
 	
+	var quieto_base: bool = en_suelo and vel_horizontal <= 0.35 and not esta_derrapando and not _reproduciendo_aterrizaje and not en_canon and not _rebotando_sobre_fantasma and not _en_choque_dash and not _en_ground_pound and not _en_dive and not _esta_haciendo_embate
+	_en_borde_plataforma = _comprobar_borde_plataforma() if quieto_base else false
+	_actualizar_reposo_contextual(delta, quieto_base and not _en_borde_plataforma and (is_instance_valid(_buscar_arbol_cercano_reposo()) or (not en_modo_corazones and interaccion_pareja_actual.is_empty())))
+
 	if en_canon or _rebotando_sobre_fantasma:
 		if _helper_anim != null:
 			_helper_anim.cancelar_fidget()
@@ -1018,10 +1263,16 @@ func _actualizar_animaciones(delta: float):
 			_reproduciendo_aterrizaje = false
 			anim_deseada = "caminar"
 			blend_time = 0.16
-			speed = clampf((vel_horizontal / VELOCIDAD) * 2.6, 0.75, 3.2)
+			speed = clampf((vel_horizontal / VELOCIDAD) * 1.55, 0.65, 1.85)
 		elif _reproduciendo_aterrizaje and anim_player.has_animation("aterrizaje"):
 			anim_deseada = "aterrizaje"
 			blend_time = 0.08
+			speed = 1.0
+		elif _en_borde_plataforma and anim_player.has_animation("equilibrio_borde"):
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
+			anim_deseada = "equilibrio_borde"
+			blend_time = 0.14
 			speed = 1.0
 		elif not interaccion_pareja_actual.is_empty() and anim_player.has_animation(interaccion_pareja_actual):
 			if _helper_anim != null:
@@ -1035,6 +1286,12 @@ func _actualizar_animaciones(delta: float):
 			anim_deseada = "Idle"
 			blend_time = 0.24
 			speed = 1.10
+		elif not _estado_reposo_largo.is_empty() and anim_player.has_animation("idle_" + _estado_reposo_largo):
+			if _helper_anim != null:
+				_helper_anim.cancelar_fidget()
+			anim_deseada = "idle_" + _estado_reposo_largo
+			blend_time = 0.25
+			speed = 1.0
 		else:
 			var fidget: String = _helper_anim.actualizar_fidget_idle(delta, anim_player) if _helper_anim != null else ""
 			if not fidget.is_empty():
@@ -1091,10 +1348,56 @@ func _procesar_inclinacion_visual(delta: float):
 	elif _esta_haciendo_embate:
 		objetivo_inclinacion = 0.42 # Inclinación frontal al hacer tackle
 	elif en_suelo and vel_horizontal > 0.5:
-		objetivo_inclinacion = factor_vel * 0.13 # Inclinación hacia adelante más marcada al correr
+		objetivo_inclinacion = factor_vel * 0.06 # Inclinación sutil hacia adelante al correr
 	var vel_lerp_inclinacion = 16.0 if (_en_dive or _esta_haciendo_embate) else 11.0
 	_inclinacion_actual = lerpf(_inclinacion_actual, objetivo_inclinacion, vel_lerp_inclinacion * delta)
-	modelo_vivo.rotation.x = _rotacion_inicial_modelo_vivo.x + _inclinacion_actual
+
+	# Postura de cuerpo entero sobre modelo_vivo (evita clipping de ojos al no inclinar de más el hueso Cuerpo)
+	var obj_offset_reposo := Vector3.ZERO
+	var obj_rx_reposo: float = 0.0
+	var obj_rz_reposo: float = 0.0
+	if _en_borde_plataforma:
+		_tiempo_equilibrio_borde += delta
+		var ola_borde: float = sin(_tiempo_equilibrio_borde * 3.4) * 0.65 + sin(_tiempo_equilibrio_borde * 6.8 + 0.6) * 0.35
+		obj_rx_reposo = 0.14 + ola_borde * 0.06
+		obj_rz_reposo = sin(_tiempo_equilibrio_borde * 2.6) * 0.04
+	else:
+		_tiempo_equilibrio_borde = 0.0
+		if _estado_reposo_largo == "sentarse":
+			var p_s: float = clampf(_tiempo_transicion_reposo / 0.95, 0.0, 1.0)
+			if p_s < 0.30:
+				var u_s: float = smoothstep(0.0, 0.30, p_s)
+				obj_offset_reposo = Vector3(0.0, lerpf(0.0, -0.05, u_s), 0.0)
+				obj_rx_reposo = lerpf(0.0, 0.08, u_s)
+			elif p_s < 0.72:
+				var u_s: float = smoothstep(0.30, 0.72, p_s)
+				obj_offset_reposo = Vector3(0.0, lerpf(-0.05, -0.185, u_s), 0.0)
+				obj_rx_reposo = lerpf(0.08, -0.44, u_s)
+			else:
+				var u_s: float = smoothstep(0.72, 1.0, p_s)
+				obj_offset_reposo = Vector3(0.0, lerpf(-0.185, -0.175, u_s), 0.0)
+				obj_rx_reposo = lerpf(-0.44, -0.42, u_s)
+		elif _estado_reposo_largo == "sentado" or _estado_reposo_largo == "acostarse" or _estado_reposo_largo == "dormir":
+			obj_offset_reposo = Vector3(0.0, -0.175, 0.0)
+			obj_rx_reposo = -0.42
+			obj_rz_reposo = 0.0
+		elif _estado_reposo_largo == "preparar_dormir_arbol":
+			var u_t: float = smoothstep(0.30, 2.20, _tiempo_transicion_reposo)
+			var rz_obj_arbol: float = (-_signo_lado_arbol * 0.10) if _modo_arbol_compartido == "juntos" else 0.06
+			obj_offset_reposo = Vector3(0.0, lerpf(0.0, -0.07, u_t), lerpf(0.0, _offset_z_arbol_vivo, u_t))
+			obj_rx_reposo = lerpf(0.0, -0.22, u_t)
+			var acomodo_rz: float = sin(smoothstep(2.20, 3.00, _tiempo_transicion_reposo) * TAU) * 0.05 if (_tiempo_transicion_reposo >= 2.20 and _tiempo_transicion_reposo <= 3.00) else 0.0
+			obj_rz_reposo = lerpf(0.0, rz_obj_arbol, u_t) + acomodo_rz
+		elif _estado_reposo_largo == "dormir_arbol":
+			obj_offset_reposo = Vector3(0.0, -0.07, _offset_z_arbol_vivo)
+			obj_rx_reposo = -0.22
+			obj_rz_reposo = (-_signo_lado_arbol * 0.10) if _modo_arbol_compartido == "juntos" else 0.06
+	var k_reposo: float = minf(12.0 * delta, 1.0)
+	_offset_reposo_vivo = _offset_reposo_vivo.lerp(obj_offset_reposo, k_reposo)
+	_rot_x_reposo_vivo = lerpf(_rot_x_reposo_vivo, obj_rx_reposo, k_reposo)
+	_rot_z_reposo_vivo = lerpf(_rot_z_reposo_vivo, obj_rz_reposo, k_reposo)
+
+	modelo_vivo.rotation.x = _rotacion_inicial_modelo_vivo.x + _inclinacion_actual + _rot_x_reposo_vivo
 	modelo_vivo.rotation.y = _rotacion_inicial_modelo_vivo.y
 	# Pirueta de 360° en Y para el segundo salto acrobático
 	if _tiempo_twirl_doble_salto > 0.0:
@@ -1107,11 +1410,20 @@ func _procesar_inclinacion_visual(delta: float):
 		var p_giro: float = 1.0 - (_tiempo_giro_doble_salto / DURACION_GIRO_DOBLE_SALTO)
 		modelo_vivo.rotation.x += TAU * (1.0 - pow(1.0 - p_giro, 3.0)) # Frontflip (giro vertical hacia adelante)
 
+	# Compensación de pivote en los pies cuando se inclina hacia el frente en el borde
+	var pivote_y: float = 0.0
+	var pivote_z: float = 0.0
+	if _en_borde_plataforma or _rot_x_reposo_vivo > 0.001:
+		pivote_y = -ALTURA_PIVOTE_A_SUELO_VIVO * (1.0 - cos(_rot_x_reposo_vivo))
+		pivote_z = -ALTURA_PIVOTE_A_SUELO_VIVO * sin(_rot_x_reposo_vivo)
+
 	# 2. Amortiguación, caminata y desplazamiento vertical por Squash & Stretch
 	if en_suelo and vel_horizontal > 0.35:
-		var dur = 38.0 / 30.0 # Duración del ciclo completo de 2 pasos (~1.25s)
+		var dur: float = 0.72 # Duración del ciclo completo de 2 pasos
 		var t_anim = 0.0
 		if is_instance_valid(anim_player) and anim_player.current_animation == "caminar":
+			if anim_player.current_animation_length > 0.05:
+				dur = anim_player.current_animation_length
 			t_anim = anim_player.current_animation_position
 		else:
 			_tiempo_paso_vivo += delta * (anim_player.speed_scale if is_instance_valid(anim_player) else 2.0)
@@ -1130,21 +1442,35 @@ func _procesar_inclinacion_visual(delta: float):
 		var rebote_y = curva_suave * 0.045 * factor_vel # Rebote de paso más notorio
 		_pulso_paso_vivo = lerpf(_pulso_paso_vivo, 1.0 - curva_suave, 20.0 * delta) * factor_vel
 		
-		# Sumar rebote de paso + compresión/extensión de squash & stretch
-		var target_y = _pos_y_inicial_vivo + rebote_y + _offset_y_squash_vivo
-		modelo_vivo.position.y = lerpf(modelo_vivo.position.y, target_y, 18.0 * delta)
+		# Sumar rebote de paso + compresión/extensión de squash & stretch + postura de reposo
+		var target_y = _pos_y_inicial_vivo + rebote_y + _offset_y_squash_vivo + _offset_reposo_vivo.y + pivote_y
+		modelo_vivo.position.y = lerpf(modelo_vivo.position.y, target_y, 18.0 * delta) if (_rot_x_reposo_vivo <= 0.001) else target_y
+		modelo_vivo.position.z = _pos_z_inicial_vivo + _offset_reposo_vivo.z + pivote_z
 		
 		# Balanceo lateral mínimo y orgánico
-		var balanceo_objetivo = sin((t_anim / dur) * TAU) * 0.034 * factor_vel # Bamboleo lateral de pingüino
+		var balanceo_objetivo = sin((t_anim / dur) * TAU) * 0.018 * factor_vel # Bamboleo lateral sutil
 		_balanceo_paso_actual = lerpf(_balanceo_paso_actual, balanceo_objetivo, 14.0 * delta)
-		modelo_vivo.rotation.z = _rotacion_inicial_modelo_vivo.z + _balanceo_paso_actual
+		modelo_vivo.rotation.z = _rotacion_inicial_modelo_vivo.z + _balanceo_paso_actual + _rot_z_reposo_vivo
 	else:
-		# Regreso suave a la postura y altura con offset de squash & stretch aplicado
-		var target_y = _pos_y_inicial_vivo + _offset_y_squash_vivo
-		modelo_vivo.position.y = lerpf(modelo_vivo.position.y, target_y, 18.0 * delta)
+		# Regreso suave a la postura y altura con offset de squash & stretch + postura de reposo
+		var target_y = _pos_y_inicial_vivo + _offset_y_squash_vivo + _offset_reposo_vivo.y + pivote_y
+		modelo_vivo.position.y = target_y if (_en_borde_plataforma or _rot_x_reposo_vivo > 0.001) else lerpf(modelo_vivo.position.y, target_y, 18.0 * delta)
+		modelo_vivo.position.z = _pos_z_inicial_vivo + _offset_reposo_vivo.z + pivote_z
 		_balanceo_paso_actual = lerpf(_balanceo_paso_actual, 0.0, 12.0 * delta)
 		_pulso_paso_vivo = lerpf(_pulso_paso_vivo, 0.0, 14.0 * delta)
-		modelo_vivo.rotation.z = _rotacion_inicial_modelo_vivo.z + _balanceo_paso_actual
+		modelo_vivo.rotation.z = _rotacion_inicial_modelo_vivo.z + _balanceo_paso_actual + _rot_z_reposo_vivo
+
+	if is_instance_valid(luz_vivo):
+		var en_reposo_luz: bool = _estado_reposo_largo in ["sentarse", "sentado", "acostarse", "dormir", "preparar_dormir_arbol", "dormir_arbol"]
+		var obj_luz_y: float = _pos_y_inicial_luz_vivo + _offset_reposo_vivo.y - (0.28 if en_reposo_luz else 0.0)
+		var obj_luz_z: float = _pos_z_inicial_luz_vivo + _offset_reposo_vivo.z
+		var k_luz: float = minf(10.0 * delta, 1.0)
+		luz_vivo.position.y = lerpf(luz_vivo.position.y, obj_luz_y, k_luz)
+		luz_vivo.position.z = lerpf(luz_vivo.position.z, obj_luz_z, k_luz)
+
+	var dormido_vivo: bool = _estado_reposo_largo == "dormir" or _estado_reposo_largo == "dormir_arbol"
+	var pos_burbuja_vivo := Vector3(0.0, 0.56, -0.10) if _estado_reposo_largo == "dormir" else Vector3(0.0, 0.64, 0.05)
+	actualizar_burbujas_sueno(dormido_vivo, pos_burbuja_vivo, delta)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONTROL PROCEDURAL DE SQUASH & STRETCH (EL VIVO - GELATINA ELÁSTICA Y REACTIVA)
@@ -1300,9 +1626,20 @@ func _actualizar_squash_stretch_vivo(delta: float) -> void:
 			escala_y = lerpf(overshoot, 1.0, sin(sub_t * (PI * 0.5)))
 			offset_y = -ALTURA_PIVOTE_A_SUELO_VIVO * (1.0 - escala_y)
 	else:
-		# Squash sutil en cada pisada al caminar (gelatina que se asienta en cada paso)
-		escala_y = 1.0 - 0.05 * _pulso_paso_vivo
-		offset_y = ALTURA_PIVOTE_A_SUELO_VIVO * (escala_y - 1.0)
+		if _estado_reposo_largo == "sentado":
+			escala_y = 0.98
+			offset_y = 0.0
+		elif _estado_reposo_largo == "dormir":
+			escala_y = 0.97 + sin(Time.get_ticks_msec() * 0.0020) * 0.012
+			offset_y = 0.0
+		elif _en_borde_plataforma:
+			var pulso_borde: float = sin(_tiempo_equilibrio_borde * 3.4)
+			escala_y = 1.0 + pulso_borde * 0.045
+			offset_y = ALTURA_PIVOTE_A_SUELO_VIVO * (escala_y - 1.0)
+		else:
+			# Squash sutil en cada pisada al caminar (gelatina que se asienta en cada paso)
+			escala_y = 1.0 - 0.05 * _pulso_paso_vivo
+			offset_y = ALTURA_PIVOTE_A_SUELO_VIVO * (escala_y - 1.0)
 		_fuerza_despegue_especial = 0.0
 
 	# Principio de conservación elástica tipo gelatina:
@@ -1618,6 +1955,18 @@ func _al_resetear_estados() -> void:
 	_fuerza_despegue_especial = 0.0
 	_inclinacion_actual = 0.0
 	_balanceo_paso_actual = 0.0
+	_offset_reposo_vivo = Vector3.ZERO
+	_rot_x_reposo_vivo = 0.0
+	_rot_z_reposo_vivo = 0.0
+	_tiempo_equilibrio_borde = 0.0
+	_tiempo_transicion_reposo = 0.0
+	_establecer_silueta_arbol(false)
+	_estado_reposo_largo = ""
+	_tiempo_quieto_continuo = 0.0
+	_arbol_reposo_cercano = null
+	_modo_arbol_compartido = ""
+	_signo_lado_arbol = 0.0
+	_en_borde_plataforma = false
 	_tiempo_anticipacion_salto_vivo = 0.0
 	_tiempo_despegue_salto_vivo = 0.0
 	_tiempo_aterrizaje_vivo = 0.0
@@ -1635,9 +1984,12 @@ func _al_resetear_estados() -> void:
 	if is_instance_valid(luz_vivo):
 		luz_vivo.light_energy = _luz_energia_base
 		luz_vivo.omni_range = _luz_rango_base
+		luz_vivo.position.y = _pos_y_inicial_luz_vivo
+		luz_vivo.position.z = _pos_z_inicial_luz_vivo
 	if is_instance_valid(modelo_vivo):
 		modelo_vivo.rotation = _rotacion_inicial_modelo_vivo
 		modelo_vivo.position.y = _pos_y_inicial_vivo
+		modelo_vivo.position.z = _pos_z_inicial_vivo
 		modelo_vivo.scale = Vector3(
 			_escala_base_vivo.x * _signo_escala_vivo.x,
 			_escala_base_vivo.y * _signo_escala_vivo.y,
@@ -1650,14 +2002,24 @@ func _al_resetear_estados() -> void:
 
 func entrar_en_canon(factor_escala: float = 0.82) -> void:
 	if not en_canon:
-		_silueta_original_canon = silueta_activa
+		if _silueta_desactivada_por_arbol:
+			_silueta_original_canon = _silueta_original_arbol
+			_silueta_desactivada_por_arbol = false
+		else:
+			_silueta_original_canon = silueta_activa
 	en_canon = true
 	_factor_escala_canon = factor_escala
 	movimiento_bloqueado = true
 	silueta_activa = false
 	velocity = Vector3.ZERO
+	_offset_reposo_vivo = Vector3.ZERO
+	_rot_x_reposo_vivo = 0.0
+	_rot_z_reposo_vivo = 0.0
+	_tiempo_equilibrio_borde = 0.0
+	_tiempo_transicion_reposo = 0.0
 	if is_instance_valid(modelo_vivo):
 		modelo_vivo.rotation = _rotacion_inicial_modelo_vivo
+		modelo_vivo.position.z = _pos_z_inicial_vivo
 	ajustar_factor_escala_canon(factor_escala)
 
 func salir_de_canon() -> void:
@@ -1669,9 +2031,15 @@ func salir_de_canon() -> void:
 	silueta_activa = true
 	rotation.x = 0.0
 	rotation.z = 0.0
+	_offset_reposo_vivo = Vector3.ZERO
+	_rot_x_reposo_vivo = 0.0
+	_rot_z_reposo_vivo = 0.0
+	_tiempo_equilibrio_borde = 0.0
+	_tiempo_transicion_reposo = 0.0
 	if is_instance_valid(modelo_vivo):
 		modelo_vivo.rotation = _rotacion_inicial_modelo_vivo
 		modelo_vivo.position.y = _pos_y_inicial_vivo
+		modelo_vivo.position.z = _pos_z_inicial_vivo
 		modelo_vivo.scale = Vector3(
 			_escala_base_vivo.x * _signo_escala_vivo.x,
 			_escala_base_vivo.y * _signo_escala_vivo.y,
@@ -1703,4 +2071,4 @@ func _aplicar_material_cuerpo() -> void:
 	if not is_instance_valid(mesh_cuerpo):
 		mesh_cuerpo = modelo_vivo.find_child("Cubo*", true, false)
 	if is_instance_valid(mesh_cuerpo) and MAT_VIVO_CUERPO != null:
-		mesh_cuerpo.set_surface_override_material(1, MAT_VIVO_CUERPO)
+		mesh_cuerpo.set_surface_override_material(1, MAT_VIVO_CUERPO.duplicate())

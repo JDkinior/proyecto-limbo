@@ -60,6 +60,25 @@ var _helper_anim: AnimacionPersonajeHelper = null
 var _vel_y_remoto_actual_fantasma: float = 0.0
 var _vel_horizontal_remoto: float = 0.0
 var _tiempo_aura_activar: float = 0.0
+var _tiempo_quieto_continuo: float = 0.0
+var _durmiendo_flote: bool = false
+var _en_borde_plataforma: bool = false
+var _tiempo_borde_fantasma: float = 0.0
+var _estado_sueno_fantasma: String = ""
+var _tiempo_preparar_sueno: float = 0.0
+var _paso_parpadeo_sueno: int = 0
+var _silueta_desactivada_por_sueno: bool = false
+var _silueta_original_sueno: bool = true
+var _arbol_reposo_cercano: Node3D = null
+var _pos_z_inicial_fantasma: float = 0.0
+var _offset_z_arbol_fantasma: float = 0.24
+var _pos_y_inicial_luz_fantasma: float = 0.35
+var _pos_z_inicial_luz_fantasma: float = 0.0
+var _modo_arbol_compartido: String = ""
+var _signo_lado_arbol: float = 0.0
+const DISTANCIA_ARBOL_DORMIR: float = 2.6
+const TIEMPO_DORMIR_FANTASMA: float = 60.0
+const TIEMPO_DORMIR_ARBOL_FANTASMA: float = 30.0
 var sync_anim_estado: int = 0 # 0=idle, 1=mover, 2=salto_subida, 3=salto_caida, 4=planeo, 5=aura_activar, 6=aura_mantener
 
 func _ready():
@@ -126,6 +145,10 @@ func _ready():
 
 	if is_instance_valid(modelo_fantasma):
 		_pos_y_inicial_fantasma = modelo_fantasma.position.y
+		_pos_z_inicial_fantasma = modelo_fantasma.position.z
+	if is_instance_valid(luz_fantasma):
+		_pos_y_inicial_luz_fantasma = luz_fantasma.position.y
+		_pos_z_inicial_luz_fantasma = luz_fantasma.position.z
 		_escala_base_fantasma = modelo_fantasma.scale.abs()
 		_rotacion_inicial_modelo_fantasma = modelo_fantasma.rotation
 		_signo_escala_fantasma = Vector3(
@@ -346,13 +369,23 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 	var en_aura = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa()
 	var factor_vel = clampf(vel_horizontal / VELOCIDAD, 0.0, 1.0)
 
+	var en_sueno_prep: bool = _estado_sueno_fantasma == "preparar" and not _durmiendo_flote
+	var u_prep: float = smoothstep(1.15, 2.85, _tiempo_preparar_sueno) if en_sueno_prep else 0.0
+	var factor_sueno: float = 1.0 if _durmiendo_flote else u_prep
+	var en_arbol_prep: bool = _estado_sueno_fantasma == "preparar_arbol"
+	var en_arbol_dormir: bool = _estado_sueno_fantasma == "dormir_arbol"
+	var en_arbol: bool = en_arbol_prep or en_arbol_dormir
+	var u_arbol: float = 1.0 if en_arbol_dormir else (smoothstep(0.30, 2.20, _tiempo_preparar_sueno) if en_arbol_prep else 0.0)
+
 	# 1. Transición continua de frecuencia y ondulación suave pura (sin cortes en los ápices)
-	var vel_osc_objetivo = 6.0 if en_vortice else (3.6 if planeando else (2.8 if en_aura else (2.0 + factor_vel * 0.8)))
+	var vel_osc_objetivo = 6.0 if en_vortice else (1.25 if (_durmiendo_flote or en_arbol_dormir) else (3.6 if planeando else (2.8 if en_aura else (2.0 + factor_vel * 0.8))))
 	_vel_osc_actual = lerpf(_vel_osc_actual, vel_osc_objetivo, 1.0 - exp(-4.0 * delta))
 	_tiempo_flotacion += delta * _vel_osc_actual
 
-	var amplitud_objetivo = 0.08 if en_vortice else (0.048 if planeando else (0.040 if en_aura else (0.030 + factor_vel * 0.012)))
-	var offset_flotacion = (sin(_tiempo_flotacion) * amplitud_objetivo + (0.045 if en_aura else 0.0)) if flotacion_procedural_activa else (0.045 if en_aura else 0.0)
+	var amp_base: float = 0.08 if en_vortice else (0.048 if planeando else (0.040 if en_aura else (0.030 + factor_vel * 0.012)))
+	var amplitud_objetivo = lerpf(amp_base, 0.012, u_arbol) if en_arbol else lerpf(amp_base, 0.008, factor_sueno)
+	var off_sueno: float = (-0.26 * u_arbol) if en_arbol else (-0.38 * factor_sueno)
+	var offset_flotacion = (sin(_tiempo_flotacion) * amplitud_objetivo + (0.045 if en_aura else 0.0) + off_sueno) if flotacion_procedural_activa else ((0.045 if en_aura else 0.0) + off_sueno)
 
 	# 2. Inclinación en Curvas / Banking (Roll en Z al girar)
 	var diff_ang = wrapf(rotation.y - _rotacion_y_anterior, -PI, PI)
@@ -361,6 +394,14 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 	var objetivo_roll = 0.0
 	if en_vortice:
 		objetivo_roll = sin(_tiempo_flotacion * 2.0) * 0.35
+	elif _durmiendo_flote:
+		objetivo_roll = sin(_tiempo_flotacion * 0.55) * 0.07
+	elif en_arbol:
+		objetivo_roll = (-_signo_lado_arbol * 0.11 * u_arbol) if _modo_arbol_compartido == "juntos" else (-0.05 * u_arbol)
+		if en_arbol_prep and _tiempo_preparar_sueno >= 2.20 and _tiempo_preparar_sueno <= 3.00:
+			objetivo_roll += sin(smoothstep(2.20, 3.00, _tiempo_preparar_sueno) * TAU) * 0.05
+	elif en_sueno_prep and _tiempo_preparar_sueno >= 2.35 and _tiempo_preparar_sueno <= 3.15:
+		objetivo_roll = sin(smoothstep(2.35, 3.15, _tiempo_preparar_sueno) * TAU) * 0.08
 	elif absf(diff_ang) >= 0.002 and vel_horizontal >= 0.20:
 		objetivo_roll = clampf(-vel_giro * 0.045, -0.15, 0.15) * (0.35 + factor_vel * 0.65)
 	_tilt_espectral_roll = lerpf(_tilt_espectral_roll, objetivo_roll, 1.0 - exp(-8.0 * delta))
@@ -373,6 +414,14 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 	var obj_pitch = 0.0
 	if en_vortice:
 		obj_pitch = 0.28
+	elif _durmiendo_flote:
+		obj_pitch = -1.42
+	elif en_sueno_prep:
+		obj_pitch = -1.42 * u_prep
+	elif en_arbol:
+		obj_pitch = -0.24 * u_arbol
+	elif _en_borde_plataforma:
+		obj_pitch = 0.14
 	elif planeando:
 		obj_pitch = 0.12
 	elif esta_derrapando:
@@ -381,7 +430,8 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 		obj_pitch = (factor_vel * 0.10) + inercia_freno
 	else:
 		obj_pitch = 0.0
-	_tilt_espectral_pitch = lerpf(_tilt_espectral_pitch, obj_pitch, 1.0 - exp(-8.0 * delta))
+	var vel_pitch: float = 3.2 if (_durmiendo_flote or en_sueno_prep or en_arbol or _en_borde_plataforma) else 8.0
+	_tilt_espectral_pitch = lerpf(_tilt_espectral_pitch, obj_pitch, 1.0 - exp(-vel_pitch * delta))
 	modelo_fantasma.rotation.x = _rotacion_inicial_modelo_fantasma.x + _tilt_espectral_pitch
 	modelo_fantasma.rotation.y = _rotacion_inicial_modelo_fantasma.y
 
@@ -400,12 +450,22 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 	var y_base_fija = _pos_y_inicial_fantasma - ALTURA_BASE_FANTASMA + offset_flotacion
 	var y_pos_anclada = y_base_fija + (ALTURA_BASE_FANTASMA * escala_y_actual)
 	modelo_fantasma.position.y = lerpf(modelo_fantasma.position.y, y_pos_anclada, 1.0 - exp(-26.0 * delta))
+	var z_obj_arbol: float = (_pos_z_inicial_fantasma + _offset_z_arbol_fantasma * u_arbol) if en_arbol else _pos_z_inicial_fantasma
+	modelo_fantasma.position.z = lerpf(modelo_fantasma.position.z, z_obj_arbol, 1.0 - exp(-10.0 * delta))
 
 	# 6. Pulso de luminosidad espectral al moverse, saltar o levitar
 	if is_instance_valid(luz_fantasma):
-		var energia_objetivo = 1.65 if en_vortice else (1.15 if planeando else (1.05 if en_aura else (0.80 + factor_vel * 0.20)))
+		var f_sueno_luz: float = maxf(factor_sueno, u_arbol)
+		luz_fantasma.position.y = _pos_y_inicial_luz_fantasma + (modelo_fantasma.position.y - _pos_y_inicial_fantasma) - (0.16 * f_sueno_luz)
+		luz_fantasma.position.z = _pos_z_inicial_luz_fantasma + (modelo_fantasma.position.z - _pos_z_inicial_fantasma)
+		var energia_base: float = lerpf(0.80 + factor_vel * 0.20, 0.26, f_sueno_luz)
+		var energia_objetivo = 1.65 if en_vortice else (1.15 if planeando else (1.05 if en_aura else energia_base))
 		luz_fantasma.light_energy = lerpf(luz_fantasma.light_energy, energia_objetivo + _pulso_luz_salto, 1.0 - exp(-6.0 * delta))
 		_pulso_luz_salto = move_toward(_pulso_luz_salto, 0.0, 2.5 * delta)
+
+	var dormido_burbujas: bool = _durmiendo_flote or en_arbol_dormir
+	var pos_burbuja: Vector3 = Vector3(0.0, 0.54, 0.05) if en_arbol_dormir else Vector3(0.0, 0.38, 0.12)
+	actualizar_burbujas_sueno(dormido_burbujas, pos_burbuja, delta)
 
 func activar_habilidad_especial():
 	if is_instance_valid(habilidad_posesion):
@@ -479,7 +539,7 @@ func _configurar_animaciones():
 			if _helper_anim == null:
 				_helper_anim = AnimacionPersonajeHelper.new()
 			_helper_anim.registrar_animaciones_fantasma(anim_player, skel)
-			_helper_anim.configurar_fidgets(["idle_mirar", "idle_saludo", "idle_bostezo_flote"])
+			_helper_anim.configurar_fidgets(["idle_mirar", "idle_saludo", "idle_bostezo_flote", "idle_mirar_particulas"])
 
 	if not _nombre_anim_idle.is_empty() and anim_player.has_animation(_nombre_anim_idle):
 		anim_player.play(_nombre_anim_idle)
@@ -499,6 +559,29 @@ func _resolver_nombre_animacion(candidatos: Array[String]) -> String:
 			if anim_norm == c_norm:
 				return anim_nom
 	return ""
+
+func _comprobar_borde_plataforma() -> bool:
+	if not is_inside_tree() or not is_on_floor():
+		return false
+	var espacio := get_world_3d().direct_space_state
+	if not espacio:
+		return false
+	var dir_frente: Vector3 = -global_transform.basis.z
+	dir_frente.y = 0.0
+	if dir_frente.length_squared() < 0.001:
+		return false
+	dir_frente = dir_frente.normalized()
+
+	var excl: Array[RID] = [get_rid()]
+	var mask: int = collision_mask
+	var origen_frente: Vector3 = global_position + dir_frente * 0.48 + Vector3.UP * 0.10
+	var q_frente := PhysicsRayQueryParameters3D.create(origen_frente, origen_frente + Vector3.DOWN * 0.95, mask, excl)
+	if not espacio.intersect_ray(q_frente).is_empty():
+		return false
+
+	var origen_atras: Vector3 = global_position - dir_frente * 0.22 + Vector3.UP * 0.10
+	var q_atras := PhysicsRayQueryParameters3D.create(origen_atras, origen_atras + Vector3.DOWN * 0.95, mask, excl)
+	return not espacio.intersect_ray(q_atras).is_empty()
 
 func _actualizar_animaciones(delta: float):
 	if not is_instance_valid(anim_player):
@@ -547,6 +630,139 @@ func _actualizar_animaciones(delta: float):
 	if _tiempo_aura_activar > 0.0:
 		_tiempo_aura_activar = maxf(_tiempo_aura_activar - delta, 0.0)
 	var aura_manteniendo: bool = is_instance_valid(habilidad_aura) and habilidad_aura.esta_activa() and not habilidad_aura._en_fase_retraccion_rapida and habilidad_aura.obtener_radio() > 0.0
+	var quieto_base: bool = en_suelo and not planeando and not aura_manteniendo and not en_movimiento and not esta_derrapando
+	if quieto_base and _comprobar_borde_plataforma():
+		_tiempo_borde_fantasma += delta
+		_en_borde_plataforma = _tiempo_borde_fantasma >= 0.25
+	else:
+		_tiempo_borde_fantasma = 0.0
+		_en_borde_plataforma = false
+	_arbol_reposo_cercano = _buscar_arbol_cercano_reposo() if (quieto_base and not _en_borde_plataforma) else null
+	var quieto_reposo: bool = quieto_base and not _en_borde_plataforma and (is_instance_valid(_arbol_reposo_cercano) or (not en_modo_corazones and interaccion_pareja_actual.is_empty()))
+	if quieto_reposo:
+		_tiempo_quieto_continuo += delta
+		if is_instance_valid(_arbol_reposo_cercano):
+			var info_comp := _resolver_compartir_arbol(_arbol_reposo_cercano)
+			var umbral_arbol: float = 3.0 if bool(info_comp["companero_en_arbol"]) else TIEMPO_DORMIR_ARBOL_FANTASMA
+			if _tiempo_quieto_continuo >= umbral_arbol:
+				if en_modo_corazones:
+					detener_interaccion_pareja()
+				_durmiendo_flote = false
+				_modo_arbol_compartido = str(info_comp["modo"])
+				_signo_lado_arbol = float(info_comp["signo"])
+				var dir_obj: Vector3 = info_comp["dir_objetivo"]
+				if dir_obj.length_squared() > 0.001:
+					var ang_obj: float = atan2(-dir_obj.x, -dir_obj.z)
+					rotation.y = lerp_angle(rotation.y, ang_obj, 5.0 * delta)
+					var dist_tronco: float = Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length() - 0.50
+					if is_inside_tree():
+						var espacio := get_world_3d().direct_space_state
+						if espacio:
+							var origen_ray: Vector3 = global_position + Vector3(0.0, -0.1, 0.0)
+							var destino_ray: Vector3 = Vector3(_arbol_reposo_cercano.global_position.x, origen_ray.y, _arbol_reposo_cercano.global_position.z)
+							var q_tronco := PhysicsRayQueryParameters3D.create(origen_ray, destino_ray, collision_mask | 1, [get_rid()])
+							var hit := espacio.intersect_ray(q_tronco)
+							if not hit.is_empty():
+								dist_tronco = origen_ray.distance_to(hit["position"])
+					var pos_obj_xz: Vector3 = _arbol_reposo_cercano.global_position + dir_obj * maxf(0.95, Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length() - maxf(dist_tronco - 0.48, 0.0))
+					var delta_mov := Vector3(pos_obj_xz.x - global_position.x, 0.0, pos_obj_xz.z - global_position.z)
+					if delta_mov.length() > 0.04:
+						move_and_collide(delta_mov.normalized() * minf(delta_mov.length(), 2.2 * delta))
+					var d_centro: float = Vector2(global_position.x - _arbol_reposo_cercano.global_position.x, global_position.z - _arbol_reposo_cercano.global_position.z).length()
+					_offset_z_arbol_fantasma = clampf(d_centro - 0.72, 0.16, 0.36)
+				if _estado_sueno_fantasma != "preparar_arbol" and _estado_sueno_fantasma != "dormir_arbol":
+					_estado_sueno_fantasma = "preparar_arbol"
+					_tiempo_preparar_sueno = 0.0
+					_paso_parpadeo_sueno = 0
+				_establecer_silueta_sueno(true)
+				if _estado_sueno_fantasma == "preparar_arbol":
+					_tiempo_preparar_sueno += delta
+					if _helper_anim != null:
+						if _paso_parpadeo_sueno == 0 and _tiempo_preparar_sueno >= 0.45:
+							_paso_parpadeo_sueno = 1
+							_helper_anim.forzar_parpadeo(false)
+						elif _paso_parpadeo_sueno == 1 and _tiempo_preparar_sueno >= 1.45:
+							_paso_parpadeo_sueno = 2
+							_helper_anim.forzar_parpadeo(false)
+						elif _paso_parpadeo_sueno == 2 and _tiempo_preparar_sueno >= 2.15:
+							_paso_parpadeo_sueno = 3
+							_helper_anim.forzar_parpadeo(false)
+						_helper_anim.establecer_ojos_cerrados(_tiempo_preparar_sueno >= 2.55)
+					if _tiempo_preparar_sueno >= 3.20 or (anim_player.assigned_animation == "idle_preparar_dormir_arbol" and not anim_player.is_playing() and _tiempo_preparar_sueno >= 1.50):
+						_estado_sueno_fantasma = "dormir_arbol"
+				elif _helper_anim != null:
+					_helper_anim.establecer_ojos_cerrados(true)
+			else:
+				_modo_arbol_compartido = ""
+				_signo_lado_arbol = 0.0
+				_estado_sueno_fantasma = ""
+				_tiempo_preparar_sueno = 0.0
+				_paso_parpadeo_sueno = 0
+				_durmiendo_flote = false
+				_establecer_silueta_sueno(false)
+				if _helper_anim != null:
+					_helper_anim.establecer_ojos_cerrados(false)
+		elif not en_modo_corazones and interaccion_pareja_actual.is_empty():
+			_modo_arbol_compartido = ""
+			_signo_lado_arbol = 0.0
+			if _tiempo_quieto_continuo >= TIEMPO_DORMIR_FANTASMA:
+				if _estado_sueno_fantasma.is_empty() or _estado_sueno_fantasma == "preparar_arbol" or _estado_sueno_fantasma == "dormir_arbol":
+					_estado_sueno_fantasma = "preparar"
+					_tiempo_preparar_sueno = 0.0
+					_paso_parpadeo_sueno = 0
+					_durmiendo_flote = false
+				if _estado_sueno_fantasma == "preparar":
+					_tiempo_preparar_sueno += delta
+					_establecer_silueta_sueno(_tiempo_preparar_sueno >= 1.15)
+					if _helper_anim != null:
+						if _paso_parpadeo_sueno == 0 and _tiempo_preparar_sueno >= 0.45:
+							_paso_parpadeo_sueno = 1
+							_helper_anim.forzar_parpadeo(false)
+						elif _paso_parpadeo_sueno == 1 and _tiempo_preparar_sueno >= 1.45:
+							_paso_parpadeo_sueno = 2
+							_helper_anim.forzar_parpadeo(false)
+						elif _paso_parpadeo_sueno == 2 and _tiempo_preparar_sueno >= 2.15:
+							_paso_parpadeo_sueno = 3
+							_helper_anim.forzar_parpadeo(false)
+						_helper_anim.establecer_ojos_cerrados(_tiempo_preparar_sueno >= 2.55)
+					if _tiempo_preparar_sueno >= 3.20 or (anim_player.assigned_animation == "idle_preparar_dormir_flote" and not anim_player.is_playing() and _tiempo_preparar_sueno >= 1.50):
+						_estado_sueno_fantasma = "dormir"
+						_durmiendo_flote = true
+				elif _estado_sueno_fantasma == "dormir":
+					_durmiendo_flote = true
+					_establecer_silueta_sueno(true)
+					if _helper_anim != null:
+						_helper_anim.establecer_ojos_cerrados(true)
+			else:
+				_estado_sueno_fantasma = ""
+				_tiempo_preparar_sueno = 0.0
+				_paso_parpadeo_sueno = 0
+				_durmiendo_flote = false
+				_establecer_silueta_sueno(false)
+				if _helper_anim != null:
+					_helper_anim.establecer_ojos_cerrados(false)
+		else:
+			_modo_arbol_compartido = ""
+			_signo_lado_arbol = 0.0
+			_estado_sueno_fantasma = ""
+			_tiempo_preparar_sueno = 0.0
+			_paso_parpadeo_sueno = 0
+			_durmiendo_flote = false
+			_establecer_silueta_sueno(false)
+			if _helper_anim != null:
+				_helper_anim.establecer_ojos_cerrados(false)
+	else:
+		_tiempo_quieto_continuo = 0.0
+		_estado_sueno_fantasma = ""
+		_tiempo_preparar_sueno = 0.0
+		_paso_parpadeo_sueno = 0
+		_durmiendo_flote = false
+		_arbol_reposo_cercano = null
+		_modo_arbol_compartido = ""
+		_signo_lado_arbol = 0.0
+		_establecer_silueta_sueno(false)
+		if _helper_anim != null:
+			_helper_anim.establecer_ojos_cerrados(false)
 
 	var anim_deseada = _nombre_anim_idle
 	var blend_time = 0.20
@@ -656,6 +872,13 @@ func _actualizar_animaciones(delta: float):
 		blend_time = 0.18
 		speed = clampf((vel_horizontal / VELOCIDAD) * 0.90, 0.65, 1.10)
 		if es_activo(): sync_anim_estado = 1
+	elif _en_borde_plataforma and anim_player.has_animation("equilibrio_borde"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "equilibrio_borde"
+		blend_time = 0.55
+		speed = 1.0
+		if es_activo(): sync_anim_estado = 0
 	elif not interaccion_pareja_actual.is_empty() and anim_player.has_animation(interaccion_pareja_actual):
 		if _helper_anim != null:
 			_helper_anim.cancelar_fidget()
@@ -669,6 +892,33 @@ func _actualizar_animaciones(delta: float):
 		anim_deseada = _nombre_anim_idle
 		blend_time = 0.22
 		speed = 0.75
+	elif _estado_sueno_fantasma == "preparar_arbol" and anim_player.has_animation("idle_preparar_dormir_arbol"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "idle_preparar_dormir_arbol"
+		blend_time = 0.28
+		speed = 1.0
+		if es_activo(): sync_anim_estado = 0
+	elif _estado_sueno_fantasma == "dormir_arbol" and anim_player.has_animation("idle_dormir_arbol"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "idle_dormir_arbol"
+		blend_time = 0.30
+		speed = 1.0
+		if es_activo(): sync_anim_estado = 0
+	elif _estado_sueno_fantasma == "preparar" and anim_player.has_animation("idle_preparar_dormir_flote"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "idle_preparar_dormir_flote"
+		blend_time = 0.22
+		speed = 1.0
+		if es_activo(): sync_anim_estado = 0
+	elif _durmiendo_flote and anim_player.has_animation("idle_dormir_flote"):
+		if _helper_anim != null:
+			_helper_anim.cancelar_fidget()
+		anim_deseada = "idle_dormir_flote"
+		blend_time = 0.28
+		speed = 1.0
 		if es_activo(): sync_anim_estado = 0
 	else:
 		if es_activo(): sync_anim_estado = 0
@@ -679,7 +929,7 @@ func _actualizar_animaciones(delta: float):
 			speed = 1.0
 		else:
 			anim_deseada = _nombre_anim_idle
-			blend_time = 0.20
+			blend_time = 0.38 if _anim_actual == "equilibrio_borde" else 0.20
 			speed = 0.75
 
 	if anim_deseada.is_empty() or not anim_player.has_animation(anim_deseada):
@@ -1065,13 +1315,28 @@ func _al_resetear_estados() -> void:
 	_vel_y_remoto_anterior_fantasma = 0.0
 	_vel_y_remoto_actual_fantasma = 0.0
 	_tiempo_aura_activar = 0.0
+	_tiempo_quieto_continuo = 0.0
+	_en_borde_plataforma = false
+	_tiempo_borde_fantasma = 0.0
+	_estado_sueno_fantasma = ""
+	_tiempo_preparar_sueno = 0.0
+	_paso_parpadeo_sueno = 0
+	_durmiendo_flote = false
+	_arbol_reposo_cercano = null
+	_modo_arbol_compartido = ""
+	_signo_lado_arbol = 0.0
+	_establecer_silueta_sueno(false)
 	detener_interaccion_pareja()
 	if _helper_anim != null:
 		_helper_anim.cancelar_fidget()
 		_helper_anim.resetear_parpadeo()
+	if is_instance_valid(luz_fantasma):
+		luz_fantasma.position.y = _pos_y_inicial_luz_fantasma
+		luz_fantasma.position.z = _pos_z_inicial_luz_fantasma
 	if is_instance_valid(modelo_fantasma):
 		modelo_fantasma.rotation = _rotacion_inicial_modelo_fantasma
 		modelo_fantasma.position.y = _pos_y_inicial_fantasma
+		modelo_fantasma.position.z = _pos_z_inicial_fantasma
 		modelo_fantasma.scale = _escala_base_fantasma
 		modelo_fantasma.reset_physics_interpolation()
 	if is_instance_valid(estela_fantasma):
@@ -1080,6 +1345,78 @@ func _al_resetear_estados() -> void:
 	if is_instance_valid(particulas_impacto_fantasma):
 		particulas_impacto_fantasma.emitting = false
 		particulas_impacto_fantasma.restart()
+
+func esta_durmiendo_en_arbol() -> bool:
+	return _estado_sueno_fantasma == "preparar_arbol" or _estado_sueno_fantasma == "dormir_arbol"
+
+func _buscar_arbol_cercano_reposo() -> Node3D:
+	if not is_inside_tree():
+		return null
+	var arboles := get_tree().get_nodes_in_group("arboles_interactivos")
+	var mejor: Node3D = null
+	var mejor_dist: float = DISTANCIA_ARBOL_DORMIR
+	for nodo in arboles:
+		if not is_instance_valid(nodo) or not (nodo is Node3D) or not nodo.is_inside_tree():
+			continue
+		var a := nodo as Node3D
+		if absf(a.global_position.y - global_position.y) > 2.2:
+			continue
+		var d_xz: float = Vector2(a.global_position.x - global_position.x, a.global_position.z - global_position.z).length()
+		if d_xz <= mejor_dist:
+			mejor_dist = d_xz
+			mejor = a
+	return mejor
+
+func _resolver_compartir_arbol(arbol: Node3D) -> Dictionary:
+	var dir_propia: Vector3 = global_position - arbol.global_position
+	dir_propia.y = 0.0
+	if dir_propia.length_squared() < 0.001:
+		dir_propia = Vector3.BACK
+	else:
+		dir_propia = dir_propia.normalized()
+	var res := {"modo": "", "dir_objetivo": dir_propia, "signo": 0.0, "companero_en_arbol": false}
+	var otro: Node3D = _buscar_otro_jugador()
+	if not is_instance_valid(otro) or not otro.is_inside_tree():
+		return res
+	if absf(otro.global_position.y - arbol.global_position.y) > 2.2:
+		return res
+	var d_otro_xz: float = Vector2(otro.global_position.x - arbol.global_position.x, otro.global_position.z - arbol.global_position.z).length()
+	if d_otro_xz > DISTANCIA_ARBOL_DORMIR + 0.4:
+		return res
+	var otro_en_arbol: bool = otro.has_method("esta_durmiendo_en_arbol") and otro.esta_durmiendo_en_arbol()
+	var otro_quieto: bool = otro_en_arbol or (otro.has_method("esta_quieto_para_interaccion") and otro.esta_quieto_para_interaccion())
+	if not otro_quieto:
+		return res
+	res["companero_en_arbol"] = otro_en_arbol
+	var dir_otro: Vector3 = otro.global_position - arbol.global_position
+	dir_otro.y = 0.0
+	if dir_otro.length_squared() < 0.001:
+		dir_otro = dir_propia
+	else:
+		dir_otro = dir_otro.normalized()
+	if dir_propia.dot(dir_otro) >= 0.0:
+		var dir_media: Vector3 = dir_propia + dir_otro
+		dir_media.y = 0.0
+		dir_media = dir_media.normalized() if dir_media.length_squared() > 0.001 else dir_propia
+		var tangente := Vector3(-dir_media.z, 0.0, dir_media.x)
+		var signo: float = 1.0 if dir_propia.dot(tangente) >= dir_otro.dot(tangente) else -1.0
+		res["modo"] = "juntos"
+		res["signo"] = signo
+		res["dir_objetivo"] = dir_media.rotated(Vector3.UP, -signo * 0.42).normalized()
+	else:
+		res["modo"] = "espaldas"
+		res["signo"] = 0.0
+		res["dir_objetivo"] = (-dir_otro).normalized()
+	return res
+
+func _establecer_silueta_sueno(desactivar: bool) -> void:
+	if desactivar and not _silueta_desactivada_por_sueno:
+		_silueta_original_sueno = silueta_activa
+		_silueta_desactivada_por_sueno = true
+		silueta_activa = false
+	elif not desactivar and _silueta_desactivada_por_sueno:
+		_silueta_desactivada_por_sueno = false
+		silueta_activa = _silueta_original_sueno
 
 func _aplicar_material_cuerpo() -> void:
 	if not is_instance_valid(modelo_fantasma):

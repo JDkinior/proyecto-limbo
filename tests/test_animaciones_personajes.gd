@@ -252,3 +252,330 @@ func test_particulas_corazon_forma_y_animacion() -> void:
 	assert_true(tex != null, "Shader debe recibir textura_corazon")
 	assert_eq(tex.get_width(), 256, "La textura del corazón debe ser 256x256")
 	assert_eq(tex.get_height(), 256, "La textura del corazón debe ser 256x256")
+
+func test_caminar_equilibrio_borde_y_reposo_contextual() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var suelo := track(StaticBody3D.new()) as StaticBody3D
+	suelo.collision_layer = 1
+	var col_suelo := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6.0, 1.0, 6.0)
+	col_suelo.shape = box
+	col_suelo.position = Vector3(0.0, -0.5, 0.0)
+	suelo.add_child(col_suelo)
+
+	var vivo_scene := ResourceLoader.load("res://scenes/characters/jugador.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	var fantasma_scene := ResourceLoader.load("res://scenes/characters/fantasma.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	var arbol_scene := ResourceLoader.load("res://scenes/entorno/arboles/arbol_1.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+
+	var jugador := track(vivo_scene.instantiate()) as Jugador
+	var fantasma := track(fantasma_scene.instantiate()) as Fantasma
+	var arbol := track(arbol_scene.instantiate()) as ArbolInteractivo
+
+	if tree and tree.root:
+		var red_mgr = tree.root.get_node_or_null("RedManager")
+		if is_instance_valid(red_mgr):
+			red_mgr.personaje_activo_solo = "vivo"
+		tree.root.add_child(suelo)
+		tree.root.add_child(arbol)
+		arbol.global_position = Vector3(12.0, 0.0, 0.0)
+		tree.root.add_child(fantasma)
+		fantasma.global_position = Vector3(20.0, 0.0, 0.0)
+		tree.root.add_child(jugador)
+		jugador.global_position = Vector3(0.0, 0.54, -2.82)
+
+	# 1. Verificar animaciones nuevas de Vivo y Fantasma + huesos fijos a 0°
+	var skel_v := jugador.modelo_vivo.find_child("Skeleton3D", true, false) as Skeleton3D
+	var anims_vivo := ["caminar", "equilibrio_borde", "idle_mirar_particulas", "idle_sentarse", "idle_sentado", "idle_acostarse", "idle_dormir", "idle_preparar_dormir_arbol", "idle_dormir_arbol"]
+	for nom in anims_vivo:
+		assert_true(jugador.anim_player.has_animation(nom), "Vivo debe tener animación: " + nom)
+		jugador.anim_player.play(nom, 0.0)
+		jugador.anim_player.seek(0.15, true)
+		jugador.anim_player.advance(0.0)
+		for hueso_fijo in ["Brazo.L", "Brazo.R", "Pierna.L", "Pierna.R"]:
+			var idx := skel_v.find_bone(hueso_fijo)
+			var ang := rad_to_deg(skel_v.get_bone_rest(idx).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx)))
+			assert_true(ang < 0.5, "Vivo %s debe mantener %s en 0° (actual: %.2f°)" % [nom, hueso_fijo, ang])
+
+	var anim_cam := jugador.anim_player.get_animation("caminar")
+	assert_eq(anim_cam.loop_mode, Animation.LOOP_LINEAR, "caminar debe ser LOOP_LINEAR")
+	assert_true(absf(anim_cam.length - 0.72) < 0.02, "caminar debe durar 0.72s")
+
+	# Verificar equilibrio_borde: pies contrarrotados (8°-18°), brazos >30°, Cuerpo <=8°
+	jugador.anim_player.play("equilibrio_borde", 0.0)
+	jugador.anim_player.seek(0.18, true)
+	jugador.anim_player.advance(0.0)
+	for hueso_pie in ["Pierna.L.001", "Pierna.R.001"]:
+		var idx_p := skel_v.find_bone(hueso_pie)
+		var ang_p := rad_to_deg(skel_v.get_bone_rest(idx_p).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_p)))
+		assert_true(ang_p >= 8.0 and ang_p <= 18.0, "Vivo equilibrio_borde debe contrarrotar %s suavemente (actual: %.2f°)" % [hueso_pie, ang_p])
+	for hueso_brazo in ["Antebrazo.L", "Antebrazo.R"]:
+		var idx_b := skel_v.find_bone(hueso_brazo)
+		var ang_b := rad_to_deg(skel_v.get_bone_rest(idx_b).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_b)))
+		assert_true(ang_b > 30.0, "Vivo equilibrio_borde debe rotar >30° %s (actual: %.1f°)" % [hueso_brazo, ang_b])
+	var idx_cuerpo := skel_v.find_bone("Cuerpo")
+	var ang_cuerpo := rad_to_deg(skel_v.get_bone_rest(idx_cuerpo).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_cuerpo)))
+	assert_true(ang_cuerpo <= 8.0, "Vivo equilibrio_borde debe mantener Cuerpo <= 8° (actual: %.1f°)" % ang_cuerpo)
+
+	assert_true(fantasma.anim_player.has_animation("idle_mirar_particulas"), "Fantasma debe tener idle_mirar_particulas")
+	assert_true(fantasma.anim_player.has_animation("idle_dormir_flote"), "Fantasma debe tener idle_dormir_flote")
+	assert_true(fantasma.anim_player.has_animation("equilibrio_borde"), "Fantasma debe tener equilibrio_borde")
+	assert_true(fantasma.anim_player.has_animation("idle_preparar_dormir_flote"), "Fantasma debe tener idle_preparar_dormir_flote")
+
+	# Verificar simetría de brazos en idle_dormir_flote del Fantasma
+	var skel_f := fantasma.modelo_fantasma.find_child("Skeleton3D", true, false) as Skeleton3D
+	fantasma.anim_player.play("idle_dormir_flote", 0.0)
+	fantasma.anim_player.seek(0.70, true)
+	fantasma.anim_player.advance(0.0)
+	var idx_al := skel_f.find_bone("Antebrazo.L")
+	var idx_ar := skel_f.find_bone("Antebrazo.R")
+	var ang_al := rad_to_deg(skel_f.get_bone_rest(idx_al).basis.get_rotation_quaternion().angle_to(skel_f.get_bone_pose_rotation(idx_al)))
+	var ang_ar := rad_to_deg(skel_f.get_bone_rest(idx_ar).basis.get_rotation_quaternion().angle_to(skel_f.get_bone_pose_rotation(idx_ar)))
+	assert_true(absf(ang_al - ang_ar) < 2.0, "Fantasma idle_dormir_flote debe tener brazos simétricos (L=%.1f°, R=%.1f°)" % [ang_al, ang_ar])
+	fantasma._durmiendo_flote = true
+	for _i in range(60):
+		fantasma._procesar_flotacion_visual(0.03, 0.0)
+	assert_true(fantasma.modelo_fantasma.rotation.x < -1.20, "Fantasma durmiendo debe acostarse horizontalmente (rot.x=%.2f)" % fantasma.modelo_fantasma.rotation.x)
+	assert_true(fantasma.modelo_fantasma.position.y < 0.05, "Fantasma durmiendo debe bajar al suelo (pos.y=%.3f)" % fantasma.modelo_fantasma.position.y)
+	fantasma._durmiendo_flote = false
+	assert_eq(Jugador.TIEMPO_PARA_SENTARSE, 30.0, "TIEMPO_PARA_SENTARSE debe ser 30s")
+	assert_eq(Jugador.TIEMPO_PARA_DORMIR_SUELO, 60.0, "TIEMPO_PARA_DORMIR_SUELO debe ser 60s")
+	assert_eq(Fantasma.TIEMPO_DORMIR_FANTASMA, 60.0, "TIEMPO_DORMIR_FANTASMA debe ser 60s")
+
+	# 2. Verificar equilibrio en el borde de la plataforma (borde en z = -3.0)
+	arbol.global_position = Vector3(12.0, 0.0, 0.0)
+	jugador.global_position = Vector3(0.0, 0.54, -2.82)
+	jugador.rotation = Vector3.ZERO
+	jugador.velocity = Vector3.ZERO
+	jugador.tiempo_desde_salto = 999.0
+	if tree:
+		for _i in range(6):
+			await tree.physics_frame
+	else:
+		for _i in range(6):
+			jugador._physics_process(0.016)
+	assert_true(jugador._en_borde_plataforma, "Vivo cerca del borde mirando al vacío debe activar _en_borde_plataforma")
+	assert_eq(jugador._anim_actual, "equilibrio_borde", "Vivo en borde debe reproducir equilibrio_borde")
+	for _i in range(25):
+		jugador._procesar_inclinacion_visual(0.02)
+	assert_true(jugador.modelo_vivo.rotation.x > 0.06 and jugador.modelo_vivo.rotation.x < 0.24, "Vivo en borde debe tambalearse suavemente hacia adelante (rot.x=%.3f)" % jugador.modelo_vivo.rotation.x)
+	var pies_borde := jugador.modelo_vivo.position + Basis.from_euler(jugador.modelo_vivo.rotation) * Vector3(0.0, -Jugador.ALTURA_PIVOTE_A_SUELO_VIVO, 0.0)
+	var y_pies_base := jugador._pos_y_inicial_vivo + jugador._offset_y_squash_vivo - Jugador.ALTURA_PIVOTE_A_SUELO_VIVO
+	assert_true(absf(pies_borde.z - jugador._pos_z_inicial_vivo) < 0.03, "Pies de Vivo deben mantenerse fijos en Z al tambalearse en el borde (dz=%.4f)" % (pies_borde.z - jugador._pos_z_inicial_vivo))
+	assert_true(absf(pies_borde.y - y_pies_base) < 0.03, "Pies de Vivo deben mantenerse fijos en Y al tambalearse en el borde (dy=%.4f)" % (pies_borde.y - y_pies_base))
+
+	# 3. Verificar dormir gradual contra árbol tras reposo prolongado
+	jugador.global_position = Vector3(10.8, 0.55, 0.0)
+	if tree:
+		await tree.physics_frame
+	jugador._tiempo_quieto_continuo = 31.0
+	jugador._actualizar_reposo_contextual(0.05, true)
+	assert_eq(jugador._estado_reposo_largo, "preparar_dormir_arbol", "Quieto junto a árbol debe iniciar preparar_dormir_arbol")
+	assert_false(jugador.silueta_activa, "En preparar_dormir_arbol debe desactivar silueta_activa (sin X-Ray)")
+	jugador._procesar_inclinacion_visual(0.025)
+	assert_false(jugador.particulas_burbujas_sueno.emitting, "En preparar_dormir_arbol aún no debe emitir burbujas")
+	for _i in range(70):
+		jugador._actualizar_reposo_contextual(0.05, true)
+	assert_eq(jugador._estado_reposo_largo, "dormir_arbol", "Tras transición gradual junto a árbol debe entrar en dormir_arbol")
+	assert_false(jugador.silueta_activa, "En dormir_arbol debe mantener desactivada silueta_activa (sin X-Ray)")
+	for _i in range(25):
+		jugador._helper_anim.actualizar_parpadeo(0.02)
+	assert_true(jugador._helper_anim.factor_parpadeo > 0.85, "Al dormir junto al árbol debe cerrar los ojos")
+	for _i in range(40):
+		jugador._procesar_inclinacion_visual(0.025)
+	assert_true(jugador.particulas_burbujas_sueno.emitting, "En dormir_arbol debe emitir burbujas de sueño")
+	var dy_arbol: float = jugador.modelo_vivo.position.y - jugador._pos_y_inicial_vivo
+	assert_true(dy_arbol >= -0.10 and dy_arbol <= -0.04, "En dormir_arbol modelo_vivo.position.y debe estar en [-0.10, -0.04] sin enterrarse (actual: %.3f)" % dy_arbol)
+
+	# Verificar que en idle_dormir_arbol y idle_sentado los brazos bajan >30° desde la T-pose
+	for nom_rep in ["idle_sentado", "idle_dormir_arbol"]:
+		jugador.anim_player.play(nom_rep, 0.0)
+		jugador.anim_player.seek(0.0, true)
+		jugador.anim_player.advance(0.0)
+		for hueso_b in ["Antebrazo.L", "Antebrazo.R"]:
+			var idx_b := skel_v.find_bone(hueso_b)
+			var ang_b := rad_to_deg(skel_v.get_bone_rest(idx_b).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_b)))
+			assert_true(ang_b > 30.0, "Vivo %s debe bajar %s >30° desde T-pose (actual: %.1f°)" % [nom_rep, hueso_b, ang_b])
+
+	# 4. Verificar sentarse y dormir en terreno abierto + despertar al moverse
+	arbol.global_position = Vector3(40.0, 0.0, 0.0)
+	jugador._tiempo_quieto_continuo = 31.0
+	jugador._actualizar_reposo_contextual(0.05, true)
+	assert_false(jugador.silueta_activa, "En reposo sentado/dormido debe mantener desactivada silueta_activa (sin X-Ray)")
+	assert_true(jugador._estado_reposo_largo in ["sentarse", "sentado"], "Quieto > 30s sin árbol debe sentarse")
+	for _i in range(25):
+		jugador._actualizar_reposo_contextual(0.05, true)
+	assert_eq(jugador._estado_reposo_largo, "sentado", "Tras transición sentarse debe pasar a sentado")
+	for _i in range(40):
+		jugador._procesar_inclinacion_visual(0.025)
+	var dy_sentado: float = jugador.modelo_vivo.position.y - jugador._pos_y_inicial_vivo
+	assert_true(dy_sentado >= -0.20 and dy_sentado <= -0.14, "En idle_sentado modelo_vivo.position.y debe estar en [-0.20, -0.14] (actual: %.3f)" % dy_sentado)
+	jugador._tiempo_quieto_continuo = 61.0
+	jugador._actualizar_reposo_contextual(0.05, true)
+	assert_eq(jugador._estado_reposo_largo, "acostarse", "Quieto > 60s sin árbol debe iniciar acostarse")
+	for _i in range(32):
+		jugador._actualizar_reposo_contextual(0.05, true)
+	assert_eq(jugador._estado_reposo_largo, "dormir", "Tras transición acostarse debe pasar a dormir")
+	for _i in range(25):
+		jugador._helper_anim.actualizar_parpadeo(0.02)
+	assert_true(jugador._helper_anim.factor_parpadeo > 0.85, "Al dormir en suelo debe cerrar los ojos")
+	for _i in range(45):
+		jugador._procesar_inclinacion_visual(0.025)
+	assert_true(absf(jugador.modelo_vivo.rotation.x - (-0.42)) < 0.08, "Al dormir debe mantener la base sentada fija (rot.x=%.2f)" % jugador.modelo_vivo.rotation.x)
+	assert_true(absf(jugador.modelo_vivo.rotation.z) < 0.08, "Al dormir debe mantener rot.z fijo (actual: %.2f)" % jugador.modelo_vivo.rotation.z)
+	var dy_dormir: float = jugador.modelo_vivo.position.y - jugador._pos_y_inicial_vivo
+	assert_true(dy_dormir >= -0.20 and dy_dormir <= -0.14, "En idle_dormir modelo_vivo.position.y debe estar en [-0.20, -0.14] (actual: %.3f)" % dy_dormir)
+	assert_true(jugador.particulas_burbujas_sueno != null, "Vivo debe tener particulas_burbujas_sueno")
+	assert_true(jugador.particulas_burbujas_sueno.emitting, "Vivo dormido debe emitir burbujas de sueño")
+	assert_true(fantasma.particulas_burbujas_sueno != null, "Fantasma debe tener particulas_burbujas_sueno")
+	fantasma._durmiendo_flote = true
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_true(fantasma.particulas_burbujas_sueno.emitting, "Fantasma dormido debe emitir burbujas de sueño")
+	fantasma._durmiendo_flote = false
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_false(fantasma.particulas_burbujas_sueno.emitting, "Fantasma despierto debe detener burbujas de sueño")
+	# Verificar cabeceo en la parte superior (Cuerpo y Pelo) en t=2.05s
+	jugador.anim_player.play("idle_dormir", 0.0)
+	jugador.anim_player.seek(2.05, true)
+	jugador.anim_player.advance(0.0)
+	var idx_pelo := skel_v.find_bone("Pelo")
+	var ang_cuerpo_nod := rad_to_deg(skel_v.get_bone_rest(idx_cuerpo).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_cuerpo)))
+	var ang_pelo_nod := rad_to_deg(skel_v.get_bone_rest(idx_pelo).basis.get_rotation_quaternion().angle_to(skel_v.get_bone_pose_rotation(idx_pelo)))
+	assert_true(ang_cuerpo_nod > 5.0 and ang_cuerpo_nod <= 10.0, "En idle_dormir t=2.05s Cuerpo debe cabecear (actual: %.1f°)" % ang_cuerpo_nod)
+	assert_true(ang_pelo_nod > 20.0, "En idle_dormir t=2.05s Pelo debe acompañar cabeceo (actual: %.1f°)" % ang_pelo_nod)
+	jugador._actualizar_reposo_contextual(0.05, false)
+	jugador._procesar_inclinacion_visual(0.025)
+	assert_true(jugador.silueta_activa, "Al despertar debe restaurarse silueta_activa")
+	assert_false(jugador.particulas_burbujas_sueno.emitting, "Vivo despierto debe detener burbujas de sueño")
+	assert_eq(jugador._estado_reposo_largo, "", "Al moverse debe cancelar el reposo largo")
+	for _i in range(25):
+		jugador._helper_anim.actualizar_parpadeo(0.02)
+	assert_true(jugador._helper_anim.factor_parpadeo < 0.15, "Al despertar debe reabrir los ojos")
+
+	# 5. Verificar exclusión de flores en stencil X-Ray
+	var shader_flores := FileAccess.get_file_as_string("res://shaders/entorno/vegetacion/flores_estilizadas.gdshader")
+	assert_true(shader_flores.contains("stencil_mode write, compare_always, 1"), "flores_estilizadas.gdshader debe escribir stencil 1 para excluir flores del X-Ray")
+
+	# 6. Verificar borde y sueño gradual del Fantasma
+	fantasma.global_position = Vector3(0.0, 0.54, -2.82)
+	fantasma.rotation = Vector3.ZERO
+	fantasma.velocity = Vector3.ZERO
+	if tree:
+		for _i in range(4):
+			await tree.physics_frame
+	assert_true(fantasma._comprobar_borde_plataforma(), "Fantasma cerca del borde mirando al vacío debe detectar borde")
+	fantasma._tiempo_quieto_continuo = 61.0
+	fantasma.global_position = Vector3(0.0, 0.54, 0.0)
+	if tree:
+		await tree.physics_frame
+	fantasma._actualizar_animaciones(0.05)
+	assert_eq(fantasma._estado_sueno_fantasma, "preparar", "Fantasma quieto > 60s debe iniciar transición preparar")
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_false(fantasma.particulas_burbujas_sueno.emitting, "Durante preparar Fantasma aún no debe emitir burbujas")
+	for _i in range(70):
+		fantasma._actualizar_animaciones(0.05)
+	assert_eq(fantasma._estado_sueno_fantasma, "dormir", "Tras transición gradual Fantasma debe entrar en dormir")
+	assert_true(fantasma._durmiendo_flote, "Fantasma en dormir debe tener _durmiendo_flote == true")
+	assert_false(fantasma.silueta_activa, "Fantasma en dormir debe desactivar silueta_activa (sin X-Ray)")
+	for _i in range(25):
+		fantasma._helper_anim.actualizar_parpadeo(0.02)
+	assert_true(fantasma._helper_anim.factor_parpadeo > 0.85, "Fantasma en dormir debe cerrar los ojos")
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_true(fantasma.particulas_burbujas_sueno.emitting, "Fantasma en dormir debe emitir burbujas")
+	fantasma._tiempo_quieto_continuo = 0.0
+	fantasma._actualizar_animaciones(0.05)
+	assert_true(fantasma.silueta_activa, "Al despertar Fantasma debe restaurar silueta_activa")
+
+func test_arbol_fantasma_y_compartido_juntos_o_espaldas() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var suelo := track(StaticBody3D.new()) as StaticBody3D
+	suelo.collision_layer = 1
+	var col_suelo := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(30.0, 1.0, 30.0)
+	col_suelo.shape = box
+	col_suelo.position = Vector3(0.0, -0.5, 0.0)
+	suelo.add_child(col_suelo)
+
+	var vivo_scene := ResourceLoader.load("res://scenes/characters/jugador.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	var fantasma_scene := ResourceLoader.load("res://scenes/characters/fantasma.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	var arbol_scene := ResourceLoader.load("res://scenes/entorno/arboles/arbol_1.tscn", "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+
+	var jugador := track(vivo_scene.instantiate()) as Jugador
+	var fantasma := track(fantasma_scene.instantiate()) as Fantasma
+	var arbol := track(arbol_scene.instantiate()) as ArbolInteractivo
+
+	if tree and tree.root:
+		var red_mgr = tree.root.get_node_or_null("RedManager")
+		if is_instance_valid(red_mgr):
+			red_mgr.personaje_activo_solo = "vivo"
+		tree.root.add_child(suelo)
+		tree.root.add_child(arbol)
+		arbol.global_position = Vector3(12.0, 0.0, 0.0)
+		tree.root.add_child(jugador)
+		tree.root.add_child(fantasma)
+		jugador.global_position = Vector3(25.0, 0.54, 0.0)
+		fantasma.global_position = Vector3(10.6, 0.54, 0.0)
+		jugador.velocity = Vector3.ZERO
+		fantasma.velocity = Vector3.ZERO
+		for _i in range(4):
+			await tree.physics_frame
+
+	assert_true(fantasma.anim_player.has_animation("idle_preparar_dormir_arbol"), "Fantasma debe tener idle_preparar_dormir_arbol")
+	assert_true(fantasma.anim_player.has_animation("idle_dormir_arbol"), "Fantasma debe tener idle_dormir_arbol")
+
+	# 1. Fantasma solo junto al árbol -> preparar_arbol -> dormir_arbol sin X-Ray y con burbujas
+	fantasma._tiempo_quieto_continuo = 31.0
+	fantasma._actualizar_animaciones(0.05)
+	assert_eq(fantasma._estado_sueno_fantasma, "preparar_arbol", "Fantasma quieto junto a árbol debe iniciar preparar_arbol")
+	assert_false(fantasma.silueta_activa, "Fantasma en preparar_arbol debe desactivar silueta_activa (sin X-Ray)")
+	assert_true(fantasma.esta_durmiendo_en_arbol(), "esta_durmiendo_en_arbol debe ser true en preparar_arbol")
+	for _i in range(70):
+		fantasma._actualizar_animaciones(0.05)
+	assert_eq(fantasma._estado_sueno_fantasma, "dormir_arbol", "Fantasma debe pasar a dormir_arbol tras transición gradual")
+	assert_false(fantasma.silueta_activa, "Fantasma en dormir_arbol debe mantener silueta_activa == false")
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_true(fantasma.particulas_burbujas_sueno.emitting, "Fantasma en dormir_arbol debe emitir burbujas de sueño")
+
+	# 2. Ambos del mismo lado del árbol -> "juntos" (lados opuestos, mirando en dirección similar)
+	jugador.global_position = Vector3(10.7, 0.54, 0.35)
+	fantasma.global_position = Vector3(10.7, 0.54, -0.35)
+	jugador.velocity = Vector3.ZERO
+	fantasma.velocity = Vector3.ZERO
+	if tree:
+		for _i in range(4):
+			await tree.physics_frame
+	jugador._tiempo_quieto_continuo = 31.0
+	fantasma._tiempo_quieto_continuo = 31.0
+	for _i in range(25):
+		jugador._actualizar_reposo_contextual(0.05, true)
+		fantasma._actualizar_animaciones(0.05)
+	assert_eq(jugador._modo_arbol_compartido, "juntos", "Vivo junto a Fantasma del mismo lado del árbol debe entrar en 'juntos'")
+	assert_eq(fantasma._modo_arbol_compartido, "juntos", "Fantasma junto a Vivo del mismo lado del árbol debe entrar en 'juntos'")
+	assert_true(jugador._signo_lado_arbol * fantasma._signo_lado_arbol < 0.0, "En 'juntos' deben elegir lados opuestos (_signo_lado_arbol)")
+	var fwd_vj := -jugador.global_transform.basis.z
+	fwd_vj.y = 0.0
+	var fwd_fj := -fantasma.global_transform.basis.z
+	fwd_fj.y = 0.0
+	assert_true(fwd_vj.normalized().dot(fwd_fj.normalized()) > 0.3, "En 'juntos' deben mirar aproximadamente en la misma dirección hacia afuera (dot=%.2f)" % fwd_vj.normalized().dot(fwd_fj.normalized()))
+
+	# 3. Uno frente al árbol y el otro atrás -> "espaldas" (mirando en direcciones opuestas)
+	jugador.global_position = Vector3(10.6, 0.54, 0.0)
+	fantasma.global_position = Vector3(13.4, 0.54, 0.0)
+	jugador.velocity = Vector3.ZERO
+	fantasma.velocity = Vector3.ZERO
+	if tree:
+		for _i in range(4):
+			await tree.physics_frame
+	jugador._tiempo_quieto_continuo = 31.0
+	fantasma._tiempo_quieto_continuo = 31.0
+	for _i in range(25):
+		jugador._actualizar_reposo_contextual(0.05, true)
+		fantasma._actualizar_animaciones(0.05)
+	assert_eq(jugador._modo_arbol_compartido, "espaldas", "Vivo con Fantasma atrás del árbol debe entrar en 'espaldas'")
+	assert_eq(fantasma._modo_arbol_compartido, "espaldas", "Fantasma con Vivo atrás del árbol debe entrar en 'espaldas'")
+	var fwd_ve := -jugador.global_transform.basis.z
+	fwd_ve.y = 0.0
+	var fwd_fe := -fantasma.global_transform.basis.z
+	fwd_fe.y = 0.0
+	assert_true(fwd_ve.normalized().dot(fwd_fe.normalized()) < -0.5, "En 'espaldas' deben mirar en direcciones opuestas (dot=%.2f)" % fwd_ve.normalized().dot(fwd_fe.normalized()))

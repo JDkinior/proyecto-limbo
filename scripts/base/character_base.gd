@@ -284,6 +284,11 @@ func al_desactivarse_plataforma_soporte(plataforma: Node3D) -> void:
 		fijar_camara_en_caida()
 
 
+const SHADER_BURBUJA_SUENO: Shader = preload("res://shaders/characters/burbuja_sueno.gdshader")
+static var _malla_burbuja_sueno_cache: SphereMesh = null
+static var _mat_burbuja_sueno_cache: ShaderMaterial = null
+var particulas_burbujas_sueno: CPUParticles3D = null
+
 var particulas_corazon: CPUParticles3D = null
 var tiempo_cerca_otro: float = 0.0
 var _otro_jugador_cache: Node3D = null
@@ -614,6 +619,7 @@ func _ready():
 			red_mgr_cfg.config_red_actualizada.connect(_configurar_intervalo_synchronizer)
 	actualizar_visibilidad_local()
 	_crear_particulas_corazon_proximidad()
+	_crear_burbujas_sueno()
 	actualizar_silueta_oclusion()
 	_inicializar_sombra_aterrizaje()
 	
@@ -1662,6 +1668,9 @@ func resetear_estados():
 	if is_instance_valid(particulas_corazon):
 		particulas_corazon.emitting = false
 		particulas_corazon.restart()
+	if is_instance_valid(particulas_burbujas_sueno):
+		particulas_burbujas_sueno.emitting = false
+		particulas_burbujas_sueno.restart()
 	_al_resetear_estados()
 
 func _al_resetear_estados():
@@ -1773,6 +1782,55 @@ func _obtener_textura_corazon() -> ImageTexture:
 	if _textura_corazon_cache == null:
 		_textura_corazon_cache = _generar_textura_corazon()
 	return _textura_corazon_cache
+
+func _crear_burbujas_sueno() -> void:
+	if _malla_burbuja_sueno_cache == null:
+		_mat_burbuja_sueno_cache = ShaderMaterial.new()
+		_mat_burbuja_sueno_cache.shader = SHADER_BURBUJA_SUENO
+		_malla_burbuja_sueno_cache = SphereMesh.new()
+		_malla_burbuja_sueno_cache.radius = 0.11
+		_malla_burbuja_sueno_cache.height = 0.22
+		_malla_burbuja_sueno_cache.radial_segments = 16
+		_malla_burbuja_sueno_cache.rings = 10
+		_malla_burbuja_sueno_cache.material = _mat_burbuja_sueno_cache
+
+	var curva := Curve.new()
+	curva.add_point(Vector2(0.0, 0.0))
+	curva.add_point(Vector2(0.18, 0.95))
+	curva.add_point(Vector2(0.82, 1.15))
+	curva.add_point(Vector2(1.0, 0.0))
+
+	particulas_burbujas_sueno = CPUParticles3D.new()
+	particulas_burbujas_sueno.name = "ParticulasBurbujasSueno"
+	particulas_burbujas_sueno.amount = 5
+	particulas_burbujas_sueno.lifetime = 2.8
+	particulas_burbujas_sueno.one_shot = false
+	particulas_burbujas_sueno.emitting = false
+	particulas_burbujas_sueno.explosiveness = 0.0
+	particulas_burbujas_sueno.randomness = 0.35
+	particulas_burbujas_sueno.mesh = _malla_burbuja_sueno_cache
+	particulas_burbujas_sueno.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	particulas_burbujas_sueno.emission_sphere_radius = 0.08
+	particulas_burbujas_sueno.direction = Vector3(0.0, 1.0, 0.0)
+	particulas_burbujas_sueno.spread = 24.0
+	particulas_burbujas_sueno.gravity = Vector3(0.0, 0.28, 0.0)
+	particulas_burbujas_sueno.initial_velocity_min = 0.22
+	particulas_burbujas_sueno.initial_velocity_max = 0.42
+	particulas_burbujas_sueno.damping_min = 0.3
+	particulas_burbujas_sueno.damping_max = 0.5
+	particulas_burbujas_sueno.scale_amount_min = 0.42
+	particulas_burbujas_sueno.scale_amount_max = 0.85
+	particulas_burbujas_sueno.scale_amount_curve = curva
+	add_child(particulas_burbujas_sueno)
+
+func actualizar_burbujas_sueno(activo: bool, pos_local_origen: Vector3, _delta: float) -> void:
+	if not is_instance_valid(particulas_burbujas_sueno):
+		return
+	if activo:
+		particulas_burbujas_sueno.position = pos_local_origen
+		particulas_burbujas_sueno.emitting = true
+	else:
+		particulas_burbujas_sueno.emitting = false
 
 func _crear_particulas_corazon_proximidad():
 	particulas_corazon = CPUParticles3D.new()
@@ -1925,6 +1983,9 @@ func esta_quieto_para_interaccion() -> bool:
 func esta_sacando_corazones() -> bool:
 	return en_modo_corazones or (is_instance_valid(particulas_corazon) and particulas_corazon.emitting)
 
+func esta_durmiendo_en_arbol() -> bool:
+	return false
+
 func iniciar_interaccion_pareja(nombre_anim: String, companero: Node3D) -> void:
 	en_modo_corazones = true
 	interaccion_pareja_actual = nombre_anim
@@ -2003,6 +2064,16 @@ func _procesar_proximidad_corazon(delta: float):
 	if not es_activo(): return
 
 	var otro: Node3D = _buscar_otro_jugador()
+	if esta_durmiendo_en_arbol() or (is_instance_valid(otro) and otro.has_method("esta_durmiendo_en_arbol") and otro.esta_durmiendo_en_arbol()):
+		tiempo_cerca_otro = 0.0
+		if is_instance_valid(particulas_corazon):
+			particulas_corazon.emitting = false
+		if en_modo_corazones:
+			if is_instance_valid(otro):
+				_cancelar_interaccion_en_pareja(otro)
+			else:
+				detener_interaccion_pareja()
+		return
 	if is_instance_valid(otro):
 		var dist = global_position.distance_to(otro.global_position)
 		if dist <= DISTANCIA_PROXIMIDAD_CORAZON:
