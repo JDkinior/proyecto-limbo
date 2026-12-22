@@ -26,7 +26,7 @@
 [ext_resource type="PackedScene" uid="uid://crystltrio01" path="res://scenes/entorno/cristales/cristales_cluster_trio.tscn" id="24_cristal_trio"]
 [ext_resource type="PackedScene" path="res://scenes/entorno/islas_lejanas.tscn" id="25_btu23"]
 [ext_resource type="PackedScene" uid="uid://crystflow01" path="res://scenes/entorno/cristales/cristales_formacion_baja.tscn" id="25_cristal_baja"]
-[ext_resource type="PackedScene" uid="uid://kgwv6h80464g" path="res://assets/modelos/entorno/estructuras/ruina_isla.glb" id="28_22mwp"]
+[ext_resource type="PackedScene" path="res://scenes/entorno/estructuras/ruina_isla.tscn" id="28_22mwp"]
 [ext_resource type="Script" uid="uid://d2gf3kp6fwgfh" path="res://scripts/entorno/arboles/arbol_caida_proximidad.gd" id="29_arbol_caida"]
 [ext_resource type="PackedScene" path="res://scenes/entorno/rocas/rocas_cluster_pequenas.tscn" id="30_roca_cluster"]
 [ext_resource type="PackedScene" path="res://scenes/entorno/rocas/roca_baja_apilada.tscn" id="31_roca_baja"]

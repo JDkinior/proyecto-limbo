@@ -17,7 +17,7 @@ script = ExtResource("1_fondo_script")
 [node name="ViewportVivo" type="SubViewport" parent="."]
 own_world_3d = true
 handle_input_locally = false
-msaa_3d = 1
+msaa_3d = 0
 size = Vector2i(1080, 720)
 render_target_update_mode = 4
 
@@ -26,7 +26,7 @@ render_target_update_mode = 4
 [node name="ViewportFantasma" type="SubViewport" parent="."]
 own_world_3d = true
 handle_input_locally = false
-msaa_3d = 1
+msaa_3d = 0
 size = Vector2i(1080, 720)
 render_target_update_mode = 4
 

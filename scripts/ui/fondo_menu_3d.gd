@@ -51,6 +51,7 @@ func _ready() -> void:
 	_configurar_viewports()
 	_vincular_escena_vivo()
 	_vincular_escena_fantasma()
+	_on_viewport_size_changed()
 	_configurar_compositor()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	var win := get_window()
@@ -60,7 +61,6 @@ func _ready() -> void:
 	if is_instance_valid(gfx) and gfx.has_signal("configuracion_grafica_cambiada"):
 		if not gfx.configuracion_grafica_cambiada.is_connected(_on_graficos_cambiados):
 			gfx.configuracion_grafica_cambiada.connect(_on_graficos_cambiados)
-	_on_viewport_size_changed()
 	call_deferred("_on_viewport_size_changed")
 
 func _on_graficos_cambiados() -> void:
@@ -78,11 +78,18 @@ func _configurar_viewports() -> void:
 	for vp in [viewport_vivo, viewport_fantasma]:
 		if is_instance_valid(vp):
 			vp.own_world_3d = true
-			vp.msaa_3d = modo_msaa
+			if vp.msaa_3d != modo_msaa:
+				vp.msaa_3d = modo_msaa
+			vp.scaling_3d_scale = 1.0
+			vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			vp.handle_input_locally = false
 			if is_instance_valid(gfx) and gfx.has_method("aplicar_a_escena"):
 				gfx.aplicar_a_escena(vp)
+
+static func _alinear_multiplo_8(valor: int, minimo: int, maximo: int) -> int:
+	var alineado: int = (valor + 4) & ~7
+	return clampi(alineado, minimo, maximo)
 
 func _on_viewport_size_changed() -> void:
 	var root_vp := get_viewport()
@@ -100,14 +107,25 @@ func _on_viewport_size_changed() -> void:
 	var gfx = get_node_or_null("/root/GraphicsConfigManager")
 	if is_instance_valid(gfx):
 		escala = clampf(float(gfx.escala_render), 0.5, 1.0 if es_movil else 2.0)
-	var target_size := Vector2i(
-		clampi(int(round(win_size.x * escala)), 640, 3840),
-		clampi(int(round(win_size.y * escala)), 360, 2160)
-	)
-	if is_instance_valid(viewport_vivo):
+	var target_w: int = clampi(int(round(win_size.x * escala)), 640, 3840)
+	var target_h: int = clampi(int(round(win_size.y * escala)), 360, 2160)
+	if es_movil:
+		# Alinear a múltiplos de 8 para evitar bandas corruptas en render targets Vulkan Mobile (Adreno UBWC / Mali AFBC)
+		target_w = _alinear_multiplo_8(target_w, 640, 3840)
+		target_h = _alinear_multiplo_8(target_h, 360, 2160)
+	var target_size := Vector2i(target_w, target_h)
+	var cambio_tamano := false
+	if is_instance_valid(viewport_vivo) and viewport_vivo.size != target_size:
 		viewport_vivo.size = target_size
-	if is_instance_valid(viewport_fantasma):
+		cambio_tamano = true
+	if is_instance_valid(viewport_fantasma) and viewport_fantasma.size != target_size:
 		viewport_fantasma.size = target_size
+		cambio_tamano = true
+	if cambio_tamano and is_instance_valid(_rift_mat):
+		if is_instance_valid(viewport_vivo):
+			_rift_mat.set_shader_parameter("tex_vivo", viewport_vivo.get_texture())
+		if is_instance_valid(viewport_fantasma):
+			_rift_mat.set_shader_parameter("tex_fantasma", viewport_fantasma.get_texture())
 
 func _configurar_compositor() -> void:
 	_rift_mat = ShaderMaterial.new()
