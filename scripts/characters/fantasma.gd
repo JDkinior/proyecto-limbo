@@ -70,7 +70,10 @@ var _paso_parpadeo_sueno: int = 0
 var _silueta_desactivada_por_sueno: bool = false
 var _silueta_original_sueno: bool = true
 var _arbol_reposo_cercano: Node3D = null
+var _pos_x_inicial_fantasma: float = 0.0
 var _pos_z_inicial_fantasma: float = 0.0
+var _oculto_por_escondite: bool = false
+var _sin_silueta_por_escondite: bool = false
 var _offset_z_arbol_fantasma: float = 0.24
 var _pos_y_inicial_luz_fantasma: float = 0.35
 var _pos_z_inicial_luz_fantasma: float = 0.0
@@ -144,6 +147,7 @@ func _ready():
 			add_child(habilidad_posesion)
 
 	if is_instance_valid(modelo_fantasma):
+		_pos_x_inicial_fantasma = modelo_fantasma.position.x
 		_pos_y_inicial_fantasma = modelo_fantasma.position.y
 		_pos_z_inicial_fantasma = modelo_fantasma.position.z
 	if is_instance_valid(luz_fantasma):
@@ -204,6 +208,16 @@ func _al_iniciar_interaccion_pareja(nombre_anim: String) -> void:
 		anim_player.play(nombre_anim, 0.18)
 		anim_player.seek(0.0, true)
 		anim_player.speed_scale = 1.0
+
+func _al_detener_interaccion_pareja() -> void:
+	if is_instance_valid(modelo_fantasma):
+		modelo_fantasma.visible = true
+		modelo_fantasma.position.x = _pos_x_inicial_fantasma
+	if _oculto_por_escondite or _sin_silueta_por_escondite:
+		_oculto_por_escondite = false
+		_sin_silueta_por_escondite = false
+		if not _durmiendo_flote and _estado_sueno_fantasma != "preparar_arbol" and _estado_sueno_fantasma != "dormir_arbol":
+			_establecer_silueta_sueno(false)
 
 const ENTORNO_FANTASMA = preload("res://assets/materiales/entorno/entorno_fantasma.tres")
 
@@ -430,10 +444,58 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 		obj_pitch = (factor_vel * 0.10) + inercia_freno
 	else:
 		obj_pitch = 0.0
+	var offset_pareja := Vector3.ZERO
+	var rot_y_pareja: float = 0.0
+	var ocultar_bajo_tierra: bool = false
+	var desactivar_silueta_escondite: bool = false
+	if interaccion_pareja_actual == "pareja_vueltas_mareo":
+		var tp_m: float = _tiempo_interaccion_pareja_transcurrido
+		var dist_orb: float = clampf(Vector2(_companero_interaccion.global_position.x - global_position.x, _companero_interaccion.global_position.z - global_position.z).length(), 0.75, 1.5) if (is_instance_valid(_companero_interaccion) and _companero_interaccion.is_inside_tree()) else 1.0
+		if tp_m < 2.65:
+			var theta: float = smoothstep(0.0, 2.65, tp_m) * 2.0 * TAU
+			var u_in: float = smoothstep(0.0, 0.25, tp_m)
+			var u_out: float = 1.0 - smoothstep(2.40, 2.68, tp_m)
+			var factor_vuelo: float = u_in * u_out
+			offset_pareja = Vector3(dist_orb * sin(theta), sin(theta * 2.0) * 0.14, -dist_orb * (1.0 - cos(theta)))
+			rot_y_pareja = theta - (PI * 0.5) * factor_vuelo
+			obj_pitch = 0.20 * factor_vuelo
+			objetivo_roll = -0.22 * factor_vuelo
+			_tilt_espectral_roll = lerpf(_tilt_espectral_roll, objetivo_roll, 1.0 - exp(-8.0 * delta))
+			modelo_fantasma.rotation.z = _rotacion_inicial_modelo_fantasma.z + _tilt_espectral_roll
+		elif tp_m < 4.65:
+			offset_pareja.y = absf(sin((tp_m - 2.65) * 11.0)) * 0.10
+	elif interaccion_pareja_actual == "pareja_escondite_susto":
+		var tp_e: float = _tiempo_interaccion_pareja_transcurrido
+		desactivar_silueta_escondite = tp_e >= 0.02 and tp_e <= 3.35
+		if tp_e < 0.72:
+			offset_pareja.y = -1.15 * smoothstep(0.0, 0.72, tp_e)
+		elif tp_e < 2.92:
+			offset_pareja.y = -1.15
+			ocultar_bajo_tierra = true
+		elif tp_e < 3.35:
+			var u_s: float = smoothstep(2.92, 3.35, tp_e)
+			offset_pareja.y = lerpf(-0.95, 0.42, u_s)
+			offset_pareja.z = -0.22 * u_s
+		else:
+			var u_r: float = smoothstep(3.35, 4.80, tp_e)
+			offset_pareja.y = lerpf(0.42, 0.0, u_r) + sin(tp_e * 10.0) * 0.05 * (1.0 - u_r)
+			offset_pareja.z = lerpf(-0.22, 0.0, u_r)
+
+	if desactivar_silueta_escondite != _sin_silueta_por_escondite:
+		_sin_silueta_por_escondite = desactivar_silueta_escondite
+		if desactivar_silueta_escondite:
+			_establecer_silueta_sueno(true)
+		elif not _durmiendo_flote and _estado_sueno_fantasma != "preparar_arbol" and _estado_sueno_fantasma != "dormir_arbol":
+			_establecer_silueta_sueno(false)
+
+	if ocultar_bajo_tierra != _oculto_por_escondite:
+		_oculto_por_escondite = ocultar_bajo_tierra
+		modelo_fantasma.visible = not ocultar_bajo_tierra
+
 	var vel_pitch: float = 3.2 if (_durmiendo_flote or en_sueno_prep or en_arbol or _en_borde_plataforma) else 8.0
 	_tilt_espectral_pitch = lerpf(_tilt_espectral_pitch, obj_pitch, 1.0 - exp(-vel_pitch * delta))
 	modelo_fantasma.rotation.x = _rotacion_inicial_modelo_fantasma.x + _tilt_espectral_pitch
-	modelo_fantasma.rotation.y = _rotacion_inicial_modelo_fantasma.y
+	modelo_fantasma.rotation.y = _rotacion_inicial_modelo_fantasma.y + rot_y_pareja
 
 	# 4. Squash & Stretch Espectral / Respiración elástica
 	var target_scale = Vector3(
@@ -447,10 +509,11 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 	# La base del manto se mantiene fija en el plano de flotación / reposo.
 	# Toda compresión y estiramiento ocurre estrictamente desde la base (la cabeza y el cuerpo bajan hacia la base):
 	var escala_y_actual = absf(modelo_fantasma.scale.y) / _escala_base_fantasma.y
-	var y_base_fija = _pos_y_inicial_fantasma - ALTURA_BASE_FANTASMA + offset_flotacion
+	var y_base_fija = _pos_y_inicial_fantasma - ALTURA_BASE_FANTASMA + offset_flotacion + offset_pareja.y
 	var y_pos_anclada = y_base_fija + (ALTURA_BASE_FANTASMA * escala_y_actual)
+	modelo_fantasma.position.x = (_pos_x_inicial_fantasma + offset_pareja.x) if interaccion_pareja_actual == "pareja_vueltas_mareo" else lerpf(modelo_fantasma.position.x, _pos_x_inicial_fantasma, 1.0 - exp(-10.0 * delta))
 	modelo_fantasma.position.y = lerpf(modelo_fantasma.position.y, y_pos_anclada, 1.0 - exp(-26.0 * delta))
-	var z_obj_arbol: float = (_pos_z_inicial_fantasma + _offset_z_arbol_fantasma * u_arbol) if en_arbol else _pos_z_inicial_fantasma
+	var z_obj_arbol: float = ((_pos_z_inicial_fantasma + _offset_z_arbol_fantasma * u_arbol) if en_arbol else _pos_z_inicial_fantasma) + offset_pareja.z
 	modelo_fantasma.position.z = lerpf(modelo_fantasma.position.z, z_obj_arbol, 1.0 - exp(-10.0 * delta))
 
 	# 6. Pulso de luminosidad espectral al moverse, saltar o levitar
@@ -458,7 +521,7 @@ func _procesar_flotacion_visual(delta: float, vel_horizontal: float):
 		var f_sueno_luz: float = maxf(factor_sueno, u_arbol)
 		luz_fantasma.position.y = _pos_y_inicial_luz_fantasma + (modelo_fantasma.position.y - _pos_y_inicial_fantasma) - (0.16 * f_sueno_luz)
 		luz_fantasma.position.z = _pos_z_inicial_luz_fantasma + (modelo_fantasma.position.z - _pos_z_inicial_fantasma)
-		var energia_base: float = lerpf(0.80 + factor_vel * 0.20, 0.26, f_sueno_luz)
+		var energia_base: float = 0.0 if _oculto_por_escondite else lerpf(0.80 + factor_vel * 0.20, 0.26, f_sueno_luz)
 		var energia_objetivo = 1.65 if en_vortice else (1.15 if planeando else (1.05 if en_aura else energia_base))
 		luz_fantasma.light_energy = lerpf(luz_fantasma.light_energy, energia_objetivo + _pulso_luz_salto, 1.0 - exp(-6.0 * delta))
 		_pulso_luz_salto = move_toward(_pulso_luz_salto, 0.0, 2.5 * delta)
@@ -1325,6 +1388,8 @@ func _al_resetear_estados() -> void:
 	_arbol_reposo_cercano = null
 	_modo_arbol_compartido = ""
 	_signo_lado_arbol = 0.0
+	_oculto_por_escondite = false
+	_sin_silueta_por_escondite = false
 	_establecer_silueta_sueno(false)
 	detener_interaccion_pareja()
 	if _helper_anim != null:
@@ -1334,7 +1399,9 @@ func _al_resetear_estados() -> void:
 		luz_fantasma.position.y = _pos_y_inicial_luz_fantasma
 		luz_fantasma.position.z = _pos_z_inicial_luz_fantasma
 	if is_instance_valid(modelo_fantasma):
+		modelo_fantasma.visible = true
 		modelo_fantasma.rotation = _rotacion_inicial_modelo_fantasma
+		modelo_fantasma.position.x = _pos_x_inicial_fantasma
 		modelo_fantasma.position.y = _pos_y_inicial_fantasma
 		modelo_fantasma.position.z = _pos_z_inicial_fantasma
 		modelo_fantasma.scale = _escala_base_fantasma

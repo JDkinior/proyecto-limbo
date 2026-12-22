@@ -42,6 +42,7 @@ static var _malla_sombra_aterrizaje: PlaneMesh = null
 static var _textura_sombra_aterrizaje: GradientTexture2D = null
 const SHADER_CORAZON_PARTICULA: Shader = preload("res://shaders/characters/corazon_particula.gdshader")
 const SHADER_SILUETA_MOVIL: Shader = preload("res://shaders/characters/silueta_personaje.gdshader")
+const SHADER_SILUETA_STENCIL_XRAY: Shader = preload("res://shaders/characters/silueta_stencil_xray.gdshader")
 
 var _raycast_sombra_aterrizaje: RayCast3D = null
 var _mesh_sombra_aterrizaje: MeshInstance3D = null
@@ -49,6 +50,7 @@ var _material_sombra_aterrizaje: StandardMaterial3D = null
 var _ultima_pos_sombra: Vector3 = Vector3(1e9, 1e9, 1e9)
 var _silueta_pares_movil: Array[Dictionary] = []
 var _silueta_mat_compartido_movil: ShaderMaterial = null
+var _silueta_mat_compartido_desktop: ShaderMaterial = null
 var _silueta_movil_visible: bool = false
 var _timer_check_silueta: float = 0.0
 var _gracia_ocultar_silueta: float = 0.0
@@ -298,8 +300,11 @@ const TIEMPO_REQUERIDO_PROXIMIDAD: float = 5.0 # 5 segundos continuos de estar c
 var en_modo_corazones: bool = false
 var interaccion_pareja_actual: String = ""
 var _tiempo_interaccion_pareja_restante: float = 0.0
+var _tiempo_interaccion_pareja_transcurrido: float = 0.0
 var _cooldown_proxima_interaccion_pareja: float = 0.0
 var _ultima_interaccion_pareja: String = ""
+static var _bolsa_interacciones_pareja: Array[String] = []
+static var _ultima_interaccion_pareja_global: String = ""
 var _companero_interaccion: Node3D = null
 
 
@@ -1986,10 +1991,28 @@ func esta_sacando_corazones() -> bool:
 func esta_durmiendo_en_arbol() -> bool:
 	return false
 
+static func _siguiente_interaccion_pareja() -> String:
+	if _bolsa_interacciones_pareja.is_empty():
+		_bolsa_interacciones_pareja = AnimacionPersonajeHelper.INTERACCIONES_PAREJA.duplicate()
+		_bolsa_interacciones_pareja.shuffle()
+		if _bolsa_interacciones_pareja.size() > 1 and _bolsa_interacciones_pareja[0] == _ultima_interaccion_pareja_global:
+			var idx_swap: int = randi_range(1, _bolsa_interacciones_pareja.size() - 1)
+			var tmp: String = _bolsa_interacciones_pareja[0]
+			_bolsa_interacciones_pareja[0] = _bolsa_interacciones_pareja[idx_swap]
+			_bolsa_interacciones_pareja[idx_swap] = tmp
+	if _bolsa_interacciones_pareja.is_empty():
+		return ""
+	var elegida: String = _bolsa_interacciones_pareja.pop_front()
+	_ultima_interaccion_pareja_global = elegida
+	return elegida
+
 func iniciar_interaccion_pareja(nombre_anim: String, companero: Node3D) -> void:
 	en_modo_corazones = true
 	interaccion_pareja_actual = nombre_anim
+	if nombre_anim in AnimacionPersonajeHelper.INTERACCIONES_PAREJA:
+		_ultima_interaccion_pareja_global = nombre_anim
 	_companero_interaccion = companero
+	_tiempo_interaccion_pareja_transcurrido = 0.0
 	_tiempo_interaccion_pareja_restante = float(AnimacionPersonajeHelper.DURACIONES_INTERACCION_PAREJA.get(nombre_anim, 2.5))
 	var am = get_node_or_null("/root/AudioManager") if (not Engine.is_editor_hint() and is_inside_tree()) else null
 	if is_instance_valid(am):
@@ -2001,10 +2024,15 @@ func detener_interaccion_pareja() -> void:
 	en_modo_corazones = false
 	interaccion_pareja_actual = ""
 	_tiempo_interaccion_pareja_restante = 0.0
+	_tiempo_interaccion_pareja_transcurrido = 0.0
 	_cooldown_proxima_interaccion_pareja = 0.0
 	_companero_interaccion = null
+	_al_detener_interaccion_pareja()
 
 func _al_iniciar_interaccion_pareja(_nombre_anim: String) -> void:
+	pass
+
+func _al_detener_interaccion_pareja() -> void:
 	pass
 
 @rpc("any_peer", "call_local", "reliable")
@@ -2047,11 +2075,14 @@ func _actualizar_interaccion_pareja(delta: float) -> void:
 		return
 
 	if not interaccion_pareja_actual.is_empty():
+		_tiempo_interaccion_pareja_transcurrido += delta
 		_tiempo_interaccion_pareja_restante -= delta
 		if _tiempo_interaccion_pareja_restante <= 0.0:
 			_tiempo_interaccion_pareja_restante = 0.0
+			_tiempo_interaccion_pareja_transcurrido = 0.0
 			interaccion_pareja_actual = ""
 			_cooldown_proxima_interaccion_pareja = randf_range(2.2, 4.0)
+			_al_detener_interaccion_pareja()
 
 	if is_instance_valid(_companero_interaccion) and _companero_interaccion.is_inside_tree():
 		var d: Vector3 = _companero_interaccion.global_position - global_position
@@ -2095,15 +2126,10 @@ func _procesar_proximidad_corazon(delta: float):
 					elif es_coordinador and interaccion_pareja_actual.is_empty() and str(otro.get("interaccion_pareja_actual")) == "":
 						_cooldown_proxima_interaccion_pareja -= delta
 						if _cooldown_proxima_interaccion_pareja <= 0.0:
-							var opciones: Array[String] = []
-							for nom in AnimacionPersonajeHelper.INTERACCIONES_PAREJA:
-								if nom != _ultima_interaccion_pareja:
-									opciones.append(nom)
-							if opciones.is_empty():
-								opciones = AnimacionPersonajeHelper.INTERACCIONES_PAREJA.duplicate()
-							var elegida: String = opciones[randi() % opciones.size()]
-							_ultima_interaccion_pareja = elegida
-							_disparar_interaccion_en_pareja(otro, elegida)
+							var elegida: String = _siguiente_interaccion_pareja()
+							if not elegida.is_empty():
+								_ultima_interaccion_pareja = elegida
+								_disparar_interaccion_en_pareja(otro, elegida)
 							_cooldown_proxima_interaccion_pareja = randf_range(2.4, 4.2)
 				else:
 					if en_modo_corazones or otro.get("en_modo_corazones") == true:
@@ -2177,6 +2203,7 @@ func actualizar_silueta_oclusion() -> void:
 	_silueta_pares_movil.clear()
 	_silueta_movil_visible = false
 	_silueta_mat_compartido_movil = null
+	_silueta_mat_compartido_desktop = null
 	_rids_propios_silueta = [get_rid()]
 	_aplicar_silueta_recursiva(nodo_modelo)
 
@@ -2242,6 +2269,16 @@ func _establecer_silueta_movil_visible(visible_sil: bool) -> void:
 		if is_instance_valid(mat_base):
 			mat_base.next_pass = par["silueta"] if visible_sil else null
 
+func _crear_material_silueta_desktop() -> ShaderMaterial:
+	var mat_sil := ShaderMaterial.new()
+	mat_sil.shader = SHADER_SILUETA_STENCIL_XRAY
+	# Se dibuja DESPUÉS de las partículas para respetar su stencil
+	mat_sil.render_priority = 20
+	mat_sil.set_shader_parameter("color_silueta", color_silueta)
+	mat_sil.set_shader_parameter("distancia_minima_oclusion", 0.52)
+	mat_sil.set_shader_parameter("suavizado_oclusion", 0.22)
+	return mat_sil
+
 func _crear_material_silueta_movil() -> ShaderMaterial:
 	var mat_sil := ShaderMaterial.new()
 	mat_sil.shader = SHADER_SILUETA_MOVIL
@@ -2296,20 +2333,11 @@ func _aplicar_silueta_recursiva(nodo: Node) -> void:
 			elif mat is ShaderMaterial:
 				var mat_clon_sh := mat.duplicate() as ShaderMaterial
 				if activar_stencil:
-					var np := StandardMaterial3D.new()
-					np.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					np.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					np.no_depth_test = true
-					np.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-					np.cull_mode = BaseMaterial3D.CULL_DISABLED
-					np.albedo_color = color_silueta
-					np.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-					np.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
-					np.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
-					np.stencil_reference = 1
-					# Se dibuja DESPUÉS de las partículas para respetar su stencil
-					np.render_priority = 20
-					mat_clon_sh.next_pass = np
+					if _silueta_mat_compartido_desktop == null:
+						_silueta_mat_compartido_desktop = _crear_material_silueta_desktop()
+					else:
+						_silueta_mat_compartido_desktop.set_shader_parameter("color_silueta", color_silueta)
+					mat_clon_sh.next_pass = _silueta_mat_compartido_desktop
 				elif es_movil and silueta_activa:
 					mat_clon_sh.next_pass = null
 					if _silueta_mat_compartido_movil == null:

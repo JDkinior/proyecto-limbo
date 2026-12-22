@@ -2,6 +2,7 @@ extends CharacterBase
 class_name Jugador
 
 const MAT_VIVO_CUERPO = preload("res://assets/materiales/personajes/m_vivo_cuerpo.tres")
+const SHADER_PARTICULA_AMBIENTE = preload("res://shaders/entorno/particula_ambiente_magica.gdshader")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # JUGADOR VIVO — Habilidad Física: Accionar Mecanismos y Embate Rompedor
@@ -75,6 +76,8 @@ var _paso_parpadeo_sueno: int = 0
 var _offset_z_arbol_vivo: float = 0.28
 var _pos_y_inicial_luz_vivo: float = 0.45
 var _pos_z_inicial_luz_vivo: float = 0.0
+var _particula_pareja_curiosa: MeshInstance3D = null
+var _mat_particula_pareja: ShaderMaterial = null
 var _modo_arbol_compartido: String = ""
 var _signo_lado_arbol: float = 0.0
 var _silueta_desactivada_por_arbol: bool = false
@@ -1392,13 +1395,53 @@ func _procesar_inclinacion_visual(delta: float):
 			obj_offset_reposo = Vector3(0.0, -0.07, _offset_z_arbol_vivo)
 			obj_rx_reposo = -0.22
 			obj_rz_reposo = (-_signo_lado_arbol * 0.10) if _modo_arbol_compartido == "juntos" else 0.06
+	var rot_y_pareja: float = 0.0
+	if interaccion_pareja_actual == "pareja_vueltas_mareo":
+		var tp_m: float = _tiempo_interaccion_pareja_transcurrido
+		if tp_m < 2.70:
+			rot_y_pareja = smoothstep(0.15, 2.70, tp_m) * TAU
+			obj_rz_reposo = sin(tp_m * 7.5) * 0.08 * smoothstep(0.5, 2.5, tp_m)
+		elif tp_m < 4.35:
+			var u_caida: float = smoothstep(2.70, 3.10, tp_m)
+			obj_rx_reposo = lerpf(0.0, -0.44, u_caida)
+			obj_offset_reposo = Vector3(0.0, lerpf(0.0, -0.18, u_caida), 0.0)
+			obj_rz_reposo = sin(tp_m * 6.5) * 0.11
+		else:
+			var u_rec: float = smoothstep(4.35, 5.15, tp_m)
+			obj_rx_reposo = lerpf(-0.44, 0.0, u_rec)
+			obj_offset_reposo = Vector3(0.0, lerpf(-0.18, 0.0, u_rec), 0.0)
+			obj_rz_reposo = 0.0
+	elif interaccion_pareja_actual == "pareja_escondite_susto":
+		var tp_e: float = _tiempo_interaccion_pareja_transcurrido
+		if tp_e < 0.85:
+			obj_rx_reposo = 0.10 * sin(smoothstep(0.0, 0.85, tp_e) * PI)
+		elif tp_e < 2.92:
+			if tp_e < 1.25:
+				rot_y_pareja = lerpf(0.0, 0.65, smoothstep(0.85, 1.25, tp_e))
+			elif tp_e < 1.55:
+				rot_y_pareja = 0.65
+			elif tp_e < 1.90:
+				rot_y_pareja = lerpf(0.65, -0.70, smoothstep(1.55, 1.90, tp_e))
+			elif tp_e < 2.15:
+				rot_y_pareja = -0.70
+			elif tp_e < 2.50:
+				rot_y_pareja = lerpf(-0.70, 1.65, smoothstep(2.15, 2.50, tp_e))
+			elif tp_e < 2.65:
+				rot_y_pareja = 1.65
+			else:
+				rot_y_pareja = lerpf(1.65, 0.0, smoothstep(2.65, 2.92, tp_e))
+		elif tp_e >= 3.28 and tp_e <= 3.78:
+			var p_salto: float = (tp_e - 3.28) / 0.50
+			var arco: float = sin(p_salto * PI)
+			obj_offset_reposo = Vector3(0.0, arco * 0.34, arco * 0.16)
+			obj_rx_reposo = -0.18 * arco
 	var k_reposo: float = minf(12.0 * delta, 1.0)
 	_offset_reposo_vivo = _offset_reposo_vivo.lerp(obj_offset_reposo, k_reposo)
 	_rot_x_reposo_vivo = lerpf(_rot_x_reposo_vivo, obj_rx_reposo, k_reposo)
 	_rot_z_reposo_vivo = lerpf(_rot_z_reposo_vivo, obj_rz_reposo, k_reposo)
 
 	modelo_vivo.rotation.x = _rotacion_inicial_modelo_vivo.x + _inclinacion_actual + _rot_x_reposo_vivo
-	modelo_vivo.rotation.y = _rotacion_inicial_modelo_vivo.y
+	modelo_vivo.rotation.y = _rotacion_inicial_modelo_vivo.y + rot_y_pareja
 	# Pirueta de 360° en Y para el segundo salto acrobático
 	if _tiempo_twirl_doble_salto > 0.0:
 		_tiempo_twirl_doble_salto = maxf(_tiempo_twirl_doble_salto - delta, 0.0)
@@ -1471,6 +1514,7 @@ func _procesar_inclinacion_visual(delta: float):
 	var dormido_vivo: bool = _estado_reposo_largo == "dormir" or _estado_reposo_largo == "dormir_arbol"
 	var pos_burbuja_vivo := Vector3(0.0, 0.56, -0.10) if _estado_reposo_largo == "dormir" else Vector3(0.0, 0.64, 0.05)
 	actualizar_burbujas_sueno(dormido_vivo, pos_burbuja_vivo, delta)
+	_actualizar_particula_pareja_curiosa(delta)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONTROL PROCEDURAL DE SQUASH & STRETCH (EL VIVO - GELATINA ELÁSTICA Y REACTIVA)
@@ -1673,6 +1717,65 @@ func _al_iniciar_interaccion_pareja(nombre_anim: String) -> void:
 		anim_player.play(nombre_anim, 0.18)
 		anim_player.seek(0.0, true)
 		anim_player.speed_scale = 1.0
+
+func _al_detener_interaccion_pareja() -> void:
+	if is_instance_valid(_particula_pareja_curiosa):
+		_particula_pareja_curiosa.visible = false
+
+func _asegurar_particula_pareja() -> void:
+	if is_instance_valid(_particula_pareja_curiosa):
+		return
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.32, 0.32)
+	_mat_particula_pareja = ShaderMaterial.new()
+	_mat_particula_pareja.shader = SHADER_PARTICULA_AMBIENTE
+	_mat_particula_pareja.set_shader_parameter("intensidad", 1.55)
+	mesh.material = _mat_particula_pareja
+	_particula_pareja_curiosa = MeshInstance3D.new()
+	_particula_pareja_curiosa.name = "ParticulaParejaCuriosa"
+	_particula_pareja_curiosa.mesh = mesh
+	_particula_pareja_curiosa.top_level = true
+	_particula_pareja_curiosa.visible = false
+	_particula_pareja_curiosa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_particula_pareja_curiosa)
+
+func _actualizar_particula_pareja_curiosa(_delta: float) -> void:
+	if interaccion_pareja_actual != "pareja_particula_curiosa" or not is_instance_valid(_companero_interaccion):
+		if is_instance_valid(_particula_pareja_curiosa):
+			_particula_pareja_curiosa.visible = false
+		return
+	_asegurar_particula_pareja()
+	if not is_instance_valid(_particula_pareja_curiosa):
+		return
+	_particula_pareja_curiosa.visible = true
+	var centro: Vector3 = (global_position + _companero_interaccion.global_position) * 0.5
+	var t: float = _tiempo_interaccion_pareja_transcurrido
+	var pos: Vector3 = centro
+	var esc: float = 1.0
+	var inten: float = 1.55
+	if t < 0.90:
+		var u: float = smoothstep(0.0, 0.90, t)
+		var inicio: Vector3 = centro + Vector3(0.8, 2.4, 0.4)
+		var entrada_orb: Vector3 = centro + Vector3(0.95, 0.72, 0.0)
+		pos = inicio.lerp(entrada_orb, u)
+		esc = lerpf(0.15, 1.0, u)
+		inten = lerpf(0.0, 1.55, u)
+	elif t < 3.80:
+		var u: float = (t - 0.90) / 2.90
+		var ang: float = u * 1.75 * TAU
+		pos = centro + Vector3(cos(ang) * 0.95, 0.72 + sin(t * 4.5) * 0.22, sin(ang) * 0.95)
+		esc = 0.95 + sin(t * 5.2) * 0.12
+		inten = 1.55
+	else:
+		var u: float = clampf((t - 3.80) / 1.00, 0.0, 1.0)
+		var ang_fin: float = 1.75 * TAU + u * 2.4
+		pos = centro + Vector3(cos(ang_fin) * (0.95 + u * 0.6), 0.72 + u * u * 2.4, sin(ang_fin) * (0.95 + u * 0.6))
+		esc = lerpf(1.0, 0.0, u)
+		inten = lerpf(1.55, 0.0, u)
+	_particula_pareja_curiosa.global_position = pos
+	_particula_pareja_curiosa.scale = Vector3.ONE * maxf(esc, 0.01)
+	if is_instance_valid(_mat_particula_pareja):
+		_mat_particula_pareja.set_shader_parameter("intensidad", inten)
 
 func _iniciar_animacion_salto_vivo(numero_salto: int) -> void:
 	_es_segundo_salto_vivo = (numero_salto > 1)

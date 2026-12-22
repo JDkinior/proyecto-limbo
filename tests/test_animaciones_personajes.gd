@@ -36,8 +36,14 @@ func test_shader_parpadeo_y_silueta() -> void:
 	assert_true(mat_fantasma is ShaderMaterial, "Fantasma debe tener ShaderMaterial en la superficie de ojos")
 	assert_eq(mat_vivo.shader, AnimacionPersonajeHelper.SHADER_OJOS_PARPADEO, "Vivo debe usar ojos_parpadeo.gdshader")
 	assert_eq(mat_fantasma.shader, AnimacionPersonajeHelper.SHADER_OJOS_PARPADEO, "Fantasma debe usar ojos_parpadeo.gdshader")
-	assert_true(mat_vivo.next_pass != null, "El material de ojos de Vivo debe conservar next_pass X-Ray")
-	assert_true(mat_fantasma.next_pass != null, "El material de ojos de Fantasma debe conservar next_pass X-Ray")
+	assert_true(mat_vivo.next_pass is ShaderMaterial, "El material de ojos de Vivo debe conservar next_pass X-Ray ShaderMaterial")
+	assert_true(mat_fantasma.next_pass is ShaderMaterial, "El material de ojos de Fantasma debe conservar next_pass X-Ray ShaderMaterial")
+	var np_vivo := mat_vivo.next_pass as ShaderMaterial
+	var np_fantasma := mat_fantasma.next_pass as ShaderMaterial
+	assert_eq(np_vivo.shader, CharacterBase.SHADER_SILUETA_STENCIL_XRAY, "Vivo debe usar silueta_stencil_xray.gdshader")
+	assert_eq(np_fantasma.shader, CharacterBase.SHADER_SILUETA_STENCIL_XRAY, "Fantasma debe usar silueta_stencil_xray.gdshader")
+	assert_true(float(np_vivo.get_shader_parameter("distancia_minima_oclusion")) >= 0.45, "Vivo debe filtrar contacto cercano con el suelo (>= 0.45)")
+	assert_true(float(np_fantasma.get_shader_parameter("distancia_minima_oclusion")) >= 0.45, "Fantasma debe filtrar contacto cercano con el suelo (>= 0.45)")
 
 	# Verificar que tras alternar silueta_activa el parpadeo sigue actualizando el material vivo
 	jugador.silueta_activa = false
@@ -195,7 +201,7 @@ func test_interacciones_pareja_corazones() -> void:
 	var jugador := chars[0] as Jugador
 	var fantasma := chars[1] as Fantasma
 
-	var anims_pareja: Array[String] = ["corazon_inicio", "pareja_saludo", "pareja_susto_risa", "pareja_baile", "pareja_reverencia"]
+	var anims_pareja: Array[String] = ["corazon_inicio", "pareja_saludo", "pareja_susto_risa", "pareja_baile", "pareja_reverencia", "pareja_particula_curiosa", "pareja_vueltas_mareo", "pareja_escondite_susto"]
 	var skel_v := jugador.modelo_vivo.find_child("Skeleton3D", true, false) as Skeleton3D
 	for nom in anims_pareja:
 		assert_true(jugador.anim_player.has_animation(nom), "Vivo debe tener animación de pareja: " + nom)
@@ -579,3 +585,98 @@ func test_arbol_fantasma_y_compartido_juntos_o_espaldas() -> void:
 	var fwd_fe := -fantasma.global_transform.basis.z
 	fwd_fe.y = 0.0
 	assert_true(fwd_ve.normalized().dot(fwd_fe.normalized()) < -0.5, "En 'espaldas' deben mirar en direcciones opuestas (dot=%.2f)" % fwd_ve.normalized().dot(fwd_fe.normalized()))
+
+func test_nuevas_interacciones_pareja_coreografia() -> void:
+	var chars := _instanciar_personajes()
+	var jugador := chars[0] as Jugador
+	var fantasma := chars[1] as Fantasma
+	jugador.global_position = Vector3.ZERO
+	fantasma.global_position = Vector3(1.0, 0.0, 0.0)
+	jugador.velocity = Vector3.ZERO
+	fantasma.velocity = Vector3.ZERO
+
+	# 1. pareja_particula_curiosa: la partícula ambiental aparece y orbita, y se oculta al cancelar
+	jugador._disparar_interaccion_en_pareja(fantasma, "pareja_particula_curiosa")
+	jugador._tiempo_interaccion_pareja_transcurrido = 1.80
+	jugador._procesar_inclinacion_visual(0.05)
+	assert_true(is_instance_valid(jugador._particula_pareja_curiosa) and jugador._particula_pareja_curiosa.visible, "Partícula curiosa debe ser visible durante pareja_particula_curiosa")
+	var pos_p1 := jugador._particula_pareja_curiosa.global_position
+	jugador._tiempo_interaccion_pareja_transcurrido = 2.60
+	jugador._procesar_inclinacion_visual(0.05)
+	assert_true(jugador._particula_pareja_curiosa.global_position.distance_to(pos_p1) > 0.25, "Partícula curiosa debe orbitar alrededor de ambos")
+	jugador._cancelar_interaccion_en_pareja(fantasma)
+	assert_false(jugador._particula_pareja_curiosa.visible, "Partícula curiosa debe ocultarse al cancelar")
+
+	# 2. pareja_vueltas_mareo: Fantasma orbita mirando al frente (tangente), Vivo gira con pasos y cae sentado mareado
+	jugador._disparar_interaccion_en_pareja(fantasma, "pareja_vueltas_mareo")
+	fantasma._tiempo_interaccion_pareja_transcurrido = 0.70
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_true(absf(fantasma.modelo_fantasma.position.x - fantasma._pos_x_inicial_fantasma) > 0.20 or absf(fantasma.modelo_fantasma.position.z - fantasma._pos_z_inicial_fantasma) > 0.20, "Fantasma debe orbitar alrededor de Vivo en pareja_vueltas_mareo")
+	var theta_test: float = smoothstep(0.0, 2.65, 0.70) * 2.0 * TAU
+	var rot_esperada_tang: float = fantasma._rotacion_inicial_modelo_fantasma.y + theta_test - PI * 0.5
+	assert_true(absf(wrapf(fantasma.modelo_fantasma.rotation.y - rot_esperada_tang, -PI, PI)) < 0.20, "Fantasma debe mirar hacia el frente tangente de su órbita")
+	jugador._tiempo_interaccion_pareja_transcurrido = 3.50
+	for _i in range(25):
+		jugador._procesar_inclinacion_visual(0.05)
+	assert_true(jugador.modelo_vivo.rotation.x < -0.35, "Vivo debe caer sentado mareado en pareja_vueltas_mareo (rot.x=%.2f)" % jugador.modelo_vivo.rotation.x)
+	jugador._cancelar_interaccion_en_pareja(fantasma)
+
+	# 3. pareja_escondite_susto: Fantasma se esconde sin X-Ray desde que baja, luego salta y Vivo tarda un instante en asustarse
+	jugador._disparar_interaccion_en_pareja(fantasma, "pareja_escondite_susto")
+	fantasma._tiempo_interaccion_pareja_transcurrido = 0.40
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_false(fantasma.silueta_activa, "Fantasma no debe mostrar X-Ray mientras baja al suelo en t=0.40s")
+	fantasma._tiempo_interaccion_pareja_transcurrido = 1.80
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_false(fantasma.modelo_fantasma.visible, "Fantasma debe ocultarse bajo tierra en t=1.80s")
+	assert_false(fantasma.silueta_activa, "Fantasma oculto bajo tierra no debe mostrar X-Ray")
+	fantasma._tiempo_interaccion_pareja_transcurrido = 3.05
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	jugador._offset_reposo_vivo = Vector3.ZERO
+	jugador._tiempo_interaccion_pareja_transcurrido = 3.05
+	jugador._procesar_inclinacion_visual(0.05)
+	assert_true(jugador.modelo_vivo.position.y < jugador._pos_y_inicial_vivo + 0.05, "Vivo debe tardar un instante en procesar el susto antes de saltar (t=3.05s)")
+	fantasma._tiempo_interaccion_pareja_transcurrido = 3.20
+	fantasma._procesar_flotacion_visual(0.05, 0.0)
+	assert_true(fantasma.modelo_fantasma.visible, "Fantasma debe reaparecer al saltar asustando en t=3.20s")
+	jugador._tiempo_interaccion_pareja_transcurrido = 3.53
+	for _i in range(20):
+		jugador._procesar_inclinacion_visual(0.05)
+	assert_true(jugador.modelo_vivo.position.y > jugador._pos_y_inicial_vivo + 0.15, "Vivo debe saltar asustado tras el retraso de reacción (pos.y=%.3f, base=%.3f)" % [jugador.modelo_vivo.position.y, jugador._pos_y_inicial_vivo])
+	jugador._cancelar_interaccion_en_pareja(fantasma)
+	assert_true(fantasma.modelo_fantasma.visible, "Al cancelar debe restaurarse visibilidad de Fantasma")
+	assert_true(fantasma.silueta_activa, "Al cancelar debe restaurarse silueta_activa de Fantasma")
+
+	# 4. Shuffle-Bag de interacciones de pareja: sin repetidas en cada ciclo ni consecutivas entre ciclos
+	CharacterBase._bolsa_interacciones_pareja.clear()
+	CharacterBase._ultima_interaccion_pareja_global = ""
+	var n_pareja: int = AnimacionPersonajeHelper.INTERACCIONES_PAREJA.size()
+	var vistos_ciclo1: Array[String] = []
+	var prev_p: String = ""
+	for i in range(n_pareja * 2):
+		var pick: String = CharacterBase._siguiente_interaccion_pareja()
+		assert_true(pick != prev_p, "Interacción de pareja no debe repetirse dos veces seguidas (%s)" % pick)
+		prev_p = pick
+		if i < n_pareja:
+			assert_false(pick in vistos_ciclo1, "Primera baraja no debe repetir %s" % pick)
+			vistos_ciclo1.append(pick)
+	assert_eq(vistos_ciclo1.size(), n_pareja, "La baraja debe cubrir todas las interacciones de pareja antes de repetir")
+
+	# 5. Shuffle-Bag de fidgets idle: sin repetidas en cada ciclo ni consecutivas
+	var helper := jugador._helper_anim
+	var n_fidgets: int = helper._fidgets_disponibles.size()
+	var fidgets_ciclo1: Array[String] = []
+	var prev_f: String = ""
+	helper._bolsa_fidgets.clear()
+	helper._ultimo_fidget = ""
+	for i in range(n_fidgets * 2):
+		helper._fidget_actual = ""
+		helper._tiempo_quieto_para_fidget = 0.0
+		var f_pick: String = helper.actualizar_fidget_idle(0.1, jugador.anim_player)
+		assert_true(not f_pick.is_empty(), "Shuffle-Bag de fidgets debe devolver animación válida")
+		assert_true(f_pick != prev_f, "Fidget idle no debe repetirse dos veces seguidas (%s)" % f_pick)
+		prev_f = f_pick
+		if i < n_fidgets:
+			assert_false(f_pick in fidgets_ciclo1, "Primera baraja de fidgets no debe repetir %s" % f_pick)
+			fidgets_ciclo1.append(f_pick)
+	assert_eq(fidgets_ciclo1.size(), n_fidgets, "La baraja de fidgets debe cubrir todos antes de repetir")
