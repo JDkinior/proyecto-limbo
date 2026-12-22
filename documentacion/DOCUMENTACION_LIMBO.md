@@ -1,8 +1,8 @@
 # Documentación Completa del Proyecto Limbo
 
-**Versión Actual:** `1.0.36` (Build Code `37`)  
+**Versión Actual:** `1.0.37` (Build Code `38`)  
 **Motor:** Godot Engine 4.7 Mobile / Desktop  
-**Última Actualización:** 21 de Diciembre de 2026  
+**Última Actualización:** 22 de Diciembre de 2026  
 
 # Documentación Central y GDD - Proyecto Limbo
 
@@ -42,6 +42,17 @@ Proyecto Limbo es un juego de plataformas 3D cooperativo asimétrico desarrollad
 ## 🌐 Sistema Multijugador (P2P) y Modo Solitario
 1.  **Multijugador:** Host (ID 1) controla al Vivo; Cliente controla al Fantasma. Sincronización continua de transformadas con `MultiplayerSynchronizer` y llamadas `RPC` para estados mecánicos. Reaparición conjunta en el último checkpoint.
 2.  **Modo Solitario:** Control manual de un personaje mientras el inactivo sigue por el rastro a 2–3 metros. Al topar con un marcador `PuntoCambio` (bloqueo que requiere facultades del compañero), el seguidor se frena y la interfaz solicita alternar sin teletransportes.
+
+## 🛠 Log de Actualizaciones - Versión 1.0.37 (22 de Diciembre de 2026)
+
+### Implementaciones y Optimizaciones:
+*   **Silueta Stencil X-Ray y Animaciones de Personajes (`silueta_stencil_xray.gdshader`, `character_base.gd`, `animacion_personaje_helper.gd`)**:
+    *   Nuevo shader `silueta_stencil_xray.gdshader` integrado en `CharacterBase`, junto con mejoras de animaciones y expresiones en `animacion_personaje_helper.gd`, `jugador.gd`, `fantasma.gd` y `test_animaciones_personajes.gd`.
+*   **Destello de Astro, Follaje y Optimización Gráfica (`destello_astro_controller.gd`, `destello_astro.gdshader`, `graphics_config_manager.gd`)**:
+    *   Nuevo controlador y shader de destello solar/lunar (`destello_astro_controller.gd`, `destello_astro.gdshader`), ajustes en `controlador_entorno_visual.gd`, `generador_pasto.gd` y shaders de árboles (`follaje_viento.gdshader`, `follaje_viento_opaco.gdshader`, `tronco_estilizado.gdshader`).
+    *   Ampliación de `graphics_config_manager.gd` y `test_optimizacion_grafica.gd`.
+*   **Escenas de Entorno, Menú 3D, Nivel 1 y APK (`ruina_isla.tscn`, `cristales`, `fondo_menu_3d.gd`)**:
+    *   Nueva escena `scenes/entorno/estructuras/ruina_isla.tscn`, ajustes en escenas de cristales (`cristal_individual.tscn`, `cristales.tscn`, `cristales_cluster_trio.tscn`, `cristales_formacion_baja.tscn`), `fondo_menu_3d.tscn`/`fondo_menu_3d.gd`, `Nivel 1 _ El Despertar Separado.tscn`, `mapa_grietas_sdf.png.import` y `Proyecto Limbo.apk`.
 
 ## 🛠 Log de Actualizaciones - Versión 1.0.36 (21 de Diciembre de 2026)
 
