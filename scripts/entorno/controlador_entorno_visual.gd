@@ -14,6 +14,7 @@ const MAT_ARBOL_TRONCO: Material = preload("res://assets/materiales/entorno/m_ar
 const MAT_FOLLAJE_BASE: Material = preload("res://assets/materiales/entorno/m_follaje_base.tres")
 const MAT_FOLLAJE_HOJAS: Material = preload("res://assets/materiales/entorno/m_follaje_hojas.tres")
 const MAT_HOJAS_PARTICULA: Material = preload("res://assets/materiales/entorno/m_hojas_particula.tres")
+const DestelloAstroControllerScript = preload("res://scripts/entorno/destello_astro_controller.gd")
 
 @export_group("Previsualización de Reino (Editor)")
 ## Activa el Reino Espiritual (cielo cian, niebla mística, pasto y plataformas espectrales) en el editor.
@@ -37,6 +38,12 @@ const MAT_HOJAS_PARTICULA: Material = preload("res://assets/materiales/entorno/m
 		_entorno_editor_vivo = null
 		if Engine.is_editor_hint() and not previsualizar_reino_espiritual and entorno_vivo != null:
 			_actualizar_previsualizacion()
+
+@export_group("Destello Solar y Lunar")
+## Activa el efecto de Solar Flare (Reino Vivo) y Lunar Flare (Reino Fantasma) alineado con el astro del cielo.
+@export var habilitar_destello_astro: bool = true
+@export_range(0.0, 2.0, 0.05) var intensidad_solar_flare: float = 0.72
+@export_range(0.0, 2.0, 0.05) var intensidad_lunar_flare: float = 0.62
 
 var _entorno_editor_vivo: Environment = null
 
@@ -62,6 +69,11 @@ func _ready() -> void:
 					var gen := mm as GeneradorPasto
 					if gen.material_espiritual != null:
 						gen.material_override = gen.material_espiritual
+		if habilitar_destello_astro:
+			var destello := DestelloAstroControllerScript.new()
+			destello.name = "DestelloAstro"
+			destello.configurar(self, intensidad_solar_flare, intensidad_lunar_flare)
+			add_child(destello)
 
 func _notification(what: int) -> void:
 	if not Engine.is_editor_hint():

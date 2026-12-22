@@ -474,3 +474,140 @@ func test_pincel_camino_despeja_pasto_y_hojas_grandes() -> void:
 	assert_true(qm.size.is_equal_approx(Vector2(0.35, 0.35)), "QuadMesh de hojas debe conservar tamaño original (0.35, 0.35) (actual=%s)" % str(qm.size))
 	assert_true(is_equal_approx(hojas.scale_amount_min, 0.5), "scale_amount_min debe ser 0.5")
 	assert_true(is_equal_approx(hojas.scale_amount_max, 0.9), "scale_amount_max debe ser 0.9")
+
+func test_vegetacion_movil_sin_surcos_y_flores_uniformes() -> void:
+	var info := _obtener_o_crear_gfx()
+	var gfx: Node = info["node"]
+	assert_ne(gfx, null, "GraphicsConfigManager debe instanciarse")
+	if gfx == null:
+		return
+
+	var perfil_orig: int = gfx.perfil
+	var fps_orig: int = gfx.limite_fps
+	var escala_orig: float = gfx.escala_render
+
+	var tree := Engine.get_main_loop() as SceneTree
+	var gen := track(GeneradorPasto.new()) as GeneradorPasto
+	gen.name = "PastoTestMovil"
+	var scr_gen := gen.get_script() as GDScript
+	if scr_gen != null:
+		var src_disco := FileAccess.get_file_as_string("res://scripts/entorno/vegetacion/generador_pasto.gd")
+		if not src_disco.is_empty() and scr_gen.source_code != src_disco:
+			scr_gen.source_code = src_disco
+			scr_gen.reload(true)
+	if tree and tree.root:
+		tree.root.add_child(gen)
+
+	# 1. Permutación Fisher-Yates sobre rejilla 20x20: sin filas vacías al 35% y 65%
+	var cols := 20
+	var rows := 20
+	var count := cols * rows
+	var buf := PackedFloat32Array()
+	buf.resize(count * 16)
+	for r in range(rows):
+		for c in range(cols):
+			var idx := r * cols + c
+			buf[idx * 16 + 3] = float(c) # x
+			buf[idx * 16 + 7] = 0.0      # y
+			buf[idx * 16 + 11] = float(r) # z
+	var perm := gen._permutar_buffer_instancias(buf, count)
+	assert_eq(perm.size(), count * 16, "Buffer permutado debe mantener tamaño exacto")
+
+	for frac in [0.35, 0.65]:
+		var prefijo: int = int(round(float(count) * frac))
+		var por_fila := PackedInt32Array()
+		por_fila.resize(rows)
+		var mitad_izq := 0
+		var mitad_der := 0
+		for i in range(prefijo):
+			var x_v: float = perm[i * 16 + 3]
+			var z_v: int = clampi(int(round(perm[i * 16 + 11])), 0, rows - 1)
+			por_fila[z_v] += 1
+			if x_v < float(cols) * 0.5:
+				mitad_izq += 1
+			else:
+				mitad_der += 1
+		var filas_vacias := 0
+		for r in range(rows):
+			if por_fila[r] == 0:
+				filas_vacias += 1
+		assert_eq(filas_vacias, 0, "No debe haber filas vacías en el prefijo %.0f%% de la rejilla" % (frac * 100.0))
+		var ratio_mitades: float = float(mini(mitad_izq, mitad_der)) / float(maxi(1, maxi(mitad_izq, mitad_der)))
+		assert_true(ratio_mitades >= 0.60, "Las mitades deben estar equilibradas en prefijo %.0f%% (izq=%d, der=%d)" % [frac * 100.0, mitad_izq, mitad_der])
+
+	# 2. Factor de densidad efectivo (no doble-multiplica en runtime con GraphicsConfigManager)
+	if not Engine.is_editor_hint():
+		gfx.establecer_perfil(gfx.Perfil.ULTRA)
+		assert_true(is_equal_approx(gen._obtener_factor_densidad_efectivo(), 1.0), "ULTRA debe devolver densidad 1.0")
+		gfx.establecer_perfil(gfx.Perfil.MEDIO)
+		assert_true(is_equal_approx(gen._obtener_factor_densidad_efectivo(), 0.65), "MEDIO debe devolver densidad 0.65")
+		gfx.establecer_perfil(gfx.Perfil.BAJO)
+		assert_true(is_equal_approx(gen._obtener_factor_densidad_efectivo(), 0.35), "BAJO debe devolver densidad 0.35")
+
+	# 3. Flores distribuidas en dos zonas lejanas conservan ambas zonas al 35% y 100%
+	var transforms_flores: Array[Transform3D] = []
+	for i in range(400):
+		var x_pos: float = float(i % 20) * 0.5
+		var z_pos: float = float(int(i / 20)) * 0.5
+		transforms_flores.append(Transform3D(Basis(), Vector3(x_pos, 0.0, z_pos)))
+	for i in range(400):
+		var x_pos: float = 50.0 + float(i % 20) * 0.5
+		var z_pos: float = float(int(i / 20)) * 0.5
+		transforms_flores.append(Transform3D(Basis(), Vector3(x_pos, 0.0, z_pos)))
+
+	gen.habilitar_flores = true
+	gen.proporcion_flores = 0.25
+	gen._construir_flores(transforms_flores)
+
+	var total_zona_a_100 := 0
+	var total_zona_b_100 := 0
+	var total_zona_a_35 := 0
+	var total_zona_b_35 := 0
+	for mm_n in gen.obtener_multimeshes_flores():
+		if not is_instance_valid(mm_n) or mm_n.multimesh == null or mm_n.multimesh.instance_count <= 0:
+			continue
+		var mm := mm_n.multimesh
+		var n_tot: int = mm.instance_count
+		var n_35: int = clampi(int(round(float(n_tot) * 0.35)), 1, n_tot)
+		for i in range(n_tot):
+			var ox: float = mm.get_instance_transform(i).origin.x
+			if ox < 25.0:
+				total_zona_a_100 += 1
+				if i < n_35:
+					total_zona_a_35 += 1
+			elif ox > 40.0:
+				total_zona_b_100 += 1
+				if i < n_35:
+					total_zona_b_35 += 1
+
+	assert_true(total_zona_a_100 > 0 and total_zona_b_100 > 0, "Debe haber flores en ambas zonas al 100%% (A=%d, B=%d)" % [total_zona_a_100, total_zona_b_100])
+	assert_true(total_zona_a_35 > 0 and total_zona_b_35 > 0, "Debe conservar flores en ambas zonas al 35%% (A=%d, B=%d)" % [total_zona_a_35, total_zona_b_35])
+
+	gfx.establecer_perfil(perfil_orig)
+	gfx.establecer_escala_render(escala_orig, false)
+	gfx.establecer_limite_fps(fps_orig)
+
+func test_fondo_menu_subviewports_alineacion_movil() -> void:
+	var fondo_scn := ResourceLoader.load("res://scenes/ui/fondo_menu_3d.tscn", "", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	assert_ne(fondo_scn, null, "fondo_menu_3d.tscn debe cargar")
+	var fondo := track(fondo_scn.instantiate()) as Control
+	assert_ne(fondo, null, "fondo_menu_3d.tscn debe instanciar")
+	if fondo == null:
+		return
+	var scr_f := fondo.get_script() as GDScript
+	if scr_f != null:
+		var src_f := FileAccess.get_file_as_string("res://scripts/ui/fondo_menu_3d.gd")
+		if not src_f.is_empty() and scr_f.source_code != src_f:
+			scr_f.source_code = src_f
+			scr_f.reload(true)
+	var vp_v := fondo.get_node_or_null("ViewportVivo") as SubViewport
+	var vp_f := fondo.get_node_or_null("ViewportFantasma") as SubViewport
+	assert_ne(vp_v, null, "Debe existir ViewportVivo")
+	assert_ne(vp_f, null, "Debe existir ViewportFantasma")
+	if vp_v and vp_f:
+		assert_eq(vp_v.msaa_3d, Viewport.MSAA_DISABLED, "ViewportVivo debe iniciar con msaa_3d=0 en escena")
+		assert_eq(vp_f.msaa_3d, Viewport.MSAA_DISABLED, "ViewportFantasma debe iniciar con msaa_3d=0 en escena")
+	for v_in in [1521, 702, 1560, 720, 641, 361]:
+		var alineado: int = FondoMenu3D._alinear_multiplo_8(v_in, 360, 3840)
+		assert_eq(alineado % 8, 0, "Tamaño alineado debe ser múltiplo de 8 (%d -> %d)" % [v_in, alineado])
+		assert_true(alineado >= 360 and alineado <= 3840, "Tamaño alineado dentro de rango (%d)" % alineado)

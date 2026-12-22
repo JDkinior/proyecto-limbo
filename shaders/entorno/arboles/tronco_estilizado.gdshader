@@ -42,11 +42,60 @@ uniform vec4 color_rim_fantasma : source_color = vec4(0.24, 0.78, 1.0, 1.0);
 uniform float rim_fantasma_intensidad : hint_range(0.0, 1.0) = 0.20;
 uniform float rim_fantasma_potencia : hint_range(1.0, 6.0) = 3.0;
 
+group_uniforms VariacionInstancia;
+uniform float variacion_intensidad : hint_range(0.0, 1.0) = 1.0;
+uniform float variacion_tono : hint_range(0.0, 0.15) = 0.0075;
+uniform float variacion_saturacion : hint_range(0.0, 0.35) = 0.072;
+uniform float variacion_brillo : hint_range(0.0, 0.35) = 0.098;
+
 varying vec3 v_pos_local;
 varying vec3 v_normal_local;
 varying vec3 v_normal_mundo;
+varying vec3 v_var_hsv;
+varying vec2 v_uv_offset_arbol;
+
+vec3 hash23_arbol(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yxz + 33.33);
+	return fract((p3.xxy + p3.yzz) * p3.zyx);
+}
+
+vec3 rgb_a_hsv(vec3 c) {
+	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, k.wz), vec4(c.gb, k.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	float e = 1.0e-10;
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsv_a_rgb(vec3 c) {
+	vec4 k = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+	vec3 p = abs(fract(c.xxx + k.xyz) * 6.0 - k.www);
+	return c.z * mix(k.xxx, clamp(p - k.xxx, 0.0, 1.0), c.y);
+}
+
+vec3 ajustar_hsv(vec3 col, vec3 delta_hsv) {
+	vec3 hsv = rgb_a_hsv(col);
+	hsv.x = fract(hsv.x + delta_hsv.x);
+	hsv.y = clamp(hsv.y * (1.0 + delta_hsv.y), 0.0, 1.0);
+	hsv.z = clamp(hsv.z * (1.0 + delta_hsv.z), 0.0, 1.0);
+	return hsv_a_rgb(hsv);
+}
 
 void vertex() {
+	vec3 origen_arbol = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	// Semilla independiente del follaje basada solo en XZ (estable en árboles que caen)
+	vec2 semilla_tronco = floor(origen_arbol.xz * 10.0 + 0.5) + vec2(137.3, 293.7);
+	vec3 rnd = hash23_arbol(semilla_tronco) * 2.0 - 1.0;
+	float atenuacion_fant = mix(1.0, 0.65, factor_fantasma);
+	v_var_hsv = vec3(
+		rnd.x * variacion_tono * atenuacion_fant,
+		rnd.y * variacion_saturacion,
+		rnd.z * variacion_brillo
+	) * variacion_intensidad;
+	v_uv_offset_arbol = rnd.xy * 1.5;
+
 	v_pos_local = VERTEX;
 	v_normal_local = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
 	vec3 n_raw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -61,9 +110,9 @@ void fragment() {
 	vec3 w_tri = pow(abs(n_local), vec3(4.0));
 	w_tri /= max(w_tri.x + w_tri.y + w_tri.z, 0.0001);
 
-	vec2 uv_x = vec2(v_pos_local.z * escala_corteza_x * 0.42, v_pos_local.y * escala_corteza_y);
-	vec2 uv_z = vec2(v_pos_local.x * escala_corteza_x * 0.42, v_pos_local.y * escala_corteza_y);
-	vec2 uv_y = vec2(v_pos_local.x * escala_corteza_x * 0.35, v_pos_local.z * escala_corteza_x * 0.35);
+	vec2 uv_x = vec2(v_pos_local.z * escala_corteza_x * 0.42, v_pos_local.y * escala_corteza_y) + v_uv_offset_arbol;
+	vec2 uv_z = vec2(v_pos_local.x * escala_corteza_x * 0.42, v_pos_local.y * escala_corteza_y) + v_uv_offset_arbol;
+	vec2 uv_y = vec2(v_pos_local.x * escala_corteza_x * 0.35, v_pos_local.z * escala_corteza_x * 0.35) + v_uv_offset_arbol;
 
 	float n_g_x = texture(textura_ruido_oleo, uv_x * 0.55).r;
 	float n_g_z = texture(textura_ruido_oleo, uv_z * 0.55 + vec2(0.17, 0.31)).r;
@@ -117,6 +166,10 @@ void fragment() {
 	col = mix(c_sombra * 0.92, col, mix(0.78, 1.0, ao_suelo));
 
 	col *= 1.0 + vetas * intensidad_vetas;
+
+	if (variacion_intensidad > 0.001) {
+		col = ajustar_hsv(col, v_var_hsv);
+	}
 
 	if (habilitar_musgo_base && intensidad_musgo_base > 0.001) {
 		float h_ruido = v_pos_local.y + (r_guia - 0.5) * 0.38;

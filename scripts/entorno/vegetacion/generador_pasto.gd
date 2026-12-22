@@ -435,11 +435,11 @@ func _es_entorno_movil() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 
 func _obtener_factor_densidad_efectivo() -> float:
-	var f: float = clampf(factor_densidad_movil, 0.2, 1.0) if _es_entorno_movil() else 1.0
-	if not Engine.is_editor_hint() and is_inside_tree():
+	if not Engine.is_editor_hint() and not simular_modo_movil_en_editor and is_inside_tree():
 		var gfx = get_tree().root.get_node_or_null("GraphicsConfigManager")
 		if is_instance_valid(gfx) and gfx.has_method("obtener_factor_densidad_pasto"):
-			f *= float(gfx.obtener_factor_densidad_pasto())
+			return clampf(float(gfx.obtener_factor_densidad_pasto()), 0.15, 1.0)
+	var f: float = clampf(factor_densidad_movil, 0.2, 1.0) if _es_entorno_movil() else 1.0
 	return clampf(f, 0.15, 1.0)
 
 func _obtener_factor_distancia_grafica() -> float:
@@ -3064,13 +3064,22 @@ func _gcd_int(a: int, b: int) -> int:
 func _permutar_buffer_instancias(buf: PackedFloat32Array, count: int) -> PackedFloat32Array:
 	if count <= 2 or buf.size() != count * 16:
 		return buf
-	var stride: int = maxi(1, int(round(float(count) * 0.6180339)))
-	while _gcd_int(stride, count) != 1:
-		stride += 1
+	var indices := PackedInt32Array()
+	indices.resize(count)
+	for i in range(count):
+		indices[i] = i
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1337 + count * 31
+	for i in range(count - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		if j != i:
+			var tmp: int = indices[i]
+			indices[i] = indices[j]
+			indices[j] = tmp
 	var out := PackedFloat32Array()
 	out.resize(count * 16)
 	for i in range(count):
-		var src_base: int = ((i * stride) % count) * 16
+		var src_base: int = indices[i] * 16
 		var dst_base: int = i * 16
 		for k in range(16):
 			out[dst_base + k] = buf[src_base + k]
@@ -3541,6 +3550,20 @@ func _construir_flores(transforms: Array[Transform3D]) -> void:
 		mm.use_custom_data = true
 		mm.mesh = mesh_e
 		var count_f: int = arr_t.size()
+		# Barajar Fisher-Yates determinista para que al reducir densidad (Medio/Bajo)
+		# las flores se reduzcan de forma uniforme en todas las zonas sin borrar islas enteras.
+		if count_f > 2:
+			var rng_f := RandomNumberGenerator.new()
+			rng_f.seed = 0x5F10E5 + absi(hash(id_e)) + count_f * 31
+			for i in range(count_f - 1, 0, -1):
+				var j: int = rng_f.randi_range(0, i)
+				if j != i:
+					var tmp_t: Transform3D = arr_t[i]
+					arr_t[i] = arr_t[j]
+					arr_t[j] = tmp_t
+					var tmp_c: Color = arr_c[i]
+					arr_c[i] = arr_c[j]
+					arr_c[j] = tmp_c
 		mm.instance_count = count_f
 		var min_p := Vector3(INF, INF, INF)
 		var max_p := Vector3(-INF, -INF, -INF)
@@ -3575,7 +3598,15 @@ func _crear_malla_pasto_procedural() -> ArrayMesh:
 	var es_movil: bool = _es_entorno_movil()
 	var segmentos: int = clampi(segmentos_brizna_movil if es_movil else segmentos_brizna_pc, 1, 4)
 	if es_movil and factor_densidad_movil < 0.99:
-		w_cfg *= lerpf(1.0, 1.18, 1.0 - factor_densidad_movil)
+		var usar_compensacion_grosor: bool = simular_modo_movil_en_editor
+		if not usar_compensacion_grosor:
+			var tiene_gfx: bool = false
+			if is_inside_tree():
+				var gfx = get_tree().root.get_node_or_null("GraphicsConfigManager")
+				tiene_gfx = is_instance_valid(gfx) and gfx.has_method("obtener_factor_densidad_pasto")
+			usar_compensacion_grosor = not tiene_gfx
+		if usar_compensacion_grosor:
+			w_cfg *= lerpf(1.0, 1.18, 1.0 - factor_densidad_movil)
 
 	var m_key := "%d_%d_%.4f_%.4f_%.4f" % [num_briznas, segmentos, h_cfg, w_cfg, curva_cfg]
 	if _mesh_pasto_cache.has(m_key):

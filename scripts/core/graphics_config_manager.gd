@@ -587,6 +587,10 @@ func _aplicar_glow_en_rama(nodo: Node) -> void:
 		_aplicar_glow_en_entorno(we.environment)
 		if "entorno_vivo" in we and we.entorno_vivo is Environment:
 			_aplicar_glow_en_entorno(we.entorno_vivo)
+	elif nodo is Camera3D:
+		var cam := nodo as Camera3D
+		if is_instance_valid(cam.environment):
+			_aplicar_glow_en_entorno(cam.environment)
 	for hijo in nodo.get_children():
 		_aplicar_glow_en_rama(hijo)
 
@@ -654,6 +658,10 @@ func _on_node_added(nodo: Node) -> void:
 		_aplicar_glow_en_entorno(we.environment)
 		if "entorno_vivo" in we and we.entorno_vivo is Environment:
 			_aplicar_glow_en_entorno(we.entorno_vivo)
+	elif nodo is Camera3D:
+		var cam := nodo as Camera3D
+		if is_instance_valid(cam.environment):
+			_aplicar_glow_en_entorno(cam.environment)
 	elif nodo is CPUParticles3D or nodo is GPUParticles3D:
 		aplicar_a_particulas(nodo)
 

@@ -35,6 +35,12 @@ uniform vec4 color_albedo_fantasma : source_color = vec4(0.18, 0.78, 1.0, 1.0);
 uniform vec4 color_sombra_fantasma : source_color = vec4(0.04, 0.24, 0.62, 1.0);
 uniform float brillo_fantasma : hint_range(0.0, 0.40) = 0.08;
 
+group_uniforms VariacionInstancia;
+uniform float variacion_intensidad : hint_range(0.0, 1.0) = 1.0;
+uniform float variacion_tono : hint_range(0.0, 0.15) = 0.0145;
+uniform float variacion_saturacion : hint_range(0.0, 0.35) = 0.062;
+uniform float variacion_brillo : hint_range(0.0, 0.35) = 0.085;
+
 group_uniforms InteraccionInstancia;
 instance uniform float aura_brillo : hint_range(0.0, 1.0) = 0.0;
 instance uniform float sacudida_fuerza : hint_range(0.0, 1.0) = 0.0;
@@ -68,10 +74,51 @@ const vec3 RAMAS[14] = vec3[14](
 	vec3(-0.71, 2.59, -0.06)
 );
 
+varying vec3 v_var_hsv;
+
+vec3 hash23_arbol(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yxz + 33.33);
+	return fract((p3.xxy + p3.yzz) * p3.zyx);
+}
+
+vec3 rgb_a_hsv(vec3 c) {
+	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, k.wz), vec4(c.gb, k.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	float e = 1.0e-10;
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsv_a_rgb(vec3 c) {
+	vec4 k = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+	vec3 p = abs(fract(c.xxx + k.xyz) * 6.0 - k.www);
+	return c.z * mix(k.xxx, clamp(p - k.xxx, 0.0, 1.0), c.y);
+}
+
+vec3 ajustar_hsv(vec3 col, vec3 delta_hsv) {
+	vec3 hsv = rgb_a_hsv(col);
+	hsv.x = fract(hsv.x + delta_hsv.x);
+	hsv.y = clamp(hsv.y * (1.0 + delta_hsv.y), 0.0, 1.0);
+	hsv.z = clamp(hsv.z * (1.0 + delta_hsv.z), 0.0, 1.0);
+	return hsv_a_rgb(hsv);
+}
+
 void vertex() {
 	// 1. Origen del árbol en mundo (compartido por toda la instancia)
 	vec3 origen_arbol = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+	// Variación sutil determinista por instancia basada solo en XZ (estable en árboles que caen)
+	vec2 semilla_arbol = floor(origen_arbol.xz * 10.0 + 0.5);
+	vec3 rnd = hash23_arbol(semilla_arbol) * 2.0 - 1.0;
+	float atenuacion_fant = mix(1.0, 0.65, factor_fantasma);
+	v_var_hsv = vec3(
+		rnd.x * variacion_tono * atenuacion_fant,
+		rnd.y * variacion_saturacion,
+		rnd.z * variacion_brillo
+	) * variacion_intensidad;
 
 	// 2. Dirección normalizada del viento y vector perpendicular
 	vec2 dir_viento = length(direccion_viento) > 0.001 ? normalize(direccion_viento) : vec2(0.868, 0.496);
@@ -146,6 +193,10 @@ void fragment() {
 		ALPHA = 1.0;
 		float factor_luz = clamp(UV.y * 0.68 + UV.x * 0.40 - 0.08, 0.0, 1.0);
 		albedo_rgb = mix(col_sombra_actual, col_albedo_actual, smoothstep(0.0, 1.0, factor_luz));
+	}
+
+	if (variacion_intensidad > 0.001) {
+		albedo_rgb = ajustar_hsv(albedo_rgb, v_var_hsv);
 	}
 
 	ALBEDO = albedo_rgb;
